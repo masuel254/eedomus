@@ -1,7 +1,16 @@
 {
-  "version": "2.80.3",
+  "version": "2.80.4",
   "date": "2026-11-28",
   "releases": [
+    {
+      "version": "2.80.4",
+      "date": "2026-11-28",
+      "time": "17:35",
+      "title": "Présence : arrivée par le Wi-Fi",
+      "changes": [
+        "Dans « Où est chacun », si eedomus voit une personne arrivée à la maison après sa dernière position OwnTracks, on affiche « À la maison (Wi-Fi) · depuis HHhMM » au lieu de l'ancienne position."
+      ]
+    },
     {
       "version": "2.80.3",
       "date": "2026-11-28",
@@ -2401,5 +2410,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:41"
+  "time": "17:35"
 }

@@ -707,13 +707,31 @@
     if (!force && Date.now() - locAsk < 30000) return; locAsk = Date.now();
     api({ action: 'loc.state' }).then(function (j) { LOC = j; if (!sheet.hidden && sheet.dataset.view === 'logs' && logsView === 'people') renderLogs(); }).catch(function () {});
   }
+  // présence eedomus de la même personne (prénom comparé sans accent) : heure d'arrivée « HHhMM » si elle est présente
+  // et arrivée après la dernière position OwnTracks, sinon null
+  function wifiHome(x) {
+    var f = function (t) { return norm(t).replace(/[^a-z]/g, ''); }, a = f(x.name), r = null;
+    if (a.length < 3) return null;
+    ((CFG.status && CFG.status.people) || []).forEach(function (id) {
+      var st = STATES[id] || {}, b = f(personOf(st.text));
+      if (r || b.length < 3 || (a !== b && b.indexOf(a) !== 0 && a.indexOf(b) !== 0)) return;
+      if (st.value === undefined || st.value === '0' || !st.changed) return;
+      var dt = new Date(String(st.changed).replace(' ', 'T'));
+      if (!isNaN(dt) && dt.getTime() > x.at) r = String(dt.getHours()).padStart(2, '0') + 'h' + String(dt.getMinutes()).padStart(2, '0');
+    });
+    return r;
+  }
   function locHTML() {
     locLoad();
     var h = '<h3>Où est chacun</h3>', L = LOC && LOC.list || [], mine = L.filter(function (x) { return x.me; })[0];
     if (L.length) h += '<div class="card2 flat rs-list">' + L.map(function (x) {
       var m = Math.round((Date.now() - x.at) / 60000), ago = m < 2 ? 'à l’instant' : m < 60 ? 'il y a ' + m + ' min' : m < 1440 ? 'il y a ' + Math.round(m / 60) + ' h' : 'il y a ' + Math.round(m / 1440) + ' j';
       var where = x.home ? 'À la maison' : (x.place || 'Dehors') + (x.dist != null ? ' · ' + (x.dist < 1000 ? x.dist + ' m' : fmt(x.dist / 1000, x.dist < 10000 ? 1 : 0) + ' km') : '');
-      return '<button class="row" data-locday="' + esc(x.k) + '" data-locname="' + esc(x.name) + '"><span class="ic' + (x.home ? ' okc' : '') + '">' + icon(x.home ? 'home' : 'walk') + '</span><span><b>' + esc(x.name) + (x.me ? ' (moi)' : '') + '</b><small>' + esc(where + ' · ' + ago + (x.batt != null ? ' · batterie ' + x.batt + ' %' : '')) + '</small></span><span class="val">›</span></button>';
+      var txt = where + ' · ' + ago + (x.batt != null ? ' · batterie ' + x.batt + ' %' : ''), home = x.home;
+      // arrivée vue par eedomus (Wi-Fi de la maison) plus récente que la dernière position OwnTracks : elle l'emporte
+      var wifi = !x.home && wifiHome(x);
+      if (wifi) { home = true; txt = 'À la maison (Wi-Fi) · depuis ' + wifi; }
+      return '<button class="row" data-locday="' + esc(x.k) + '" data-locname="' + esc(x.name) + '"><span class="ic' + (home ? ' okc' : '') + '">' + icon(home ? 'home' : 'walk') + '</span><span><b>' + esc(x.name) + (x.me ? ' (moi)' : '') + '</b><small>' + esc(txt) + '</small></span><span class="val">›</span></button>';
     }).join('') + '</div>';
     else if (LOC) h += '<p class="muted" style="margin:0 4px 10px">Personne ne partage encore sa position.</p>';
     if (!mine) h += '<div class="card2 flat rs-list"><button class="row" data-otsetup><span class="ic">' + icon('walk') + '</span><span><b>Partager la position de cet iPhone</b><small>Avec l’appli gratuite OwnTracks, réglée en un appui</small></span><span class="val">›</span></button></div>';
