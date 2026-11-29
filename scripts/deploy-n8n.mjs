@@ -2013,6 +2013,35 @@ async function netatmo(b) {
     ks.slice(20).forEach((k) => { delete SD.ntFine[k]; });
     return data;
   }
+  // Historique de l'indice chauffage, jour par jour : temps de marche de la chaudière, température moyenne de la pièce et de dehors
+  if (b.action === 'nt.hidx') {
+    const H = await ntHomes();
+    const room = H.heat && H.heat.rooms.find((r) => String(r.id) === String(b.room));
+    const th = room && (H.heat.therm || []).find((t) => String(t.room) === String(room.id));
+    if (!room || !th || !th.bridge) throw fail(403, 'not_allowed');
+    const days = Math.max(7, Math.min(190, Number(b.days) || 14));
+    SD.hidx = SD.hidx || {};
+    const key = room.id + '|' + days, c = SD.hidx[key];
+    if (c && c.at > Date.now() - 1800000 && !b.raw) return c.data;
+    const dayOf = (sec) => { const p = parisParts(new Date(sec * 1000)); return p.year + '-' + p.month + '-' + p.day; };
+    const P0 = parisParts(), today = P0.year + '-' + P0.month + '-' + P0.day;
+    const end = Math.floor(Date.now() / 1000), begin = parisEpoch(today + ' 00:00:00') - (days - 1) * 86400;
+    const flat = (bd) => { const o = []; if (Array.isArray(bd)) bd.forEach((blk) => (blk.value || []).forEach((v, i) => o.push([blk.beg_time + i * (blk.step_time || 86400), v[0]]))); else if (bd && typeof bd === 'object') Object.keys(bd).forEach((ts) => o.push([Number(ts), bd[ts][0]])); return o; };
+    const g = await nt('GET', 'getmeasure', { device_id: th.bridge, module_id: th.id, scale: '1day', type: 'sum_boiler_on', date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
+    const t = await nt('GET', 'getroommeasure', { home_id: H.heat.id, room_id: room.id, scale: '1day', type: 'temperature', date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
+    const out = await outHist(dayOf(begin) + ' 00:00', today + ' ' + P0.hour + ':' + P0.minute);
+    if (b.raw) return { ok: true, boiler: flat(g.body).map((x) => [x[0], dayOf(x[0]), x[1]]), room: flat(t.body).map((x) => [x[0], dayOf(x[0]), x[1]]), out: (out.points || []).slice(0, 5) };
+    const D = {};
+    const at = (d) => (D[d] = D[d] || { d, sec: null, room: null, os: 0, on: 0 });
+    flat(g.body).forEach((x) => { if (x[1] != null) at(dayOf(x[0])).sec = x[1]; });
+    flat(t.body).forEach((x) => { if (x[1] != null) at(dayOf(x[0])).room = x[1]; });
+    (out.points || []).forEach((p) => { const x = at(String(p[0]).slice(0, 10)); x.os += Number(p[1]); x.on++; });
+    const rows = Object.keys(D).sort().filter((d) => d >= dayOf(begin) && d <= today).map((d) => { const x = D[d]; return [d, x.sec, x.room, x.on ? Math.round(x.os / x.on * 10) / 10 : null]; });
+    const data = { ok: true, room: room.id, today, rows, partial: !!out.partial };
+    SD.hidx[key] = { at: out.partial ? Date.now() - 1500000 : Date.now(), data };
+    Object.keys(SD.hidx).forEach((k) => { if (SD.hidx[k].at < Date.now() - 7200000) delete SD.hidx[k]; });
+    return data;
+  }
   if (b.action === 'nt.roomgraph') {
     const H = await ntHomes();
     const room = H.heat && H.heat.rooms.find((r) => String(r.id) === String(b.room));

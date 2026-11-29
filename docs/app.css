@@ -1347,3 +1347,29 @@ body.pfs .tabs { display: none; }
 .trippin span { display: block; text-align: center; font: 700 11px/22px -apple-system, system-ui, sans-serif; color: #fff; border-radius: 11px; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
 .trippin.dep span { background: #16A34A; }
 .trippin.arr span { background: #DC2626; }
+
+/* Indice chauffage : historique jour / semaine / mois */
+.hx .hx-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hx .hx-seg { display: flex; background: var(--s2); border: 1px solid var(--ln); border-radius: 11px; padding: 2px; }
+.hx .hx-seg button { font-size: 12.5px; font-weight: 700; padding: 5px 9px; border-radius: 9px; color: var(--mu); }
+.hx .hx-seg button.on { background: var(--tx); color: #0C0E11; }
+.hx .hx-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; }
+.hx .hx-big b { font-size: 30px; font-weight: 700; color: var(--amber); }
+.hx-chip { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+.hx-chip.good { background: rgba(74,222,128,.12); color: var(--ok); }
+.hx-chip.bad { background: rgba(255,138,91,.12); color: var(--heat); }
+.hx > small { display: block; color: var(--mu); font-size: 13.5px; margin-top: 3px; }
+.hx-svg { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
+.hx-strips { margin-top: 4px; padding-top: 2px; border-top: 1px dashed var(--ln); }
+.hx-strips .hx-svg { margin-top: 6px; }
+.hx-ax { font-family: var(--f-mono); font-size: 9.5px; fill: #6F7782; }
+.hx-ax.on { fill: var(--tx); font-weight: 600; }
+.hx-v { font-family: var(--f-mono); font-size: 9.5px; font-weight: 600; }
+.hx-st { font-size: 11px; font-weight: 700; }
+.hx-grid { stroke: #23272D; stroke-width: 1; }
+.hx-avg { stroke: #8B94A1; stroke-dasharray: 4 4; stroke-width: 1; }
+.hx-leg { display: flex; gap: 14px; color: var(--mu); font-size: 12px; margin-top: 8px; }
+.hx-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.hx-rows { border-top: 1px solid var(--ln); margin-top: 12px; padding-top: 8px; }
+.hx-rows > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--mu); margin-top: 5px; }
+.hx-rows b { color: var(--tx); font-weight: 700; text-align: right; }

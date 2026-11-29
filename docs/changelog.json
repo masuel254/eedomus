@@ -1,7 +1,19 @@
 {
-  "version": "2.84.4",
+  "version": "2.85.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.85.0",
+      "date": "2026-11-29",
+      "time": "18:15",
+      "title": "Historique de l'indice chauffage",
+      "changes": [
+        "Dans le graphique du Séjour, l'indice chauffage a maintenant son historique : barres par jour (14 jours), par semaine (8 semaines) ou par mois (6 mois).",
+        "Couleurs : vert = économe, jaune = normal, orange = coûteux, comparé à la moyenne de la période.",
+        "Sous les barres : la température moyenne de la pièce et celle de dehors, chacune à sa propre échelle.",
+        "Toucher une barre affiche son détail (indice, gaz estimé, écart)."
+      ]
+    },
     {
       "version": "2.84.4",
       "date": "2026-11-29",
@@ -2505,5 +2517,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:54"
+  "time": "18:15"
 }

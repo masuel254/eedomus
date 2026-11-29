@@ -1452,7 +1452,7 @@
           '<div class="gsm"><span>' + (days >= 2 ? durTxt(ht.sec / days) + ' par jour' : perS) + '</span></div></div>' +
         '<div class="gs t"><div class="gsh"><svg class="i"><use href="#thermo"/></svg>Température moy.</div><b>' + (tm ? fmt(tm.avg, 1) + '°' : '—') + '</b><small>' + (tm && tm.sp != null ? 'consigne moyenne ' + fmt(tm.sp, 1) + '°' : perS) + '</small>' +
           '<div class="gsm"><span>' + (tm ? 'min ' + fmt(tm.min, 1) + '°' : '') + '</span><span>' + (tm ? 'max ' + fmt(tm.max, 1) + '°' : '') + '</span></div></div></div>';
-      if (rm && rm.therm && ht && tm) h += heatIndexHTML(d, ht, tm);
+      if (rm && rm.therm) h += hidxHTML(rm);
     }
     if (NT && NT.rooms) h += '<div class="rchips gch">' + NT.rooms.map(function (x) { return '<button class="rchip' + (String(x.id) === GR.room ? ' on' : '') + '" data-groom="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
@@ -1481,6 +1481,103 @@
       'Comme il tient compte du froid dehors, on peut comparer des jours différents : plus l’indice est bas, plus le chauffage est économe. ' +
       'Il sert à trouver le meilleur réglage (température de l’eau de la chaudière, consignes) : change un réglage, attends quelques jours, compare l’indice. ' +
       'Pour l’instant le gaz est estimé (heures de chauffe × ' + fmt(C.kw || 12.9, 1) + ' kW × ' + fmt(C.gasPrice, 4) + ' €/kWh) ; il sera exact quand le compteur Gazpar sera relié.</p></details></div>';
+  }
+  // ---------- Historique de l'indice chauffage : barres par jour / semaine / mois, températures moyennes pièce et dehors ----------
+  // Indice = gaz estimé (heures de chauffe × kW × prix du gaz à cette date) ÷ jours ÷ écart moyen (pièce − dehors)
+  var HX = { mode: 'day', sel: null, busy: false }, HXD = {};
+  try { HXD = JSON.parse(localStorage.getItem('maison-hidx') || '{}') || {}; } catch (e) {}
+  function hidxLoad(room) {
+    var c = HXD[room]; if (HX.busy || (c && Date.now() - c.at < 1800000)) return;
+    HX.busy = true;
+    api({ action: 'nt.hidx', room: room, days: 190 }).then(function (j) {
+      HXD = {}; HXD[room] = { at: Date.now(), rows: j.rows || [], today: j.today };
+      try { localStorage.setItem('maison-hidx', JSON.stringify(HXD)); } catch (e) {}
+    }).catch(function () {}).then(function () { HX.busy = false; if (GR && GR.room === room) renderGraph(); });
+  }
+  function hidxBuckets(rows, C, mode, today) {
+    var map = {}, out = [], dd = function (s) { return new Date(s + 'T12:00:00'); }, ymd2 = function (d) { return ymd(d); };
+    rows.forEach(function (r) { map[r[0]] = r; });
+    var t = dd(today), list = [];
+    if (mode === 'day') for (var i = 13; i >= 0; i--) { var d = new Date(t); d.setDate(d.getDate() - i); list.push({ from: ymd2(d), to: ymd2(d), lab: 'LMMJVSD'.charAt((d.getDay() + 6) % 7), name: d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }).replace('.', '') }); }
+    if (mode === 'week') { var m = new Date(t); m.setDate(m.getDate() - (m.getDay() + 6) % 7);
+      for (var w = 7; w >= 0; w--) { var a = new Date(m); a.setDate(a.getDate() - 7 * w); var z = new Date(a); z.setDate(z.getDate() + 6);
+        var th = new Date(a); th.setDate(th.getDate() + 3); var y0 = new Date(th.getFullYear(), 0, 4), wn = 1 + Math.round(((th - y0) / 86400000 - 3 + (y0.getDay() + 6) % 7) / 7);
+        list.push({ from: ymd2(a), to: ymd2(z), lab: 'S' + wn, name: 'semaine du ' + a.getDate() + '/' + String(a.getMonth() + 1).padStart(2, '0') }); } }
+    if (mode === 'month') for (var k = 5; k >= 0; k--) { var f = new Date(t.getFullYear(), t.getMonth() - k, 1), l = new Date(t.getFullYear(), t.getMonth() - k + 1, 0);
+      var mn = f.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''); list.push({ from: ymd2(f), to: ymd2(l), lab: mn.slice(0, 4), name: f.toLocaleDateString('fr-FR', { month: 'long' }) }); }
+    list.forEach(function (b) {
+      var eur = 0, n = 0, sr = 0, so = 0, sec = 0;
+      for (var d = dd(b.from); ymd2(d) <= b.to && ymd2(d) <= today; d.setDate(d.getDate() + 1)) {
+        var r = map[ymd2(d)]; if (!r || r[1] == null || r[2] == null || r[3] == null) continue;
+        var c = tariffAt(C, ymd2(d).replace(/-/g, '')); eur += r[1] / 3600 * (c.kw || C.kw || 12.9) * (c.gasPrice || 0.13); sec += r[1]; sr += r[2]; so += r[3]; n++;
+      }
+      b.cur = b.from <= today && today <= b.to;
+      if (n && sec >= 600) { b.n = n; b.eur = eur; b.room = sr / n; b.out = so / n; b.gap = Math.max(1, b.room - b.out); b.idx = eur / n / b.gap; b.kwh = sec / 3600 * (C.kw || 12.9); }
+      out.push(b);
+    });
+    return out;
+  }
+  function hidxHTML(rm) {
+    var C = null; try { C = (JSON.parse(localStorage.getItem('maison-cost') || 'null') || {}).cfg; } catch (e) {}
+    if (!C && Date.now() - costCfgAsk > 60000) { costCfgAsk = Date.now(); api({ action: 'cost' }).then(function (j) { try { localStorage.setItem('maison-cost', JSON.stringify(j)); } catch (e) {} if (GR) renderGraph(); }).catch(function () {}); }
+    hidxLoad(String(rm.id));
+    var D = HXD[String(rm.id)];
+    var h = '<div class="card2 hidx hx"><div class="hx-hd"><div class="gsh">' + icon('bolt') + 'Indice chauffage</div><div class="hx-seg">' +
+      [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois']].map(function (m) { return '<button class="' + (HX.mode === m[0] ? 'on' : '') + '" data-hxmode="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div></div>';
+    if (!C || !D) return h + '<p class="muted" style="margin:10px 0 2px">Lecture de l’historique Netatmo…</p></div>';
+    var B = hidxBuckets(D.rows, C, HX.mode, D.today), ok = B.filter(function (b) { return b.idx != null; });
+    if (!ok.length) return h + '<p class="muted" style="margin:10px 0 2px">Pas encore assez de mesures.</p></div>';
+    var si = HX.sel != null && B[HX.sel] && B[HX.sel].idx != null ? HX.sel : B.length - 1; if (B[si].idx == null) si = B.indexOf(ok[ok.length - 1]);
+    var S = B[si], full = ok.filter(function (b) { return !b.cur; }), avg = 0; (full.length ? full : ok).forEach(function (b) { avg += b.idx; }); avg /= (full.length || ok.length);
+    var prev = null; for (var q = si - 1; q >= 0; q--) if (B[q].idx != null) { prev = B[q]; break; }
+    var dlt = prev ? Math.round((S.idx / prev.idx - 1) * 100) : null, unit = { day: 'jour précédent', week: 'sem. précédente', month: 'mois précédent' }[HX.mode];
+    var when = S.cur ? { day: 'aujourd’hui', week: 'cette semaine', month: 'ce mois-ci' }[HX.mode] + ', en cours' : S.name;
+    h += '<div class="hx-big"><b class="mono">' + fmt(S.idx, 2) + ' €</b>' + (dlt != null ? '<span class="hx-chip ' + (dlt <= 0 ? 'good' : 'bad') + '">' + (dlt > 0 ? '+' : '−') + Math.abs(dlt) + ' % vs ' + unit + '</span>' : '') + '</div>' +
+      '<small>par degré d’écart et par jour · ' + esc(when) + '</small>';
+    // barres (couleur selon l'écart à la moyenne de la période affichée)
+    var W = 340, R = 34, L = 2, n = B.length, bw = (W - L - R) / n, X = function (i) { return L + i * bw + bw / 2; };
+    var mx = Math.max.apply(null, ok.map(function (b) { return b.idx; })) * 1.12, H1 = 118, T1 = 16, Y = function (v) { return T1 + (1 - v / mx) * (H1 - T1 - 4); };
+    var col = function (v) { return v < avg * 0.92 ? '#4ADE80' : v > avg * 1.08 ? '#FF8A5B' : '#F4B860'; };
+    var s = '<svg class="hx-svg" viewBox="0 0 ' + W + ' ' + H1 + '">';
+    var lo = full.length ? full.reduce(function (a, b) { return b.idx < a.idx ? b : a; }) : null, hi = full.length ? full.reduce(function (a, b) { return b.idx > a.idx ? b : a; }) : null;
+    B.forEach(function (b, i) {
+      if (b.idx != null) { var x = X(i) - bw * 0.36, w = bw * 0.72;
+        s += '<rect x="' + x.toFixed(1) + '" y="' + Y(b.idx).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (H1 - 4 - Y(b.idx)).toFixed(1) + '" rx="3.5" fill="' + col(b.idx) + '" opacity="' + (b.cur ? .4 : .92) + '"' + (b.cur ? ' stroke="' + col(b.idx) + '" stroke-dasharray="3 2"' : '') + (i === si ? ' stroke="#EEF0F3" stroke-width="1.6"' : '') + '/>';
+        if (b === lo || b === hi) s += '<text x="' + X(i).toFixed(1) + '" y="' + (Y(b.idx) - 4).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="' + col(b.idx) + '">' + fmt(b.idx, 2) + '</text>'; }
+      s += '<rect x="' + (X(i) - bw / 2).toFixed(1) + '" y="0" width="' + bw.toFixed(1) + '" height="' + H1 + '" fill="transparent" data-hxsel="' + i + '"/>';
+    });
+    s += '<line x1="0" x2="' + (W - R + 4) + '" y1="' + Y(avg).toFixed(1) + '" y2="' + Y(avg).toFixed(1) + '" class="hx-avg"/><text x="' + (W - 2) + '" y="' + (Y(avg) + 3).toFixed(1) + '" text-anchor="end" class="hx-ax">moy</text></svg>';
+    // bandes des températures moyennes, chacune à sa propre échelle, alignées sur les barres
+    var strip = function (key, c, title, step, labels) {
+      var v = B.map(function (b) { return b.idx != null ? b[key] : null; }), vv = v.filter(function (x) { return x != null; });
+      var mn = Math.min.apply(null, vv), mx2 = Math.max.apply(null, vv), lo2, hi2;
+      for (var it = 0; it < 4; it++) { lo2 = Math.floor((mn - step * 0.3) / step) * step; hi2 = Math.ceil((mx2 + step * 0.3) / step) * step; if ((hi2 - lo2) / step <= 5) break; step *= 2; } // au plus 6 graduations
+      var H2 = labels ? 92 : 78, T2 = 20, B2 = labels ? 16 : 4, Yt = function (t) { return T2 + (1 - (t - lo2) / (hi2 - lo2)) * (H2 - T2 - B2); };
+      var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' ' + H2 + '"><text x="2" y="11" class="hx-st" fill="' + c + '">' + title + '</text>';
+      for (var g = lo2; g <= hi2 + 1e-9; g += step) o += '<line x1="2" x2="' + (W - R + 4) + '" y1="' + Yt(g).toFixed(1) + '" y2="' + Yt(g).toFixed(1) + '" class="hx-grid"/>' + (Math.abs(g - Math.round(g)) < 1e-6 ? '<text x="' + (W - 2) + '" y="' + (Yt(g) + 3).toFixed(1) + '" text-anchor="end" class="hx-ax">' + Math.round(g) + '°</text>' : '');
+      var pts = []; v.forEach(function (x, i) { if (x != null) pts.push([X(i), Yt(x), x, i]); });
+      if (pts.length > 1) o += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="2" stroke-linejoin="round"/>';
+      var pmx = pts.reduce(function (a, b) { return b[2] > a[2] ? b : a; }, pts[0]), pmn = pts.reduce(function (a, b) { return b[2] < a[2] ? b : a; }, pts[0]);
+      pts.forEach(function (p) { o += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (p[3] === si ? 3.6 : 2.4) + '" fill="' + (p[3] === si ? '#EEF0F3' : c) + '" stroke="#15181D" stroke-width="1.4"/>'; });
+      o += '<text x="' + pmx[0].toFixed(1) + '" y="' + (pmx[1] - 5).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="' + c + '">' + fmt(pmx[2], 1) + '°</text>';
+      if (pmn !== pmx) o += '<text x="' + pmn[0].toFixed(1) + '" y="' + (pmn[1] + 12 > H2 - B2 ? pmn[1] - 6 : pmn[1] + 12).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="' + c + '">' + fmt(pmn[2], 1) + '°</text>';
+      if (labels) B.forEach(function (b, i) { o += '<text x="' + X(i).toFixed(1) + '" y="' + (H2 - 3) + '" text-anchor="middle" class="hx-ax' + (i === si ? ' on' : '') + '">' + esc(b.lab) + '</text>'; });
+      return o + '</svg>';
+    };
+    var rr = ok.map(function (b) { return b.out; }), spread = Math.max.apply(null, rr) - Math.min.apply(null, rr);
+    h += s + '<div class="hx-strips">' + strip('room', '#7CB2FF', 'Pièce · moyenne', 0.5, false) + strip('out', '#5EEAD4', 'Dehors · moyenne', spread > 10 ? 4 : 2, true) + '</div>' +
+      '<div class="hx-leg"><span><i style="background:#4ADE80"></i>économe</span><span><i style="background:#F4B860"></i>normal</span><span><i style="background:#FF8A5B"></i>coûteux</span></div>';
+    var flow = FLOW && FLOW.log && FLOW.log.length ? FLOW.log[FLOW.log.length - 1].t : null, nm = { day: 'jour', week: 'semaine', month: 'mois' }[HX.mode];
+    h += '<div class="hx-rows">' + (lo ? '<div><span>Meilleur ' + nm + '</span><b>' + esc(lo.name) + ' · ' + fmt(lo.idx, 2) + ' €</b></div>' : '') +
+      (hi && hi !== lo ? '<div><span>Moins bon</span><b>' + esc(hi.name) + ' · ' + fmt(hi.idx, 2) + ' €</b></div>' : '') +
+      '<div><span>Gaz estimé · écart</span><b>' + fmt(S.eur, 2) + ' € · ' + fmt(S.gap, 1) + '°</b></div>' +
+      (flow ? '<div><span>Eau chaudière (réglage actuel)</span><b>' + flow + '°</b></div>' : '') + '</div>';
+    return h + '<details class="nq"' + (IDX_OPEN ? ' open' : '') + ' data-idxinfo><summary><span class="nq-i">i</span>Ce que représente l’indice</summary><p class="note-q nq-in">' +
+      'C’est le coût du gaz pour chauffer d’un degré l’écart entre la maison et l’extérieur, pendant une journée. ' +
+      'Exemple : un indice de 0,90 € avec 20° d’écart (20° dedans, 0° dehors) donne 18 € de gaz ce jour-là. ' +
+      'Comme il tient compte du froid dehors, on peut comparer des jours différents : plus l’indice est bas, plus le chauffage est économe. ' +
+      'Les couleurs comparent chaque barre à la moyenne de la période affichée. Touche une barre pour voir son détail. ' +
+      'Pour l’instant le gaz est estimé (heures de chauffe × ' + fmt(C.kw || 12.9, 1) + ' kW × prix du gaz à cette date) ; il sera exact quand le compteur Gazpar sera relié.</p></details></div>';
   }
   function graphPick(e) {
     var svg = e.target.closest('[data-gsvg]'); if (!svg || !GR || !GR.data) return;
@@ -3868,6 +3965,8 @@
     if (e.target.closest('[data-hlback]')) { HL = null; sheet.scrollTop = 0; return openSheet('graph'); }
     if ((b = e.target.closest('[data-outsel]'))) { if (!outToggle(b.dataset.outsel)) return toast('Garde au moins une courbe'); return renderGraph(); }
     if ((b = e.target.closest('[data-grange]'))) { GR.range = b.dataset.grange; GR.end = null; return loadGraph(); }
+    if ((b = e.target.closest('[data-hxmode]'))) { HX.mode = b.dataset.hxmode; HX.sel = null; return renderGraph(); }
+    if ((b = e.target.closest('[data-hxsel]'))) { var hs = +b.dataset.hxsel; HX.sel = HX.sel === hs ? null : hs; return renderGraph(); }
     if ((b = e.target.closest('[data-groom]'))) { GR.room = b.dataset.groom; GR.end = null; return loadGraph(); }
     if ((b = e.target.closest('[data-gstep]'))) {
       var span = GR_RANGES.filter(function (r) { return r[0] === GR.range; })[0][2], now = Math.floor(Date.now() / 1000);
