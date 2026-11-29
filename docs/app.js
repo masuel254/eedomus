@@ -1124,6 +1124,8 @@
   }
   function grRows(d) {
     var rows = d ? (d.rows || []).filter(function (r) { return r[1] != null; }) : [], lv = grLive(d);
+    // relevés en direct du serveur (toutes les 4 min environ) entre le dernier point Netatmo et maintenant
+    if (d && d.live && !GR.end) d.live.forEach(function (q) { if (q[1] != null && (!rows.length || q[0] > rows[rows.length - 1][0] + 60)) rows.push(q); });
     if (lv && (!rows.length || lv[0] > rows[rows.length - 1][0] + 60)) rows = rows.concat([lv]);
     return rows;
   }

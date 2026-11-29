@@ -399,6 +399,13 @@ function ntSlot(sched, tz) {
   }
   return out;
 }
+// courbe du moment (6 h ou 24 h, pas une période passée) : relevés en direct après le dernier point de l'historique Netatmo
+function graphLive(data, roomId, b) {
+  if (b.end || (b.range !== '6h' && b.range !== '1d')) return data;
+  const last = data.rows.length ? data.rows[data.rows.length - 1][0] : data.begin;
+  const live = ((SD.liveT || {})[roomId] || []).filter((q) => q[0] > last + 120).map((q) => [q[0], q[1], q[2], null, 1, !!q[3]]);
+  return Object.assign({}, data, { live });
+}
 async function ntHeating(fresh) {
   if (!fresh && SD.ntHeat && SD.ntHeat.at > Date.now() - 20000) return SD.ntHeat.data;
   const H = await ntHomes();
@@ -444,6 +451,14 @@ async function ntHeating(fresh) {
     else if (!r.heating && x.on) { x.on = false; x.until = nowMs; }
     x.at = nowMs;
     if (x.on) { r.heatSince = x.since; r.heatApprox = !!x.approx; r.heatT0 = x.t0; }
+  });
+  // relevés en direct gardés 3 h (un toutes les 4 min environ) : ils complètent la fin des courbes,
+  // que l'historique Netatmo ne remplit qu'avec 30 à 60 min de retard
+  const LV = SD.liveT = SD.liveT || {}, sNow = Math.floor(nowMs / 1000);
+  data.rooms.forEach((r) => {
+    if (r.temp == null) return;
+    const a = LV[r.id] = (LV[r.id] || []).filter((q) => q[0] > sNow - 3 * 3600);
+    if (!a.length || sNow - a[a.length - 1][0] >= 220) a.push([sNow, r.temp, r.setpoint, r.heating ? 1 : 0]);
   });
   // Mode général de la maison : déduit des pièces (away / hg / schedule)
   const modes = data.rooms.map((r) => r.mode);
@@ -1999,7 +2014,7 @@ async function netatmo(b) {
     const begin = end - R[0];
     SD.ntGraph = SD.ntGraph || {};
     const key = room.id + '|' + b.range + '|' + Math.floor(end / 600), c = SD.ntGraph[key];
-    if (c && c.at > Date.now() - 300000) return c.data;
+    if (c && c.at > Date.now() - 300000) return graphLive(c.data, room.id, b);
     const read = async (types) => {
       const r = await nt('GET', 'getroommeasure', { home_id: H.heat.id, room_id: room.id, scale: R[1], type: types, date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
       const rows = [], bd = r.body;
@@ -2034,7 +2049,7 @@ async function netatmo(b) {
     const data = { ok: true, room: room.id, range: b.range, begin, end, types, heatSrc, rows };
     SD.ntGraph[key] = { at: Date.now(), data };
     Object.keys(SD.ntGraph).forEach((k) => { if (SD.ntGraph[k].at < Date.now() - 1800000) delete SD.ntGraph[k]; });
-    return data;
+    return graphLive(data, room.id, b);
   }
   // Historique de température d'une pièce Netatmo (pour les courbes), mis en cache 10 min
   if (b.action === 'nt.roomhist') {
