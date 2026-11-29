@@ -749,6 +749,29 @@
     var want = LOCD.date; LOCD.data = null; LOCD.trip = null; renderLocDay();
     api({ action: 'loc.day', who: LOCD.k, date: want }).then(function (j) { if (LOCD && LOCD.date === want) { LOCD.data = j; renderLocDay(); } }).catch(function () { if (LOCD) { LOCD.data = { err: true }; renderLocDay(); } });
   }
+  // Synthèse de la journée : distance, temps de route, temps à la maison et ailleurs, part de la journée
+  function locSumHTML(items, hm) {
+    var km = 0, nt = 0, road = 0, homeT = 0, away = 0, longest = 0, places = {}, lastHome = null, lastLeave = null;
+    items.forEach(function (g, i) {
+      var dur = Math.max(0, g.to - g.from);
+      if (g.type === 'trip') { nt++; km += g.km || 0; road += dur; if ((g.km || 0) > longest) longest = g.km || 0; var pv = items[i - 1]; if (pv && pv.home) lastLeave = g.from; }
+      else if (g.home) { homeT += dur; if (i > 0) lastHome = g.from; }
+      else { away += dur; places[(g.place || '').split(',')[0] || (g.lat + ',' + g.lon)] = 1; }
+    });
+    var t0 = new Date(LOCD.date + 'T00:00:00').getTime(), span = Math.max(3600000, Math.min(86400000, Date.now() - t0)), last = items[items.length - 1], atHome = last && last.type === 'stop' && last.home;
+    var dtx = function (ms) { var m = Math.round(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+    var pc = function (ms) { return Math.round(ms / span * 100); };
+    var np = Object.keys(places).length;
+    var st = function (ic, cls, lab, val, sub) { return '<div class="ls-t"><small class="' + cls + '">' + icon(ic) + lab + '</small><b class="mono">' + val + '</b><em>' + sub + '</em></div>'; };
+    var h = '<div class="card2 locsum"><div class="ls-g">' +
+      st('car', '', 'Distance', fmt(km, 1) + ' km', nt ? nt + ' trajet' + (nt > 1 ? 's' : '') : 'aucun trajet') +
+      st('car', '', 'Temps de route', dtx(road), longest ? 'le plus long : ' + fmt(longest, longest < 10 ? 1 : 0) + ' km' : '—') +
+      st('home', 'okt', 'À la maison', dtx(homeT), atHome && lastHome ? 'retour à ' + hm(lastHome) : lastLeave ? 'départ à ' + hm(lastLeave) : (atHome ? 'toute la journée' : '—')) +
+      st('walk', 'bluet', 'Ailleurs', dtx(away), np ? np + ' lieu' + (np > 1 ? 'x' : '') : '—') + '</div>';
+    h += '<div class="ls-bar"><span style="flex:' + homeT + ';background:#4ADE80"></span><span style="flex:' + road + ';background:#FACC15"></span><span style="flex:' + away + ';background:#38BDF8"></span><span style="flex:' + Math.max(0, span - homeT - road - away) + '"></span></div>' +
+      '<div class="ls-lg"><span><i style="background:#4ADE80"></i><b>' + pc(homeT) + ' %</b> maison</span><span><i style="background:#FACC15"></i><b>' + pc(road) + ' %</b> route</span><span><i style="background:#38BDF8"></i><b>' + pc(away) + ' %</b> ailleurs</span></div></div>';
+    return h;
+  }
   function renderLocDay() {
     if (!LOCD) return;
     var d = LOCD.data, hm = function (t) { var x = new Date(t); return ('0' + x.getHours()).slice(-2) + 'h' + ('0' + x.getMinutes()).slice(-2); };
@@ -758,7 +781,7 @@
     else if (d.err) h += '<p class="muted">Le serveur ne répond pas, réessaie dans un instant.</p>';
     else if (!d.items.length) h += '<p class="muted">Aucune position reçue ce jour-là.</p>';
     else {
-      h += '<div id="locmap" class="locmap"></div><div class="card2 flat rs-list tl">' + d.items.map(function (g, n) {
+      h += locSumHTML(d.items, hm) + '<div id="locmap" class="locmap"></div><div class="card2 flat rs-list tl">' + d.items.map(function (g, n) {
         // trajet : touché, il s'affiche en surbrillance sur la carte
         if (g.type === 'trip') return '<button class="row trip' + (LOCD.trip === n ? ' on' : '') + '"' + (g.p0 != null ? ' data-loctrip="' + n + '"' : '') + '><span class="ic">' + icon('car') + '</span><span><b>Trajet</b><small>' + hm(g.from) + ' → ' + hm(g.to) + (g.km ? ' · ' + fmt(g.km, 1) + ' km' : '') + '</small></span>' + (g.p0 != null ? '<span class="val">' + (LOCD.trip === n ? 'Sur la carte' : 'Voir') + '</span>' : '') + '</button>';
         var dur = Math.round((g.to - g.from) / 60000), ds = dur < 60 ? dur + ' min' : Math.floor(dur / 60) + ' h ' + ('0' + dur % 60).slice(-2);

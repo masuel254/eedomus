@@ -1,7 +1,17 @@
 {
-  "version": "2.85.0",
+  "version": "2.86.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.86.0",
+      "date": "2026-11-29",
+      "time": "18:17",
+      "title": "Synthèse de la journée dans les déplacements",
+      "changes": [
+        "En haut de la journée d'une personne : distance, temps de route, temps à la maison et ailleurs, avec l'heure de départ ou de retour.",
+        "Une barre montre la part de la journée à la maison, sur la route et ailleurs."
+      ]
+    },
     {
       "version": "2.85.0",
       "date": "2026-11-29",
@@ -2517,5 +2527,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:15"
+  "time": "18:17"
 }

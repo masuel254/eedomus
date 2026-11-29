@@ -1373,3 +1373,18 @@ body.pfs .tabs { display: none; }
 .hx-rows { border-top: 1px solid var(--ln); margin-top: 12px; padding-top: 8px; }
 .hx-rows > div { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; color: var(--mu); margin-top: 5px; }
 .hx-rows b { color: var(--tx); font-weight: 700; text-align: right; }
+
+/* Synthèse de la journée d'une personne */
+.locsum { margin: 0 0 12px; padding: 12px; }
+.locsum .ls-g { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.locsum .ls-t { background: var(--s2); border: 1px solid var(--ln); border-radius: 14px; padding: 10px 12px; }
+.locsum .ls-t small { display: flex; align-items: center; gap: 6px; color: var(--mu); font-size: 12.5px; }
+.locsum .ls-t small svg.i { width: 15px; height: 15px; }
+.locsum .ls-t small.okt { color: #4ADE80; }
+.locsum .ls-t small.bluet { color: #38BDF8; }
+.locsum .ls-t b { display: block; font-size: 20px; font-weight: 600; margin-top: 4px; }
+.locsum .ls-t em { font-style: normal; color: var(--mu); font-size: 12px; }
+.locsum .ls-bar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; margin: 12px 0 6px; background: #2A2F36; }
+.locsum .ls-lg { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--mu); }
+.locsum .ls-lg b { color: var(--tx); }
+.locsum .ls-lg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
