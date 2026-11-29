@@ -2113,7 +2113,34 @@ async function netatmo(b) {
     if (b.fresh) SD.ntHomes = null;
     const H = await ntHomes();
     if (!H.heat) throw fail(404, 'no_heating');
-    return { ok: true, rooms: H.heat.rooms, schedules: H.heat.schedules };
+    return { ok: true, rooms: H.heat.rooms, schedules: H.heat.schedules, deleted: (SD.delPlans || []).map((x) => ({ at: x.at, name: x.s.name })) };
+  }
+  // Supprimer un planning (jamais celui qui est actif) : une copie est gardée pour pouvoir le rétablir
+  if (b.action === 'nt.deleteschedule') {
+    SD.ntHomes = null;
+    const H = await ntHomes();
+    const s = H.heat && H.heat.schedules.find((x) => String(x.id) === String(b.id));
+    if (!s) throw fail(403, 'not_allowed');
+    if (s.selected) throw fail(400, 'invalid', 'planning actif');
+    SD.delPlans = (SD.delPlans || []).concat([{ at: Date.now(), s: { name: s.name, hg: s.hg, away: s.away, zones: s.zones, timetable: s.timetable } }]).slice(-5);
+    await nt('POST', 'deletehomeschedule', { home_id: H.heat.id, schedule_id: s.id });
+    SD.ntHomes = null;
+    return { ok: true };
+  }
+  // Oublier un planning supprimé (il ne sera plus proposé au rétablissement)
+  if (b.action === 'nt.forgetdeleted') { SD.delPlans = (SD.delPlans || []).filter((q) => q.at !== Number(b.at)); return { ok: true }; }
+  // Rétablir un planning supprimé (recréé à l'identique, avec un nouveau numéro chez Netatmo)
+  if (b.action === 'nt.restoreschedule') {
+    const x = (SD.delPlans || []).find((q) => q.at === Number(b.at));
+    if (!x) throw fail(404, 'not_found');
+    SD.ntHomes = null;
+    const H = await ntHomes();
+    if (H.heat.schedules.length >= 10) throw fail(400, 'invalid', 'nombre maximum de plannings atteint');
+    const err = ntCheckSchedule(H, x.s);
+    if (err) throw fail(400, 'invalid', err);
+    await ntJson('createnewhomeschedule', ntScheduleBody(H, x.s));
+    SD.delPlans = SD.delPlans.filter((q) => q !== x); SD.ntHomes = null;
+    return { ok: true };
   }
   // Modifier un planning existant (nom, ambiances, plages)
   if (b.action === 'nt.syncschedule') {

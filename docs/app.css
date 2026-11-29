@@ -1409,3 +1409,8 @@ body.pfs .tabs { display: none; }
 /* couleur d'une journée type */
 .pt-colbtn { width: 22px; height: 22px; border-radius: 6px; flex: none; border: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.18); cursor: pointer; }
 .zcol.pt-colrow { padding: 4px 0 12px; }
+
+/* plannings : glisser vers la gauche pour supprimer */
+.nf-sw.pl-sw { border-bottom: 0; border-radius: 18px; }
+.nf-sw.pl-sw .lg.pll { display: block; padding: 0; border: 0; position: relative; z-index: 1; touch-action: pan-y; transition: transform .2s ease; }
+.nf-sw.pl-sw .nf-del { border-radius: 18px; }

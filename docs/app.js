@@ -1021,6 +1021,7 @@
     var lg = d.row.querySelector('.lg'); lg.style.transition = '';
     if (d.dx < -d.row.offsetWidth * 0.55) {
       if (d.row.dataset.ptdel != null) { lg.style.transform = ''; d.row.classList.remove('open'); return ptSwipeDel(+d.row.dataset.ptdel); }
+      if (d.row.dataset.pldel != null) { lg.style.transform = 'translateX(-112px)'; d.row.classList.add('open'); return; } // planning : jamais supprimé d'un seul geste
       lg.style.transform = 'translateX(-100%)'; return d.row.dataset.todo != null ? todoDelete(d.row.dataset.todo) : notifDelete(d.row.dataset.nfat);
     }
     if (d.dx < -48) { lg.style.transform = 'translateX(-96px)'; d.row.classList.add('open'); }
@@ -2277,13 +2278,18 @@
     if (!PLANS) { sheet.innerHTML = '<div class="sh-in">' + h + '<p class="muted">Lecture des plannings Netatmo…</p></div>'; return; }
     h += '<div class="plist">' + PLANS.schedules.map(function (s) {
       var zs = s.zones.map(function (z) { return '<i style="background:' + zColor(z) + '"></i>'; }).join('');
-      return '<div class="pcard' + (s.selected ? ' on' : '') + '"><div class="pc-hd"><b>' + esc(s.name) + '</b>' + (s.selected ? '<span class="pill2 ok">Actif</span>' : '') + '</div>' +
+      var card = '<div class="pcard' + (s.selected ? ' on' : '') + '"><div class="pc-hd"><b>' + esc(s.name) + '</b>' + (s.selected ? '<span class="pill2 ok">Actif</span>' : '') + '</div>' +
         '<small>' + s.zones.length + ' ambiances · ' + s.timetable.length + ' plages</small><div class="zdots">' + zs + '</div>' +
         '<div class="pc-btns">' + (s.selected ? '' : '<button class="act" data-pactivate="' + esc(s.id) + '">Activer</button>') +
         '<button class="act" data-pdup="' + esc(s.id) + '">Dupliquer</button><button class="act primary" data-pedit="' + esc(s.id) + '">Modifier</button></div></div>';
+      // glisser vers la gauche : fait apparaître « Supprimer » (à toucher puis confirmer) ; jamais pour le planning actif
+      return '<div class="nf-sw pl-sw" data-pldel="' + esc(s.id) + '"><button class="nf-del" data-plswdel="' + esc(s.id) + '"' + (s.selected ? '' : ' data-confirm') + '><span>' + (s.selected ? 'Actif' : 'Supprimer') + '</span></button><div class="lg pll">' + card + '</div></div>';
+    }).join('') + '</div>';
+    if (PLANS.deleted && PLANS.deleted.length) h += '<div class="lbl">Supprimés récemment</div><div class="card2 flat rs-list">' + PLANS.deleted.slice().reverse().map(function (x) {
+      return '<div class="row"><span class="ic">' + icon('cal') + '</span><span><b>' + esc(x.name) + '</b><small>supprimé le ' + esc(new Date(x.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + new Date(x.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })) + '</small></span><button class="act" data-prestore="' + x.at + '">Rétablir</button></div>';
     }).join('') + '</div>';
     h += '<button class="act wide" data-pnew>' + icon('cal') + 'Nouveau planning</button>';
-    h += '<p class="note-q">Un nouveau planning part d\'une copie du planning actif, que tu modifies ensuite. Pour supprimer un planning, utilise l\'appli Netatmo.</p>';
+    h += '<p class="note-q">Un nouveau planning part d\'une copie du planning actif, que tu modifies ensuite. Glisse un planning vers la gauche pour le supprimer (sauf le planning actif) ; il reste quelques jours dans « Supprimés récemment ».</p>';
     sheet.innerHTML = '<div class="sh-in">' + h + '</div>';
   }
   function clonePlan(s) { return JSON.parse(JSON.stringify({ id: s.id, name: s.name, hg: s.hg, away: s.away, zones: s.zones, timetable: s.timetable })); }
@@ -4066,6 +4072,19 @@
     if (e.target.closest('[data-pnew]')) {
       var act = PLANS.schedules.filter(function (x) { return x.selected; })[0] || PLANS.schedules[0];
       return act && createPlan(act, 'Nouveau planning');
+    }
+    if ((b = e.target.closest('[data-plswdel]'))) {
+      var ps = PLANS && PLANS.schedules.filter(function (x) { return String(x.id) === b.dataset.plswdel; })[0]; if (!ps) return;
+      if (ps.selected) return toast('C’est le planning actif : active d’abord un autre planning', true);
+      if (!confirmed(b)) return;
+      toast('Suppression du planning…');
+      return api({ action: 'nt.deleteschedule', id: ps.id }).then(function () { toast('« ' + ps.name + ' » supprimé'); return loadPlans(true); })
+        .then(function () { if (sheet.dataset.view === 'plans') renderPlans(); }).catch(function () { toast('Netatmo a refusé, réessaie', true); });
+    }
+    if ((b = e.target.closest('[data-prestore]'))) {
+      toast('Rétablissement…');
+      return api({ action: 'nt.restoreschedule', at: +b.dataset.prestore }).then(function () { toast('Planning rétabli'); return loadPlans(true); })
+        .then(function () { if (sheet.dataset.view === 'plans') renderPlans(); }).catch(function () { toast('Impossible de le rétablir pour le moment', true); });
     }
     if ((b = e.target.closest('[data-pedit]'))) return openPlan(b.dataset.pedit);
     if ((b = e.target.closest('[data-pback]'))) {
