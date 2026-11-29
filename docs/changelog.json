@@ -1,7 +1,16 @@
 {
-  "version": "2.87.0",
+  "version": "2.87.1",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.87.1",
+      "date": "2026-11-29",
+      "time": "18:44",
+      "title": "Temps de chauffe cumulé",
+      "changes": [
+        "En vue Semaine et Mois, les cases de chauffe donnent le total d'heures de la semaine ou du mois."
+      ]
+    },
     {
       "version": "2.87.0",
       "date": "2026-11-29",
@@ -2557,5 +2566,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:42"
+  "time": "18:44"
 }

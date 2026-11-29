@@ -1592,8 +1592,9 @@
     };
     var rr = ok.map(function (b) { return b.out; }), spread = Math.max.apply(null, rr) - Math.min.apply(null, rr);
     var hrow = function () {
-      var v = B.map(function (b) { return b.idx != null ? b.hpd : null; }), vv = v.filter(function (x) { return x != null; }), mxh = Math.max.apply(null, vv) || 1;
-      var tt = HX.mode === 'day' ? 'Chauffe · heures' : 'Chauffe · heures par jour (moyenne)';
+      // heures de chauffe cumulées sur le jour, la semaine ou le mois
+      var v = B.map(function (b) { return b.idx != null ? b.sec / 3600 : null; }), vv = v.filter(function (x) { return x != null; }), mxh = Math.max.apply(null, vv) || 1;
+      var tt = HX.mode === 'day' ? 'Chauffe · heures' : HX.mode === 'week' ? 'Chauffe · heures sur la semaine' : 'Chauffe · heures sur le mois';
       // une case par jour (ou par semaine / mois), heures écrites dedans, orange d'autant plus vif que la chaudière a tourné
       var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' 46"><text x="2" y="11" class="hx-st" fill="#FF8A5B">' + tt + '</text>';
       B.forEach(function (b, i) { if (v[i] == null) return; var w = bw - 3, x = X(i) - w / 2;
