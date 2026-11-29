@@ -448,9 +448,17 @@ async function ntHeating(fresh) {
   data.rooms.forEach((r) => {
     const x = BL[r.id] = BL[r.id] || {};
     if (r.heating && !x.on) { x.on = true; x.since = x.at && nowMs - x.at < 6 * 60000 ? Math.round((x.at + nowMs) / 2) : nowMs; x.approx = !(x.at && nowMs - x.at < 6 * 60000); x.t0 = r.temp; }
-    else if (!r.heating && x.on) { x.on = false; x.until = nowMs; }
+    else if (!r.heating && x.on) {
+      x.on = false; x.until = nowMs;
+      // chauffe terminée, gardée 24 h : l'appli la montre dans le journal tant que l'historique Netatmo ne l'a pas
+      x.log = (x.log || []).filter((q) => q[1] > nowMs - 86400000).concat([[x.since, nowMs, x.t0, r.temp, x.approx ? 1 : 0]]).slice(-30);
+    }
+    // dernière chauffe terminée avant que le journal existe : reprise une fois
+    if (!x.log && !x.on && x.since && x.until && x.until > x.since && x.until > nowMs - 86400000) x.log = [[x.since, x.until, x.t0, null, x.approx ? 1 : 0]];
     x.at = nowMs;
     if (x.on) { r.heatSince = x.since; r.heatApprox = !!x.approx; r.heatT0 = x.t0; }
+    const rec = (x.log || []).filter((q) => q[1] > nowMs - 6 * 3600000);
+    if (rec.length) r.heatRecent = rec;
   });
   // relevés en direct gardés 3 h (un toutes les 4 min environ) : ils complètent la fin des courbes,
   // que l'historique Netatmo ne remplit qu'avec 30 à 60 min de retard

@@ -1319,6 +1319,12 @@
           : '<div class="hl-mid">L’heure d’allumage exacte apparaîtra ici d’ici une heure environ : Netatmo transmet son historique avec du retard.</div>') + '</div></div></div>';
     }
     else if (!ss.length) h += '<p class="muted">Aucune chauffe enregistrée sur cette période.</p>';
+    // chauffes terminées vues en direct par le serveur, que l'historique Netatmo (30 à 60 min de retard) n'a pas encore
+    var hr = (HL.rows || []).filter(function (r) { return r[3] != null; }), hEnd = hr.length ? hr[hr.length - 1][0] + 1800 : 0;
+    ((rm && rm.heatRecent) || []).forEach(function (q) {
+      if (q[0] / 1000 >= hEnd - 60) ss.push({ start: Math.round(q[0] / 1000), end: Math.round(q[1] / 1000), live: true, approx: !!q[4], t0: q[2], tmax: q[3], sum: 0, n: 0 });
+    });
+    ss.sort(function (a, b) { return a.start - b.start; });
     var byDay = {}, order = [];
     ss.slice().reverse().forEach(function (x) {
       var d = new Date(x.start * 1000), p2 = function (v) { return (v < 10 ? '0' : '') + v; };
@@ -1330,12 +1336,12 @@
       list.forEach(function (x) { if (!x.end && !live) x.end = x.last + (x.step || 1800); x.dur = ((x.end || now) - x.start); tot += x.dur; });
       h += '<div class="hl-dh"><span>' + esc(dayLabel(key)) + '</span><span>' + list.length + ' chauffe' + (list.length > 1 ? 's' : '') + ' · ' + durTxt(tot) + '</span></div><div class="hl-card">';
       list.forEach(function (x) {
-        var on = !x.end && live, avg = Math.round(x.sum / x.n);
+        var on = !x.end && live, avg = x.n ? Math.round(x.sum / x.n) : null;
         var tEnd = on && rm ? Math.max(rm.temp, x.tmax) : x.tmax, gain = x.t0 != null && tEnd != null && tEnd - x.t0 >= 0.1 ? ' · de ' + fmt(x.t0, 1) + '° à ' + fmt(tEnd, 1) + '°' : '';
         var op = HL.open === x.start;
         h += '<div class="hl-row' + (op ? ' op' : '') + '" data-hls="' + x.start + '" role="button" tabindex="0" aria-expanded="' + op + '"><div class="hl-tl"><i class="on"></i><span></span><i class="' + (on ? 'live' : 'off') + '"></i></div><div class="hl-tx">' +
           '<div><b>' + hlTime(x.start) + '</b> <em>allumage</em></div>' +
-          '<div class="hl-mid">' + icon('flame') + durTxt(x.dur) + ' · ' + avg + ' % en moyenne' + gain + '</div>' +
+          '<div class="hl-mid">' + icon('flame') + durTxt(x.dur) + (x.live ? ' · vu en direct' : ' · ' + avg + ' % en moyenne') + gain + '</div>' +
           '<div>' + (on ? '<b class="lv">en cours</b>' : '<b>' + (x.end ? hlTime(x.end) : '—') + '</b> <em>arrêt</em>') + '</div></div>' +
           '<span class="hl-chev">' + icon('down') + '</span></div>' + (op ? hlGraph(x, on, rm) : '');
       });
