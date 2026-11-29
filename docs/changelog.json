@@ -1,7 +1,17 @@
 {
-  "version": "2.87.4",
+  "version": "2.88.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.88.0",
+      "date": "2026-11-29",
+      "time": "19:40",
+      "title": "Couleur des ambiances, premier bloc supprimable",
+      "changes": [
+        "Dans Ambiances, ouvre une ambiance et choisis sa couleur parmi 14 : elle est utilisée partout dans le planning et gardée sur le serveur.",
+        "Le premier bloc d'une journée type (celui qui commence à 00:00) peut maintenant être supprimé : le suivant commence alors à 00:00."
+      ]
+    },
     {
       "version": "2.87.4",
       "date": "2026-11-29",
@@ -2595,5 +2605,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:33"
+  "time": "19:40"
 }

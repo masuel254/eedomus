@@ -2255,7 +2255,15 @@
   var ZCOL = { 0: '#FF8A5B', 1: '#7C83FF', 5: '#4ADE80', 8: '#F4B860' };
   var ZPAL = ['#38BDF8', '#F472B6', '#A3E635', '#FBBF24', '#C084FC', '#2DD4BF', '#FB7185', '#60A5FA'];
   function zName(z) { return z.name || ZTYPE[z.type] || 'Ambiance'; }
-  function zColor(z) { return ZCOL[z.type] || ZPAL[z.id % ZPAL.length]; }
+  // couleur choisie pour une ambiance (gardée sur l'iPhone et sur le serveur de la maison), sinon couleur par défaut
+  var ZCUS = {}; try { ZCUS = JSON.parse(localStorage.getItem('maison-zcol') || '{}') || {}; } catch (e) {}
+  var ZCHOICE = ['#7C83FF', '#60A5FA', '#38BDF8', '#2DD4BF', '#4ADE80', '#A3E635', '#FACC15', '#F4B860', '#FB923C', '#FF8A5B', '#F87171', '#F472B6', '#C084FC', '#94A3B8'];
+  function zKey(z) { return (PE ? PE.src : '') + '|' + z.id; }
+  function zColor(z) { return ZCUS[zKey(z)] || ZCOL[z.type] || ZPAL[z.id % ZPAL.length]; }
+  function zSetColor(z, c) {
+    ZCUS[zKey(z)] = c; try { localStorage.setItem('maison-zcol', JSON.stringify(ZCUS)); } catch (e) {}
+    api({ action: 'pt.zcol', key: zKey(z), col: c }).then(function (j) { if (j.all) { ZCUS = Object.assign({}, j.all, ZCUS); } }).catch(function () {});
+  }
   function hmOf(o) { var m = o % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
   function roomName(id) { var r = (PLANS && PLANS.rooms || []).filter(function (x) { return String(x.id) === String(id); })[0]; return r ? r.name : 'Pièce'; }
   function loadPlans(fresh) {
@@ -2291,6 +2299,7 @@
   function openPlan(id) {
     var s = PLANS.schedules.filter(function (x) { return String(x.id) === String(id); })[0]; if (!s) return;
     PE = { src: s.id, data: clonePlan(s), tab: 'week', day: (new Date().getDay() + 6) % 7, dirty: false, copy: null, zopen: null };
+    api({ action: 'pt.zcol' }).then(function (j) { if (j.all) { var ch = false; Object.keys(j.all).forEach(function (k) { if (!ZCUS[k]) { ZCUS[k] = j.all[k]; ch = true; } }); if (ch && PE) renderPlan(); } }).catch(function () {});
     if (!PTS) api({ action: 'pt.names' }).then(function (j) {
       PTS = j.all || {}; if (!PE || PE.dirty || PE.T.open) return;
       var mine = false; try { mine = !!localStorage.getItem('maison-ptt-' + PE.src); } catch (e) {}
@@ -2435,7 +2444,7 @@
     if (T.blk != null && t.sl[T.blk]) {
       var x0 = t.sl[T.blk], zb = zoneById(x0[1]) || {}, to0 = T.blk + 1 < t.sl.length ? t.sl[T.blk + 1][0] : 1440;
       h += '<div class="pt-panel"><div class="pt-ph"><b>' + (T.blk ? '<input type="time" step="900" class="slot-time" data-pt-time="' + T.blk + '" value="' + hmOf(x0[0]) + '" aria-label="Heure de début">' : '<span class="mono">00:00</span>') +
-        ' <span class="muted">→ ' + (to0 === 1440 ? '24:00' : hmOf(to0)) + '</span></b><span class="pt-pa">' + (T.blk ? '<button class="pt-del" data-pt-blkdel aria-label="Supprimer ce bloc">Supprimer</button>' : '') + '<button class="close" data-pt-blkclose aria-label="Fermer">×</button></span></div>';
+        ' <span class="muted">→ ' + (to0 === 1440 ? '24:00' : hmOf(to0)) + '</span></b><span class="pt-pa">' + (t.sl.length > 1 ? '<button class="pt-del" data-pt-blkdel aria-label="Supprimer ce bloc">Supprimer</button>' : '') + '<button class="close" data-pt-blkclose aria-label="Fermer">×</button></span></div>';
       h += '<div class="pt-zs pt-zrow">' + PE.data.zones.slice().sort(function (a, b) { return (b.id === x0[1]) - (a.id === x0[1]); }).map(function (z) { return '<button class="pt-chip' + (z.id === x0[1] ? ' on' : '') + '" data-pt-setz="' + z.id + '"><i style="background:' + zColor(z) + '"></i>' + esc(zName(z)) + '</button>'; }).join('') + '</div>';
       h += '<button class="act wide pt-tbtn" data-pt-temps>' + (PE.T.temps ? 'Masquer les températures' : 'Températures « ' + esc(zName(zb)) + ' » · ' + zTemp(zb)) + '</button>';
       if (PE.T.temps) h += '<div class="zrooms">' + (zb.rooms || []).map(function (r, ri) {
@@ -2475,6 +2484,7 @@
           (temps.length ? (mn === mx ? fmt(mn, 1) + '°' : fmt(mn, 1) + '° à ' + fmt(mx, 1) + '°') : '—') + (used ? '' : ' · non utilisée') + '</small></span>' + icon('down') + '</button>';
         if (open) {
           if (z.type === 4) s += '<div class="zname"><label for="pe-zn">Nom</label><input id="pe-zn" maxlength="30" data-pe-zname="' + z.id + '" value="' + esc(z.name || '') + '"></div>';
+          s += '<div class="zcol"><span>Couleur</span><div>' + ZCHOICE.map(function (c) { return '<button class="zc' + (zColor(z).toLowerCase() === c.toLowerCase() ? ' on' : '') + '" style="background:' + c + '" data-pe-zcol="' + z.id + ':' + c + '" aria-label="Couleur"></button>'; }).join('') + '</div></div>';
           s += '<div class="zrooms">' + z.rooms.map(function (r, ri) {
             return '<div class="zr"><span>' + esc(roomName(r.id)) + '</span><div class="stp"><button data-pe-t="' + z.id + ':' + ri + ':-0.5" aria-label="Moins">−</button><b>' + fmt(r.t, 1) + '°</b><button data-pe-t="' + z.id + ':' + ri + ':0.5" aria-label="Plus">+</button></div></div>';
           }).join('') + '</div>';
@@ -4080,7 +4090,11 @@
     if ((b = e.target.closest('[data-pt-zone]'))) { PE.tab = 'zones'; PE.zopen = +b.dataset.ptZone; return renderPlan(); }
     if (e.target.closest('[data-pt-blkclose]')) { PE.T.blk = null; PE.T.temps = false; return renderPlan(); }
     if (e.target.closest('[data-pt-temps]')) { PE.T.temps = !PE.T.temps; return renderPlan(); }
-    if (e.target.closest('[data-pt-blkdel]')) { var tb = ptType(PE.T.open); if (tb && PE.T.blk) { tb.sl.splice(PE.T.blk, 1); PE.T.blk = null; return ptCompile(); } return; }
+    if (e.target.closest('[data-pt-blkdel]')) {
+      var tb = ptType(PE.T.open); if (!tb || PE.T.blk == null || tb.sl.length < 2) return;
+      // premier bloc supprimé : le suivant commence alors à 00:00
+      tb.sl.splice(PE.T.blk, 1); if (PE.T.blk === 0) tb.sl[0][0] = 0; PE.T.blk = null; return ptCompile();
+    }
     if ((b = e.target.closest('[data-pt-setz]'))) { var tz = ptType(PE.T.open); if (tz && tz.sl[PE.T.blk]) { tz.sl[PE.T.blk][1] = +b.dataset.ptSetz; return ptCompile(); } return; }
     if (e.target.closest('[data-pt-add]')) {
       // coupe en deux le bloc choisi (ou le plus long), au quart d'heure
@@ -4119,6 +4133,7 @@
       targets.forEach(function (d) { src.forEach(function (t) { peTT().push({ o: d * 1440 + t.r, z: t.z }); }); });
       peSort(); PE.copy = null; toast('Copié vers ' + targets.length + ' jour' + (targets.length > 1 ? 's' : '')); return peChanged();
     }
+    if ((b = e.target.closest('[data-pe-zcol]'))) { var zc = b.dataset.peZcol.split(':'), zz = PE.data.zones.filter(function (z) { return z.id === +zc[0]; })[0]; if (zz) { zSetColor(zz, zc[1]); return renderPlan(); } return; }
     if ((b = e.target.closest('[data-pe-zopen]'))) { var zid = +b.dataset.peZopen; PE.zopen = PE.zopen === zid ? null : zid; return renderPlan(); }
     if ((b = e.target.closest('[data-pe-t]'))) {
       var pt = b.dataset.peT.split(':'), zz = zoneById(+pt[0]); if (!zz) return;

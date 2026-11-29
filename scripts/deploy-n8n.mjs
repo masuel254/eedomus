@@ -2528,6 +2528,13 @@ try {
   }
   // « Reste à faire » : lignes marquées faites depuis l'appli (Claude les retire ensuite de docs/changelog.json)
   // Noms des journées types des plannings (Netatmo ne garde que les horaires) : copie de secours de ce que l'iPhone garde
+  // Couleurs choisies pour les ambiances des plannings (clé : planning|ambiance)
+  if (body.action === 'pt.zcol') {
+    SD.zoneCol = SD.zoneCol || {};
+    const k = String(body.key || '').slice(0, 60), c = String(body.col || '');
+    if (k && /^#[0-9A-Fa-f]{6}$/.test(c)) SD.zoneCol[k] = c;
+    return reply(200, { ok: true, all: SD.zoneCol });
+  }
   if (body.action === 'pt.names') {
     SD.ptNames = SD.ptNames || {};
     const src = String(body.src || '').slice(0, 40);
