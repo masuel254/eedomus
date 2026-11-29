@@ -435,6 +435,16 @@ async function ntHeating(fresh) {
     boiler, boilerKnown,
     at: new Date().toISOString(),
   };
+  // Heure d'allumage vue en direct (Netatmo ne transmet son historique qu'avec 30 à 60 min de retard) :
+  // l'état est relu au moins toutes les 2 min, l'allumage a eu lieu entre la lecture précédente et celle-ci
+  const BL = SD.heatLive = SD.heatLive || {}, nowMs = Date.now();
+  data.rooms.forEach((r) => {
+    const x = BL[r.id] = BL[r.id] || {};
+    if (r.heating && !x.on) { x.on = true; x.since = x.at && nowMs - x.at < 6 * 60000 ? Math.round((x.at + nowMs) / 2) : nowMs; x.approx = !(x.at && nowMs - x.at < 6 * 60000); x.t0 = r.temp; }
+    else if (!r.heating && x.on) { x.on = false; x.until = nowMs; }
+    x.at = nowMs;
+    if (x.on) { r.heatSince = x.since; r.heatApprox = !!x.approx; r.heatT0 = x.t0; }
+  });
   // Mode général de la maison : déduit des pièces (away / hg / schedule)
   const modes = data.rooms.map((r) => r.mode);
   data.mode = modes.length && modes.every((m) => m === 'away') ? 'away' : modes.length && modes.every((m) => m === 'hg') ? 'hg' : 'schedule';

@@ -1273,7 +1273,9 @@
     if (live && HL.rows && !ss.some(function (x) { return !x.end; })) {
       h += '<div class="hl-dh"><span>En ce moment</span><span>chauffe en cours</span></div><div class="hl-card"><div class="hl-row hl-live"><div class="hl-tl"><i class="live"></i></div><div class="hl-tx">' +
         '<div><b class="lv">Chauffe en cours</b>' + (rm && rm.temp != null ? ' <em>' + fmt(rm.temp, 1) + '° → consigne ' + fmt(rm.setpoint, 1) + '°</em>' : '') + '</div>' +
-        '<div class="hl-mid">L’heure d’allumage exacte apparaîtra ici d’ici une heure environ : Netatmo transmet son historique avec du retard.</div></div></div></div>';
+        (rm && rm.heatSince ? '<div class="hl-mid"><span>Allumage ' + (rm.heatApprox ? 'au plus tard ' : '') + 'à <b>' + hlTime(rm.heatSince / 1000) + '</b> (vu en direct) · depuis ' + durTxt(now - rm.heatSince / 1000) +
+          (rm.heatT0 != null && rm.temp != null ? ' · de ' + fmt(rm.heatT0, 1) + '° à ' + fmt(rm.temp, 1) + '°' : '') + '. Le détail arrivera avec l’historique Netatmo (30 à 60 min de retard).</span></div>'
+          : '<div class="hl-mid">L’heure d’allumage exacte apparaîtra ici d’ici une heure environ : Netatmo transmet son historique avec du retard.</div>') + '</div></div></div>';
     }
     else if (!ss.length) h += '<p class="muted">Aucune chauffe enregistrée sur cette période.</p>';
     var byDay = {}, order = [];
