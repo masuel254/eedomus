@@ -1414,3 +1414,11 @@ body.pfs .tabs { display: none; }
 .nf-sw.pl-sw { border-bottom: 0; border-radius: 18px; }
 .nf-sw.pl-sw .lg.pll { display: block; padding: 0; border: 0; position: relative; z-index: 1; touch-action: pan-y; transition: transform .2s ease; }
 .nf-sw.pl-sw .nf-del { border-radius: 18px; }
+
+/* axe des journées types : une graduation toutes les 3 heures */
+.dbar-t { position: relative; height: 26px; margin-top: 2px; }
+.dbar-t span { position: absolute; top: 0; transform: translateX(-50%); display: grid; justify-items: center; gap: 2px; font-family: var(--f-mono); font-size: 11px; color: var(--mu); }
+.dbar-t span i { width: 1px; height: 5px; background: #3A414B; }
+.dbar-t span.m { color: #6F7782; font-size: 10px; }
+.dbar-t span:first-child { transform: none; justify-items: start; }
+.dbar-t span:last-child { transform: translateX(-100%); justify-items: end; }

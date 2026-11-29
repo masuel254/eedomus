@@ -2400,7 +2400,7 @@
   }
   function ptBar(sl) {
     return '<div class="dbar">' + sl.map(function (x, i) { var to = i + 1 < sl.length ? sl[i + 1][0] : 1440, z = zoneById(x[1]) || {}; return '<span style="flex:' + (to - x[0]) + ';background:' + zColor(z) + '"></span>'; }).join('') +
-      '</div><div class="dbar-l"><span>00h</span><span>06h</span><span>12h</span><span>18h</span><span>24h</span></div>';
+      '</div><div class="dbar-t">' + [0, 3, 6, 9, 12, 15, 18, 21, 24].map(function (hh) { return '<span style="left:' + (hh / 24 * 100) + '%" class="' + (hh % 6 ? 'm' : '') + '"><i></i>' + hh + 'h</span>'; }).join('') + '</div>'; // graduation toutes les 3 h
   }
   function ptDaysTxt(t) {
     var ds = PE.T.days.map(function (x, d) { return x === t.id ? d : null; }).filter(function (d) { return d != null; });
