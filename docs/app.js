@@ -1521,11 +1521,11 @@
     var map = {}, out = [], dd = function (s) { return new Date(s + 'T12:00:00'); }, ymd2 = function (d) { return ymd(d); };
     rows.forEach(function (r) { map[r[0]] = r; });
     var t = dd(today), list = [];
-    if (mode === 'day') for (var i = 13; i >= 0; i--) { var d = new Date(t); d.setDate(d.getDate() - i); list.push({ from: ymd2(d), to: ymd2(d), lab: 'LMMJVSD'.charAt((d.getDay() + 6) % 7), name: d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }).replace('.', '') }); }
+    if (mode === 'day') for (var i = 13; i >= 0; i--) { var d = new Date(t); d.setDate(d.getDate() - i); list.push({ from: ymd2(d), to: ymd2(d), lab: 'LMMJVSD'.charAt((d.getDay() + 6) % 7), sub: String(d.getDate()), name: d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' }).replace('.', '') }); }
     if (mode === 'week') { var m = new Date(t); m.setDate(m.getDate() - (m.getDay() + 6) % 7);
       for (var w = 7; w >= 0; w--) { var a = new Date(m); a.setDate(a.getDate() - 7 * w); var z = new Date(a); z.setDate(z.getDate() + 6);
         var th = new Date(a); th.setDate(th.getDate() + 3); var y0 = new Date(th.getFullYear(), 0, 4), wn = 1 + Math.round(((th - y0) / 86400000 - 3 + (y0.getDay() + 6) % 7) / 7);
-        list.push({ from: ymd2(a), to: ymd2(z), lab: 'S' + wn, name: 'semaine du ' + a.getDate() + '/' + String(a.getMonth() + 1).padStart(2, '0') }); } }
+        list.push({ from: ymd2(a), to: ymd2(z), lab: 'S' + wn, sub: a.getDate() + '/' + String(a.getMonth() + 1).padStart(2, '0'), name: 'semaine du ' + a.getDate() + '/' + String(a.getMonth() + 1).padStart(2, '0') }); } }
     if (mode === 'month') for (var k = 5; k >= 0; k--) { var f = new Date(t.getFullYear(), t.getMonth() - k, 1), l = new Date(t.getFullYear(), t.getMonth() - k + 1, 0);
       var mn = f.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''); list.push({ from: ymd2(f), to: ymd2(l), lab: mn.slice(0, 4), name: f.toLocaleDateString('fr-FR', { month: 'long' }) }); }
     list.forEach(function (b) {
@@ -1575,7 +1575,7 @@
       var v = B.map(function (b) { return b.idx != null ? b[key] : null; }), vv = v.filter(function (x) { return x != null; });
       var mn = Math.min.apply(null, vv), mx2 = Math.max.apply(null, vv), lo2, hi2;
       for (var it = 0; it < 4; it++) { lo2 = Math.floor((mn - step * 0.3) / step) * step; hi2 = Math.ceil((mx2 + step * 0.3) / step) * step; if ((hi2 - lo2) / step <= 5) break; step *= 2; } // au plus 6 graduations
-      var H2 = labels ? 92 : 78, T2 = 20, B2 = labels ? 16 : 4, Yt = function (t) { return T2 + (1 - (t - lo2) / (hi2 - lo2)) * (H2 - T2 - B2); };
+      var two = labels && B[0] && B[0].sub, H2 = labels ? (two ? 104 : 92) : 78, T2 = 20, B2 = labels ? (two ? 28 : 16) : 4, Yt = function (t) { return T2 + (1 - (t - lo2) / (hi2 - lo2)) * (H2 - T2 - B2); };
       var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' ' + H2 + '"><text x="2" y="11" class="hx-st" fill="' + c + '">' + title + '</text>';
       for (var g = lo2; g <= hi2 + 1e-9; g += step) o += '<line x1="2" x2="' + (W - R + 4) + '" y1="' + Yt(g).toFixed(1) + '" y2="' + Yt(g).toFixed(1) + '" class="hx-grid"/>' + (Math.abs(g - Math.round(g)) < 1e-6 ? '<text x="' + (W - 2) + '" y="' + (Yt(g) + 3).toFixed(1) + '" text-anchor="end" class="hx-ax">' + Math.round(g) + '°</text>' : '');
       var pts = []; v.forEach(function (x, i) { if (x != null) pts.push([X(i), Yt(x), x, i]); });
@@ -1584,7 +1584,10 @@
       pts.forEach(function (p) { o += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (p[3] === si ? 3.6 : 2.4) + '" fill="' + (p[3] === si ? '#EEF0F3' : c) + '" stroke="#15181D" stroke-width="1.4"/>'; });
       o += '<text x="' + pmx[0].toFixed(1) + '" y="' + (pmx[1] - 5).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="' + c + '">' + fmt(pmx[2], 1) + '°</text>';
       if (pmn !== pmx) o += '<text x="' + pmn[0].toFixed(1) + '" y="' + (pmn[1] + 12 > H2 - B2 ? pmn[1] - 6 : pmn[1] + 12).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="' + c + '">' + fmt(pmn[2], 1) + '°</text>';
-      if (labels) B.forEach(function (b, i) { o += '<text x="' + X(i).toFixed(1) + '" y="' + (H2 - 3) + '" text-anchor="middle" class="hx-ax' + (i === si ? ' on' : '') + '">' + esc(b.lab) + '</text>'; });
+      // repères sous les barres : jour de la semaine et date (jour) / numéro et début (semaine) / mois
+      if (labels) B.forEach(function (b, i) { var cl = 'hx-ax' + (i === si ? ' on' : '');
+        o += '<text x="' + X(i).toFixed(1) + '" y="' + (H2 - (two ? 15 : 3)) + '" text-anchor="middle" class="' + cl + '">' + esc(b.lab) + '</text>';
+        if (two) o += '<text x="' + X(i).toFixed(1) + '" y="' + (H2 - 3) + '" text-anchor="middle" class="' + cl + ' hx-sub">' + esc(b.sub) + '</text>'; });
       return o + '</svg>';
     };
     var rr = ok.map(function (b) { return b.out; }), spread = Math.max.apply(null, rr) - Math.min.apply(null, rr);
