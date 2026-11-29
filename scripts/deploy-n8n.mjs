@@ -1362,7 +1362,8 @@ async function relayHello(b) {
     presence: b.status.presence || null };
   // caméra Présence : adresse chez Netatmo, pour que le relais l'enregistre en continu (il trouve ensuite son adresse locale)
   let presLive = null;
-  try { const cs = await ntCameras(false); const pc = (cs.cameras || []).find((c) => c.type === 'NOC' && c.live); if (pc) presLive = pc.live.replace(/[/]live[/]files[/].*$/, ''); } catch (e) {}
+  // fresh : l'enregistreur a perdu le flux, adresse relue chez Netatmo (au plus une fois par minute)
+  try { const cs = await ntCameras(!!b.fresh && !(SD.ntCams && SD.ntCams.at > Date.now() - 60000)); const pc = (cs.cameras || []).find((c) => c.type === 'NOC' && c.live); if (pc) presLive = pc.live.replace(/[/]live[/]files[/].*$/, ''); } catch (e) {}
   return reply(200, { ok: true, url, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive } });
 }
 

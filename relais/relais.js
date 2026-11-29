@@ -225,7 +225,7 @@ function serve() {
           clean: run('systemctl', ['status', 'relais-clean.service', 'relais-clean.timer', '--no-pager', '-n', '0']),
           procs: run('bash', ['-c', 'ps -eo pid,etimes,pcpu,rss,stat,ni,args --sort=-pcpu | grep -E "whisper|transcribe|ffmpeg -nostdin -v error -y -ss|python3" | grep -v grep | cut -c1-200']),
           units: run('bash', ['-c', 'systemctl list-units "relais-tr-*" --no-pager --plain --no-legend']),
-          cams: run('journalctl', ['-u', 'relais-cam@*', '-n', '60', '--no-pager', '-o', 'short-iso']),
+          cams: run('journalctl', ['-u', /^[A-Za-z0-9_-]{1,40}$/.test(u.searchParams.get('unit') || '') ? 'relais-cam@' + u.searchParams.get('unit') : 'relais-cam@*', '-n', String(Math.min(2000, Number(u.searchParams.get('cn')) || 60)), '--no-pager', '-o', 'short-iso'].concat(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(u.searchParams.get('since') || '') ? ['--since', u.searchParams.get('since')] : [])),
           journal: run('journalctl', ['-u', 'relais-clean', '-u', 'relais-web', '-n', String(Math.min(400, Number(u.searchParams.get('n')) || 120)), '--no-pager', '-o', 'short-iso']),
           oom: run('journalctl', ['-k', '-g', 'oom|Out of memory|killed process', '-n', '20', '--no-pager']) });
       }
@@ -362,11 +362,11 @@ async function post(body) {
   if (!r.ok || !j.ok) throw new Error((j && j.error) || 'HTTP ' + r.status);
   return j;
 }
-async function hello() {
+async function hello(fresh) {
   const ts = Math.floor(Date.now() / 1000), url = E.PUBLIC_URL;
   const sig = crypto.createHmac('sha256', E.SECRET).update('hello|' + url + '|' + ts).digest('hex');
   let st = null; try { st = status(); } catch (e) {}
-  const j = await post({ action: 'relay.hello', url, ts, sig, status: st });
+  const j = await post({ action: 'relay.hello', url, ts, sig, status: st, fresh: !!fresh });
   console.log('Serveur prévenu : ' + (j.url || url));
   try { fs.mkdirSync('/var/lib/relais', { recursive: true }); fs.writeFileSync('/var/lib/relais/hello-ok', String(Date.now())); } catch (e) {}
   // réglages décidés côté serveur (durées de conservation)
@@ -624,6 +624,8 @@ function cleanSummaries() {
 const cmd = process.argv[2] || 'serve';
 if (cmd === 'serve') serve();
 else if (cmd === 'clean') clean();
+// « preslive » : demandé par l'enregistreur de la Présence quand son flux s'arrête (adresse de session changée) : adresse fraîche tout de suite
+else if (cmd === 'preslive') hello(true).catch((e) => { console.error('Serveur injoignable : ' + e.message); process.exit(1); });
 else if (cmd === 'hello') hello().catch((e) => { console.error('Serveur injoignable : ' + e.message); process.exit(1); });
 else if (cmd === 'pair') pair(process.argv[3] || '').catch((e) => { console.error('Jumelage impossible : ' + e.message); process.exit(1); });
 else if (cmd === 'status') console.log(JSON.stringify(status(), null, 1));

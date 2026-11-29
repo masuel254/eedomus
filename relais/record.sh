@@ -38,6 +38,19 @@ if [ -z "$CODEC" ] && [ "$FAILS" -ge 2 ] && [ "${URL#rtsp}" != "$URL" ]; then
     fi
   done
 fi
+if [ -z "$CODEC" ] && [ "${URL#http}" != "$URL" ]; then
+  # flux HLS (Présence) : son adresse contient un code de session qui change ; on en redemande une tout de suite
+  # (au plus une fois par minute) au lieu d'attendre la vérification du quart d'heure
+  LAST=$(cat $STATE/presref-$DIR 2>/dev/null || echo 0)
+  if [ $(( $(date +%s) - LAST )) -ge 60 ]; then
+    date +%s > $STATE/presref-$DIR
+    echo "Caméra $DIR : flux perdu, nouvelle adresse demandée"
+    timeout 100 /usr/bin/node /opt/relais/relais.js preslive >/dev/null 2>&1
+    NEW=$(awk -F'|' -v d="$DIR" '{ id=$1; gsub(/[^A-Za-z0-9_-]/, "_", id); if (id == d) print $3 }' "$CONF")
+    if [ -n "$NEW" ] && [ "$NEW" != "$URL" ]; then URL="$NEW"; CODEC=$(probe "$URL"); fi
+  fi
+  [ -z "$CODEC" ] && { echo $((FAILS + 1)) > $STATE/fail-$DIR; echo "Caméra $DIR injoignable (essai $((FAILS + 1))), nouvel essai dans 10 s"; sleep 10; exit 1; }
+fi
 if [ -z "$CODEC" ]; then
   echo $((FAILS + 1)) > $STATE/fail-$DIR
   echo "Caméra $DIR injoignable (essai $((FAILS + 1))), nouvel essai dans 30 s"; sleep 30; exit 1

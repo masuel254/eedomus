@@ -1,7 +1,16 @@
 {
-  "version": "2.91.1",
+  "version": "2.91.2",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.91.2",
+      "date": "2026-11-29",
+      "time": "22:38",
+      "title": "Présence : enregistrement continu sans trous",
+      "changes": [
+        "Quand la caméra Présence change l'adresse de son flux, le relais en redemande une nouvelle tout de suite (moins d'une minute de coupure au lieu de 15 à 30 minutes)."
+      ]
+    },
     {
       "version": "2.91.1",
       "date": "2026-11-29",
@@ -2689,5 +2698,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:27"
+  "time": "22:38"
 }
