@@ -446,15 +446,23 @@
       '<span class="sched-ch" aria-label="Changer de planning">' + icon('down') + '</span></button>' +
       '<button class="sched-edit" data-plan-cur aria-label="Modifier le planning ' + esc(NT.schedule) + '">' + icon('pen') + '<span>Modifier</span></button></div>';
     // Confort+ temporaire : toutes les pièces en « Confort+ », retour automatique au planning à la fin
-    var bo = boostNow();
+    var bo = boostNow(), MV = window.MV;
+    var tog = '<button class="sched' + (schedOpen ? ' open' : '') + '" data-sched-toggle aria-expanded="' + schedOpen + '"><span class="sched-ic">' + icon('cal') + '</span><span class="sched-t"><b>' + esc(NT.schedule) + '</b><small>' + esc(when) + '</small></span><span class="sched-ch">' + icon('down') + '</span></button>';
+    var edb = '<button class="sched-edit" data-plan-cur aria-label="Modifier le planning">' + icon('pen') + '<span>Modifier</span></button>';
+    if (MV === 'p1') h = '<div class="mv1">' + tog + '<button class="mv1-ed" data-plan-cur aria-label="Modifier le planning">' + icon('pen') + '</button></div>';
+    if (MV === 'p2') h = '<div class="mv2">' + tog + edb;
+    if (MV === 'p3') h = '<div class="mv3">' + tog + '</div>';
+    if (!bo && MV === 'p2') return h + [1, 2, 3].map(function (x) { return '<button class="act' + (x === 2 ? ' main' : '') + '" data-boost="' + x + '">' + icon('flame') + 'Confort+ ' + x + ' h</button>'; }).join('') + '</div>' + (schedOpen ? schedListHTML() : '');
+    if (!bo && MV === 'p3') return h + '<div class="mv3-row"><button class="mv3-ed" data-plan-cur>' + icon('pen') + 'Modifier</button><div class="mv3-seg"><b>' + icon('flame') + 'Confort+</b>' + [1, 2, 3].map(function (x) { return '<button class="' + (x === 2 ? 'on' : '') + '" data-boost="' + x + '">' + x + ' h</button>'; }).join('') + '</div></div>' + (schedOpen ? schedListHTML() : '');
     h += bo ? '<div class="boostrow on"><span>' + icon('flame') + '<b>Confort+</b> jusqu’à ' + esc(new Date(bo.until * 1000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })) + '</span><button class="act" data-boost-cancel>Revenir au planning</button></div>'
       : '<div class="boostrow">' + [1, 2, 3].map(function (x) { return '<button class="act' + (x === 2 ? ' main' : '') + '" data-boost="' + x + '">' + icon('flame') + 'Confort+ ' + x + ' h</button>'; }).join('') + '</div>';
-    if (schedOpen) {
-      h += '<div class="schedlist">' + (NT.schedules || []).map(function (x) {
-        return '<button class="' + (String(x.id) === String(NT.scheduleId) ? 'on' : '') + '" data-sched="' + esc(x.id) + '">' + esc(x.name) + '</button>';
-      }).join('') + '<button class="manage" data-plans>' + icon('gear') + 'Tous les plannings (créer, copier, supprimer)</button></div>';
-    }
+    if (schedOpen) h += schedListHTML();
     return h;
+  }
+  function schedListHTML() {
+    return '<div class="schedlist">' + (NT.schedules || []).map(function (x) {
+      return '<button class="' + (String(x.id) === String(NT.scheduleId) ? 'on' : '') + '" data-sched="' + esc(x.id) + '">' + esc(x.name) + '</button>';
+    }).join('') + '<button class="manage" data-plans>' + icon('gear') + 'Tous les plannings (créer, copier, supprimer)</button></div>';
   }
   function ring(temp, setpoint, sub) {
     var pct = setpoint != null ? (setpoint - 7) / 23 : temp == null ? 0 : (temp - 10) / 20;
