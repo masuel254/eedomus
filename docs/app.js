@@ -4102,6 +4102,8 @@
   tabsEl.addEventListener('click', function (e) {
     var b = e.target.closest('[data-tab]'); if (!b || !CFG) return;
     var t = b.dataset.tab;
+    // une page est ouverte par-dessus : un onglet la ferme (le même onglet ramène simplement à son écran)
+    if (!sheet.hidden) { closeSheet(); if (t === TAB) { render(); return; } }
     if (t === TAB) { app.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (TAB === 'cams') liveCam = null;
     TAB = t; store.set('maison.tab', TAB); SLIDE = null; app.scrollTop = 0;

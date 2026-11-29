@@ -1,7 +1,17 @@
 {
-  "version": "2.82.0",
+  "version": "2.83.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.83.0",
+      "date": "2026-11-29",
+      "time": "09:53",
+      "title": "Barre du bas toujours visible",
+      "changes": [
+        "La barre du bas reste visible sur toutes les pages (Présence, graphiques, enregistrements…).",
+        "Toucher un onglet ferme la page ouverte et va directement à cet onglet."
+      ]
+    },
     {
       "version": "2.82.0",
       "date": "2026-11-29",
@@ -2438,5 +2448,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:51"
+  "time": "09:53"
 }
