@@ -1435,10 +1435,24 @@
     rows.forEach(function (r, i) { var dd = Math.abs(r[0] - t); if (dd < bd) { bd = dd; best = i; } });
     if (best !== GR.idx) { GR.idx = best; renderGraph(); }
   }
-  sheet.addEventListener('pointerdown', function (e) { if (e.target.closest('[data-gsvg]')) { graphPick(e); sheet._gdrag = true; } });
-  sheet.addEventListener('pointermove', function (e) { if (sheet._gdrag) graphPick(e); });
-  sheet.addEventListener('pointerup', function () { sheet._gdrag = false; sheet._hdrag = false; });
-  sheet.addEventListener('pointercancel', function () { sheet._gdrag = false; sheet._hdrag = false; });
+  // Courbes au doigt : un glissement vertical fait défiler la page ; un appui ou un glissement horizontal déplace le curseur
+  var GD = null; // { pick, x, y, on }
+  sheet.addEventListener('pointerdown', function (e) {
+    var pick = e.target.closest('[data-gsvg]') ? graphPick : e.target.closest('[data-hlsvg]') ? hlPick : null; if (!pick) return;
+    GD = { pick: pick, x: e.clientX, y: e.clientY, on: e.pointerType === 'mouse' };
+    if (GD.on) pick(e);
+  });
+  sheet.addEventListener('pointermove', function (e) {
+    if (!GD) return;
+    if (!GD.on) {
+      var dx = Math.abs(e.clientX - GD.x), dy = Math.abs(e.clientY - GD.y);
+      if (dy > 8 && dy > dx) { GD = null; return; } // défilement de la page
+      if (dx > 8) GD.on = true; else return;
+    }
+    GD.pick(e);
+  });
+  sheet.addEventListener('pointerup', function (e) { if (GD && !GD.on && Math.abs(e.clientX - GD.x) < 8 && Math.abs(e.clientY - GD.y) < 8) GD.pick(e); GD = null; });
+  sheet.addEventListener('pointercancel', function () { GD = null; });
   // Curseur du graphique de montée : suit le doigt à la minute près, sans redessiner la page (fluide)
   function hlPick(e) {
     var svg = sheet.querySelector('[data-hlsvg]'); if (!svg || !HL || !HL.gr) return;
@@ -1451,8 +1465,6 @@
     cs.setAttribute('cx', cx); cs.setAttribute('cy', (v.sp != null ? g.Y(v.sp) : -20).toFixed(1));
     var hd = sheet.querySelector('[data-hlcur]'); if (hd) { hd.className = 'hl-cur'; hd.innerHTML = hlCurHTML(g, t); }
   }
-  sheet.addEventListener('pointerdown', function (e) { if (e.target.closest('[data-hlsvg]')) { hlPick(e); sheet._hdrag = true; } });
-  sheet.addEventListener('pointermove', function (e) { if (sheet._hdrag) hlPick(e); });
 
   // ---------- Onglet Alarme ----------
   var ALARM_STATE = { 0: ['Désactivée', ''], 12: ['Activée', 'ok'], 13: ['Intrusion détectée', 'bad'], 14: ['Sirène en cours', 'bad'], 5: ['Activation temporisée', 'warnc'] };
