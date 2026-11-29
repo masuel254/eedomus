@@ -1,7 +1,17 @@
 {
-  "version": "2.89.0",
+  "version": "2.89.1",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.89.1",
+      "date": "2026-11-29",
+      "time": "20:20",
+      "title": "Chauffe : périodes précisées",
+      "changes": [
+        "La case « Chauffe » du graphique indique depuis quand elle compte (les 24 dernières heures, ex. « depuis hier 20h19 »).",
+        "Dans l'indice, les heures de chauffe sont comptées de minuit à minuit ; la ligne du jour en cours dit « Chauffe depuis minuit »."
+      ]
+    },
     {
       "version": "2.89.0",
       "date": "2026-11-29",
@@ -2626,5 +2636,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:46"
+  "time": "20:20"
 }

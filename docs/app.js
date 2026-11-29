@@ -1474,6 +1474,8 @@
     }
     if (ht || tm) {
       var days = ht ? ht.span / 86400 : 0, perS = { '6h': 'sur 6 heures', '1d': 'sur 24 heures', '1w': 'sur la semaine', '1m': 'sur le mois', '1y': 'sur l’année' }[GR.range] || 'sur la période';
+      // période glissante : on précise depuis quand (différent de « aujourd'hui depuis minuit » dans l'indice)
+      if (!GR.end && (GR.range === '1d' || GR.range === '6h')) { var sinceT = new Date(Date.now() - (GR.range === '1d' ? 86400000 : 21600000)); perS = 'depuis ' + (GR.range === '1d' ? 'hier ' : '') + String(sinceT.getHours()).padStart(2, '0') + 'h' + String(sinceT.getMinutes()).padStart(2, '0'); }
       h += '<div class="gsum">' +
         '<div class="gs h"><div class="gsh">' + icon('flame') + 'Chauffe</div><b>' + (ht ? durTxt(ht.sec) : '—') + '</b><small>' + (ht ? Math.round(ht.sec / ht.span * 100) + ' % du temps' : 'pas de mesure') + '</small>' +
           '<div class="gsm"><span>' + (days >= 2 ? durTxt(ht.sec / days) + ' par jour' : perS) + '</span></div></div>' +
@@ -1598,7 +1600,7 @@
     var hrow = function () {
       // heures de chauffe cumulées sur le jour, la semaine ou le mois
       var v = B.map(function (b) { return b.idx != null ? b.sec / 3600 : null; }), vv = v.filter(function (x) { return x != null; }), mxh = Math.max.apply(null, vv) || 1;
-      var tt = HX.mode === 'day' ? 'Chauffe · heures' : HX.mode === 'week' ? 'Chauffe · heures sur la semaine' : 'Chauffe · heures sur le mois';
+      var tt = HX.mode === 'day' ? 'Chauffe · heures par jour (de minuit à minuit)' : HX.mode === 'week' ? 'Chauffe · heures sur la semaine' : 'Chauffe · heures sur le mois';
       // une case par jour (ou par semaine / mois), heures écrites dedans, orange d'autant plus vif que la chaudière a tourné
       var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' 46"><text x="2" y="11" class="hx-st" fill="#FF8A5B">' + tt + '</text>';
       B.forEach(function (b, i) { if (v[i] == null) return; var w = bw - 3, x = X(i) - w / 2;
@@ -1611,7 +1613,7 @@
     var flow = FLOW && FLOW.log && FLOW.log.length ? FLOW.log[FLOW.log.length - 1].t : null, nm = { day: 'jour', week: 'semaine', month: 'mois' }[HX.mode];
     h += '<div class="hx-rows">' + (lo ? '<div><span>' + (HX.mode === 'week' ? 'Meilleure ' : 'Meilleur ') + nm + '</span><b>' + esc(lo.name) + ' · ' + fmt(lo.idx, 2) + ' €</b></div>' : '') +
       (hi && hi !== lo ? '<div><span>Moins bon</span><b>' + esc(hi.name) + ' · ' + fmt(hi.idx, 2) + ' €</b></div>' : '') +
-      '<div><span>Temps de chauffe</span><b>' + durTxt(S.sec) + (S.n > 1 ? ' · ' + durTxt(S.sec / S.n) + ' par jour' : '') + '</b></div>' +
+      '<div><span>' + (S.cur && HX.mode === 'day' ? 'Chauffe depuis minuit' : 'Temps de chauffe') + '</span><b>' + durTxt(S.sec) + (S.n > 1 ? ' · ' + durTxt(S.sec / S.n) + ' par jour' : '') + '</b></div>' +
       '<div><span>Gaz estimé · écart</span><b>' + fmt(S.eur, 2) + ' € · ' + fmt(S.gap, 1) + '°</b></div>' +
       (flow ? '<div><span>Eau chaudière (réglage actuel)</span><b>' + flow + '°</b></div>' : '') + '</div>';
     return h + '<details class="nq"' + (IDX_OPEN ? ' open' : '') + ' data-idxinfo><summary><span class="nq-i">i</span>Ce que représente l’indice</summary><p class="note-q nq-in">' +
