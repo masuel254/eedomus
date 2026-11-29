@@ -1,7 +1,18 @@
 {
-  "version": "2.86.2",
+  "version": "2.87.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.87.0",
+      "date": "2026-11-29",
+      "time": "18:42",
+      "title": "Temps de chauffe dans l'indice",
+      "changes": [
+        "Sous les barres de l'indice chauffage, une ligne de cases donne les heures de chauffe : par jour, ou en moyenne par jour pour les semaines et les mois.",
+        "Plus la case est orange vif, plus la chaudière a tourné.",
+        "Le détail en bas indique aussi le temps de chauffe de la période choisie."
+      ]
+    },
     {
       "version": "2.86.2",
       "date": "2026-11-29",
@@ -2546,5 +2557,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:36"
+  "time": "18:42"
 }

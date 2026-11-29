@@ -1594,26 +1594,17 @@
     var hrow = function () {
       var v = B.map(function (b) { return b.idx != null ? b.hpd : null; }), vv = v.filter(function (x) { return x != null; }), mxh = Math.max.apply(null, vv) || 1;
       var tt = HX.mode === 'day' ? 'Chauffe · heures' : 'Chauffe · heures par jour (moyenne)';
-      if (window.HX_V === 'cells') {
-        var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' 46"><text x="2" y="11" class="hx-st" fill="#FF8A5B">' + tt + '</text>';
-        B.forEach(function (b, i) { if (v[i] == null) return; var w = bw - 3, x = X(i) - w / 2;
-          o += '<rect x="' + x.toFixed(1) + '" y="18" width="' + w.toFixed(1) + '" height="24" rx="5" fill="#FF8A5B" opacity="' + (0.18 + 0.72 * v[i] / mxh).toFixed(2) + '"' + (i === si ? ' stroke="#EEF0F3" stroke-width="1.4"' : '') + '/>' +
-            '<text x="' + X(i).toFixed(1) + '" y="34" text-anchor="middle" class="hx-cell">' + fmt(v[i], v[i] < 10 ? 1 : 0) + '</text>'; });
-        return o + '<text x="' + (W - 2) + '" y="34" text-anchor="end" class="hx-ax">h</text></svg>';
-      }
-      var H3 = 70, T3 = 20, B3 = 2, Yh = function (x) { return T3 + (1 - x / (mxh * 1.1)) * (H3 - T3 - B3); };
-      var o2 = '<svg class="hx-svg" viewBox="0 0 ' + W + ' ' + H3 + '"><text x="2" y="11" class="hx-st" fill="#FF8A5B">' + tt + '</text>';
-      [0, Math.round(mxh / 2), Math.round(mxh)].forEach(function (g) { o2 += '<line x1="2" x2="' + (W - R + 4) + '" y1="' + Yh(g).toFixed(1) + '" y2="' + Yh(g).toFixed(1) + '" class="hx-grid"/><text x="' + (W - 2) + '" y="' + (Yh(g) + 3).toFixed(1) + '" text-anchor="end" class="hx-ax">' + g + ' h</text>'; });
-      var pmx = null, pmn = null; v.forEach(function (x, i) { if (x == null) return; if (pmx == null || x > v[pmx]) pmx = i; if (pmn == null || x < v[pmn]) pmn = i; });
-      B.forEach(function (b, i) { if (v[i] == null) return; var w = bw * 0.5;
-        o2 += '<rect x="' + (X(i) - w / 2).toFixed(1) + '" y="' + Yh(v[i]).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (H3 - B3 - Yh(v[i])).toFixed(1) + '" rx="2" fill="#FF8A5B" opacity="' + (b.cur ? .4 : .85) + '"' + (i === si ? ' stroke="#EEF0F3" stroke-width="1.4"' : '') + '/>';
-        if (i === pmx || i === pmn) o2 += '<text x="' + X(i).toFixed(1) + '" y="' + (Yh(v[i]) - 4).toFixed(1) + '" text-anchor="middle" class="hx-v" fill="#FF8A5B">' + fmt(v[i], 1) + ' h</text>'; });
-      return o2 + '</svg>';
+      // une case par jour (ou par semaine / mois), heures écrites dedans, orange d'autant plus vif que la chaudière a tourné
+      var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' 46"><text x="2" y="11" class="hx-st" fill="#FF8A5B">' + tt + '</text>';
+      B.forEach(function (b, i) { if (v[i] == null) return; var w = bw - 3, x = X(i) - w / 2;
+        o += '<rect x="' + x.toFixed(1) + '" y="18" width="' + w.toFixed(1) + '" height="24" rx="5" fill="#FF8A5B" opacity="' + (0.18 + 0.72 * v[i] / mxh).toFixed(2) + '"' + (i === si ? ' stroke="#EEF0F3" stroke-width="1.4"' : '') + '/>' +
+          '<text x="' + X(i).toFixed(1) + '" y="34" text-anchor="middle" class="hx-cell">' + fmt(v[i], v[i] < 10 ? 1 : 0) + '</text>'; });
+      return o + '<text x="' + (W - 2) + '" y="34" text-anchor="end" class="hx-ax">h</text></svg>';
     };
     h += s + '<div class="hx-strips">' + hrow() + strip('room', '#7CB2FF', 'Pièce · moyenne', 0.5, false) + strip('out', '#5EEAD4', 'Dehors · moyenne', spread > 10 ? 4 : 2, true) + '</div>' +
       '<div class="hx-leg"><span><i style="background:#4ADE80"></i>économe</span><span><i style="background:#F4B860"></i>normal</span><span><i style="background:#FF8A5B"></i>coûteux</span></div>';
     var flow = FLOW && FLOW.log && FLOW.log.length ? FLOW.log[FLOW.log.length - 1].t : null, nm = { day: 'jour', week: 'semaine', month: 'mois' }[HX.mode];
-    h += '<div class="hx-rows">' + (lo ? '<div><span>Meilleur ' + nm + '</span><b>' + esc(lo.name) + ' · ' + fmt(lo.idx, 2) + ' €</b></div>' : '') +
+    h += '<div class="hx-rows">' + (lo ? '<div><span>' + (HX.mode === 'week' ? 'Meilleure ' : 'Meilleur ') + nm + '</span><b>' + esc(lo.name) + ' · ' + fmt(lo.idx, 2) + ' €</b></div>' : '') +
       (hi && hi !== lo ? '<div><span>Moins bon</span><b>' + esc(hi.name) + ' · ' + fmt(hi.idx, 2) + ' €</b></div>' : '') +
       '<div><span>Temps de chauffe</span><b>' + durTxt(S.sec) + (S.n > 1 ? ' · ' + durTxt(S.sec / S.n) + ' par jour' : '') + '</b></div>' +
       '<div><span>Gaz estimé · écart</span><b>' + fmt(S.eur, 2) + ' € · ' + fmt(S.gap, 1) + '°</b></div>' +
