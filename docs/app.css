@@ -1390,3 +1390,5 @@ body.pfs .tabs { display: none; }
 .locsum .ls-lg i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
 
 .hx-ax.hx-sub { font-size: 8.5px; }
+
+.hx-cell { font-family: var(--f-mono); font-size: 9.5px; font-weight: 600; fill: #fff; }
