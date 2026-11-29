@@ -2475,23 +2475,32 @@ try {
     let i = 0;
     while (i < P.length) {
       let j = i; const c = { lat: P[i][1], lon: P[i][2] };
-      while (j + 1 < P.length && geoDist({ lat: P[j + 1][1], lon: P[j + 1][2] }, c) <= 200) j++;
+      // une position imprécise (GPS pas encore accroché, précision de 1 à 2 km) reste rattachée à l'arrêt si l'arrêt est dans sa zone d'incertitude
+      while (j + 1 < P.length && geoDist({ lat: P[j + 1][1], lon: P[j + 1][2] }, c) <= Math.max(200, Math.min(2000, P[j + 1][3] || 0))) j++;
       // arrêt : plusieurs positions au même endroit pendant 5 min ou plus (ou début / fin de journée) ; un point isolé en route n'en est pas un
       // un point seul compte aussi comme arrêt si le suivant arrive 10 min plus tard ou plus (OwnTracks n'envoie rien tant qu'on ne bouge pas)
       const last = j === P.length - 1, next = last ? Math.min(Date.now(), t1) : P[j + 1][0];
       const stayed = (j > i && P[j][0] - P[i][0] >= 5 * 60000) || next - P[j][0] >= 10 * 60000;
-      if (stayed || i === 0 || last) segs.push({ type: 'stop', from: P[i][0], to: last ? next : Math.max(P[j][0], next - (next - P[j][0] >= 10 * 60000 ? 60000 : next - P[j][0])), lat: c.lat, lon: c.lon, i0: i, i1: j });
+      // position de l'arrêt : la plus précise de ses positions
+      let bi = i; for (let q = i; q <= j; q++) if ((P[q][3] == null ? 9999 : P[q][3]) < (P[bi][3] == null ? 9999 : P[bi][3])) bi = q;
+      if (stayed || i === 0 || last) segs.push({ type: 'stop', from: P[i][0], to: last ? next : Math.max(P[j][0], next - (next - P[j][0] >= 10 * 60000 ? 60000 : next - P[j][0])), lat: P[bi][1], lon: P[bi][2], acc: P[bi][3] || 0, i0: i, i1: j });
       i = j + 1;
     }
     // trajets entre deux arrêts : distance parcourue
     const out = [];
     segs.forEach((g, n) => {
-      if (n) { const a = segs[n - 1]; let km = 0; for (let q = a.i1; q < g.i0; q++) km += geoDist({ lat: P[q][1], lon: P[q][2] }, { lat: P[q + 1][1], lon: P[q + 1][2] }); out.push({ type: 'trip', from: a.to, to: g.from, km: Math.round(km / 100) / 10, p0: a.i1, p1: g.i0 }); }
-      const atHome = home && geoDist(g, home) <= 200;
+      if (n) {
+        // distance : seulement entre positions précises (moins de 500 m d'incertitude), sinon les sauts d'une position imprécise gonflent le total
+        const a = segs[n - 1], ok = []; for (let q = a.i1; q <= g.i0; q++) if (q === a.i1 || q === g.i0 || (P[q][3] || 0) <= 500) ok.push(q);
+        let km = 0; for (let q = 1; q < ok.length; q++) km += geoDist({ lat: P[ok[q - 1]][1], lon: P[ok[q - 1]][2] }, { lat: P[ok[q]][1], lon: P[ok[q]][2] });
+        out.push({ type: 'trip', from: a.to, to: g.from, km: Math.round(km / 100) / 10, p0: a.i1, p1: g.i0 });
+      }
+      // à la maison si la maison est dans la zone d'incertitude de la position de l'arrêt
+      const atHome = home && geoDist(g, home) <= Math.max(200, Math.min(2000, g.acc || 0) + 50);
       out.push({ type: 'stop', from: g.from, to: g.to, lat: g.lat, lon: g.lon, home: !!atHome });
     });
     for (const g of out) if (g.type === 'stop' && !g.home) g.place = await placeOf(g.lat, g.lon);
-    return reply(200, { ok: true, who: k, date: day, items: out, pts: P.map((q) => [q[1], q[2]]) });
+    return reply(200, { ok: true, who: k, date: day, items: out, pts: P.map((q) => [q[1], q[2]]), acc: P.map((q) => q[3] == null ? null : Math.round(q[3])) });
   }
   // Localisation : dernière position de chaque personne (OwnTracks), distance à la maison, lieu approximatif
   if (body.action === 'loc.state' || body.action === 'loc.forget') {

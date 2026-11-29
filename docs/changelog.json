@@ -1,7 +1,17 @@
 {
-  "version": "2.86.0",
+  "version": "2.86.1",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.86.1",
+      "date": "2026-11-29",
+      "time": "18:22",
+      "title": "Déplacements plus justes",
+      "changes": [
+        "Une position imprécise envoyée par l'iPhone (GPS pas encore accroché) ne fait plus croire que la personne est ailleurs qu'à la maison.",
+        "Les kilomètres des trajets ne comptent que les positions précises."
+      ]
+    },
     {
       "version": "2.86.0",
       "date": "2026-11-29",
@@ -2527,5 +2537,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:17"
+  "time": "18:22"
 }
