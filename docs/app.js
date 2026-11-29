@@ -408,9 +408,6 @@
     var sp = ntPend && String(ntPend.room) === String(r.id) ? ntPend.temp : r.setpoint;
     var heatingRooms = NT.rooms.filter(function (x) { return roomHeat(x); }).length;
     var modeTxt = (MODE_LABEL[r.mode] || 'Planning') + (r.mode === 'manual' && r.end ? " jusqu'à " + hhmm(r.end) : '');
-    var chips = NT.rooms.map(function (x) {
-      return '<button class="rchip' + (x.id === r.id ? ' on' : '') + (roomHeat(x) ? ' heat' : '') + '" data-ntroom="' + esc(x.id) + '">' + esc(x.name) + ' <span>' + fmt(x.temp, 1) + '°</span></button>';
-    }).join('');
     var homeMode = NT.mode || 'schedule';
     return '<section class="hero" aria-label="Chauffage">' +
       '<div class="hero-top"><span>Chauffage · ' + esc(r.name) + '</span>' +
@@ -420,7 +417,6 @@
       ring(r.temp, sp, '<em id="ntsp">Consigne ' + fmt(sp, 1) + '°</em><small>' + esc(modeTxt) + '</small>') +
       '<button class="step" data-nt-step="0.5" aria-label="Monter la consigne">+</button></div>' +
 
-      '<div class="rchips">' + chips + '</div>' +
       '<div class="modes">' +
       '<button class="' + (homeMode === 'schedule' ? 'on' : '') + '" data-nt-mode="schedule">Planning</button>' +
       '<button class="' + (homeMode === 'away' ? 'on' : '') + '" data-nt-mode="away"><span>Absent</span></button>' +
@@ -595,7 +591,9 @@
     var HT = H + hl, lab = function (x, y, t, an, cl) { TX.push('<span class="sl' + (cl ? ' ' + cl : '') + '" style="left:' + (x / W * 100).toFixed(2) + '%;top:' + (y / HT * 100).toFixed(2) + '%;--ax:' + (an === 'start' ? '0' : an === 'end' ? '-100%' : '-50%') + '">' + t + '</span>'); };
     var s = '<svg class="spark" viewBox="0 0 ' + W + ' ' + (H + hl) + '" preserveAspectRatio="none"><defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c + '" stop-opacity=".32"/><stop offset="1" stop-color="' + c + '" stop-opacity="0"/></linearGradient></defs>';
     if (o.axis) {
-      var stp = o.zoom ? (y1 - y0 > 1.5 ? 1 : 0.5) : y1 - y0 >= 3 ? 2 : 1, gv0 = stp === 2 ? Math.ceil(y0 / 2) * 2 : stp === 1 ? Math.ceil(y0) : y0;
+      // au plus 5 graduations (sinon les degrés se chevauchent sur les grands écarts)
+      var stp = [0.5, 1, 2, 5, 10, 20].filter(function (x) { return (y1 - y0) / x <= 4.5; })[0] || 20; if (!o.zoom && stp < 1) stp = 1;
+      var gv0 = Math.ceil(y0 / stp) * stp;
       for (var gv = gv0; gv <= y1; gv += stp) { var gy = Y(gv); s += '<line x1="' + pad + '" x2="' + (W - AX) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" class="sp-ax"/>'; lab(W - AX + 5, gy - 6, String(gv).replace('.', ',') + '°', 'start', 'ax'); }
     }
     if (spL.length) {
@@ -1089,18 +1087,20 @@
     var qseg = function (k, on, cls) { return '<span class="seg2 qseg"><button class="' + (on ? 'on ' + cls : '') + '" data-qgo="' + k + '-on">ON</button><button class="' + (!on ? 'on' : '') + '" data-qgo="' + k + '-off">OFF</button></span>'; };
     var gst = GAR ? GAR.state : null;
     h += '<div class="lbl">Accès rapide</div><div class="qlist">' +
-      qrow('gate', 'cool', 'Portail', gate.text || '—', qbtn('gate', 'Actionner'), ['gate']) +
+      qrow('gate', 'cool', 'Portail', gate.text || '—', qbtn('gate', /ouvert/i.test(gate.text || '') ? 'Fermer' : /ferm/i.test(gate.text || '') ? 'Ouvrir' : 'Actionner'), ['gate']) +
       qrow('garage', 'cool', 'Garage', gst === 'open' ? 'Ouverte' : gst === 'closed' ? 'Fermée' : GAR ? 'À vérifier' : '…', qbtn('garage', gst === 'open' ? 'Fermer' : gst === 'closed' ? 'Ouvrir' : 'Ouvrir / fermer'), ['garage']) +
-      qrow('flame', 'warm', 'Sauna', !sd ? '…' : son ? (sd.power > 50 ? watts(sd.power) : 'Allumé') : 'Éteint', qseg('sauna', son, 'warm'), ['sauna-on']) +
-      qrow('shield', armed ? 'okc' : 'cool', 'Alarme', armed ? 'Activée' : 'Off', qseg('alarm', armed, 'ok'), ['alarm-off']) +
+      // même bouton partout : il dit ce qu'il va faire (Ouvrir / Fermer, Allumer / Éteindre, Activer / Désactiver)
+      qrow('flame', son ? 'warm' : 'cool', 'Sauna', !sd ? '…' : son ? (sd.power > 50 ? 'Allumé · ' + watts(sd.power) : 'Allumé') : 'Éteint', qbtn(son ? 'sauna-off' : 'sauna-on', son ? 'Éteindre' : 'Allumer'), ['sauna-on']) +
+      qrow('shield', armed ? 'okc' : 'cool', 'Alarme', armed ? 'Activée' : 'Désactivée', qbtn(armed ? 'alarm-off' : 'alarm-on', armed ? 'Désactiver' : 'Activer'), ['alarm-off']) +
       '</div>';
     // Favoris
     var salon = findRoom('salon'), lit = salon ? salon.items.filter(function (it) { return it.type === 'light' && isOn(it); }).length : 0;
     var shut = [], allRooms = [];
     CFG.groups.forEach(function (g) { g.rooms.forEach(function (rm) { allRooms.push(rm); rm.items.forEach(function (it) { if (it.type === 'shutter') shut.push(it); }); }); });
     var up = shut.filter(function (i) { return shutterPos(i.id) === 'up'; }).length;
-    loadHistE(3557564, 168); loadEnergyToday();
-    var ex = IQ && IQ.exo, ph = ex && ex.ph != null ? ex.ph : num(3557564), water = ex && ex.water != null ? ex.water : num(3557562);
+    loadEnergyToday();
+    // pH : électrolyseur iAquaLink uniquement (la sonde Ondilo n'est plus utilisée)
+    var ex = IQ && IQ.exo, ph = ex && ex.ph != null ? ex.ph : null, water = ex && ex.water != null ? ex.water : num(3557562);
     var et = energyToday(), hi = new Date().getHours();
     h += '<div class="lbl">Favoris</div><div class="fav">' +
       '<button class="fv' + (lit ? ' lit' : '') + '" data-goroom="salon">' + icon('bulb') + '<b>Salon</b><small>' + (lit ? lit + ' lumière' + (lit > 1 ? 's' : '') + ' allumée' + (lit > 1 ? 's' : '') : 'Lumières éteintes') + '</small></button>' +
@@ -1773,14 +1773,14 @@
       loadRoomHist(r.id);
       var hp = freshHist(r.id), sp = ntPend && String(ntPend.room) === String(r.id) ? ntPend.temp : r.setpoint;
       h += manualHTML(r).replace('class="manual"', 'class="manual big"');
-      h += '<div class="lbl">Température · ' + esc(r.name) + ' · 24 h</div><button class="card2 gtap" data-graph="' + esc(r.id) + '">' +
-        spark(lastHours(livePts(hp, r), 24), { w: 320, h: 90, ref: sp, spLine: spHist(hp, r), hours: 4, axis: true }) +
-        '<div class="legend"><span><i style="background:#FF8A5B"></i>Mesurée</span><span><i class="dash"></i>Consigne ' + fmt(sp, 1) + '°</span><span class="more">Détails ›</span></div></button>';
-      h += '<div class="lbl">Toutes les pièces</div><div class="card2 rooms2">' + NT.rooms.map(function (x) {
+      h += '<div class="lbl">Pièces · touche pour régler</div><div class="card2 rooms2">' + NT.rooms.map(function (x) {
         var man = x.mode === 'manual' || x.mode === 'max';
         return '<div class="r2' + (x.id === r.id ? ' on' : '') + '"><button class="r2-b" data-ntroom="' + esc(x.id) + '"><span>' + (roomHeat(x) ? icon('flame') : '') + esc(x.name) + (man ? '<i class="mtag">manuel</i>' : '') + '</span>' +
           '<span class="mono">' + fmt(x.temp, 1) + '° <small>→ ' + fmt(x.setpoint, 1) + '°</small></span></button>' + (man ? '<button class="r2-x" data-nt-homeroom="' + esc(x.id) + '" aria-label="Retirer la consigne manuelle">' + icon('x') + '</button>' : '') + '</div>';
       }).join('') + '</div>';
+      h += '<div class="lbl">Température · ' + esc(r.name) + ' · 24 h</div><button class="card2 gtap" data-graph="' + esc(r.id) + '">' +
+        spark(lastHours(livePts(hp, r), 24), { w: 320, h: 90, ref: sp, spLine: spHist(hp, r), hours: 4, axis: true }) +
+        '<div class="legend"><span><i style="background:#FF8A5B"></i>Mesurée</span><span><i class="dash"></i>Consigne ' + fmt(sp, 1) + '°</span><span class="more">Détails ›</span></div></button>';
     }
     return h + flowHTML();
   }
@@ -1804,7 +1804,12 @@
     camsSig = cams.map(function (c) { return c.id; }).join(',');
     h += '<button class="autolive' + (autoLive ? ' on' : '') + '" data-autolive><span><b>Tout en direct</b><small>' + (autoLive ? 'Les caméras démarrent seules (Imou en SD pour économiser le forfait)' : 'Touche une caméra pour la voir en direct') + '</small></span><span class="sw"></span></button>';
     if (RELAY && RELAY.url) h += '<button class="autolive sumbtn" data-summary><span><b>Résumé de la journée</b><small>Tous les passages de personnes, toutes caméras, en accéléré</small></span><span class="val">›</span></button>';
-    h += cams.map(camCardHTML).join('');
+    // caméras en ligne sur deux colonnes (une caméra en direct prend toute la largeur) ; hors ligne : lignes compactes en bas
+    var onl = cams.filter(function (c) { return c.on; }), off = cams.filter(function (c) { return !c.on; });
+    h += '<div class="camgrid">' + onl.map(camCardHTML).join('') + '</div>';
+    if (off.length) h += '<div class="lbl">Hors ligne</div><div class="card2 flat">' + off.map(function (c) {
+      return '<div class="row"><span class="ic">' + icon('cam') + '</span><span><b>' + esc(c.name) + '</b><small class="bad">Hors ligne</small></span><button class="act" data-rec="' + esc(c.id) + '">' + icon('rec') + 'Enregistrements</button></div>';
+    }).join('') + '</div>';
     if (!CAMS || !IM) h += '<p class="muted">Chargement des caméras…</p>';
     if (IM && IM.error) h += '<p class="muted">Caméras Imou indisponibles pour le moment.</p>';
     // Les clips de Presence sont dans « Enregistrements », comme pour les autres caméras
@@ -2015,15 +2020,17 @@
   document.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.pacc) { PACC[t.dataset.pacc] = t.open; store.set('maison.pacc', JSON.stringify(PACC)); } }, true);
   function moreHTML() {
     var pis = findRoom('piscine'), sdb = findRoom('sdb'), h = '';
-    var ph = HISTE['3557564|168'];
-    h += '<div class="lbl">Météo</div>' + meteoHTML() + outTempHTML();
-    var wh = waterHTML(); if (wh) h += '<div class="lbl">Eau</div>' + wh;
-    h += '<div class="lbl">Énergie</div><div class="card2 flat">' +
+    // raccourcis en haut de la page vers chaque partie
+    var wh = waterHTML();
+    h += '<div class="seg3 jump">' + [['m-meteo', 'Météo'], wh ? ['m-eau', 'Eau'] : null, ['m-energie', 'Énergie'], ['m-piscine', 'Piscine']].filter(Boolean).map(function (x) { return '<button data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="lbl" id="m-meteo">Météo</div>' + meteoHTML() + outTempHTML();
+    if (wh) h += '<div class="lbl" id="m-eau">Eau</div>' + wh;
+    h += '<div class="lbl" id="m-energie">Énergie</div><div class="card2 flat">' +
       '<button class="row" data-cost><span class="ic" style="color:#FF8A5B">' + icon('flame') + '</span><span><b>Coût total</b><small>Gaz, électricité et eau · en €</small></span><span class="val">›</span></button>' +
       pis.items.filter(function (it) { return it.type === 'tuya-meter'; }).map(rowHTML).join('') +
       sdb.items.filter(function (it) { return it.type === 'tuya-meter'; }).map(rowHTML).join('') + '</div>';
     // Piscine : trois volets repliables (électrolyseur et qualité de l'eau, pompe à chaleur, températures)
-    h += '<div class="lbl">Piscine</div>';
+    h += '<div class="lbl" id="m-piscine">Piscine</div>';
     var byId = function (id) { return pis.items.filter(function (it) { return String(it.id) === String(id); }); };
     var exo = pis.items.filter(function (it) { return it.type === 'iaqua-exo'; })[0], hp = pis.items.filter(function (it) { return it.type === 'iaqua-hp'; })[0];
     var X = IQ && IQ.exo, Hp = IQ && IQ.hp;
@@ -2032,11 +2039,9 @@
         (pill ? '<span class="pill2 ' + pill[0] + '">' + esc(pill[1]) + '</span>' : '') + icon('down') + '</summary><div class="pacc-b">' + body + '</div></details>';
     };
     if (exo) h += acc('exo', 'drop', 'Électrolyseur et qualité de l’eau',
-      ['pH ' + fmt(num(3557564), 2), 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
+      [X && X.ph != null ? 'pH ' + fmt(X.ph, 1) : null, 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
       X ? (X.online ? ['ok', X.pump ? 'Filtration' : 'Connecté'] : ['bad', 'Hors ligne']) : null,
-      rowHTML(exo) + '<div class="card2"><div class="row-hd"><b>pH · sonde Ondilo · 7 jours</b><span class="mono">' + fmt(num(3557564), 2) + '</span></div>' +
-      spark(ph && ph.points ? ph.points.map(function (p) { return [new Date(String(p[0]).replace(' ', 'T')).getTime(), p[1]]; }) : null, { w: 320, h: 70, ref: 7.2, color: '#7CB2FF', labels: ['−7 j', '−5 j', '−3 j', '−1 j', 'auj.'] }) +
-      '<div class="acc2b">' + [3557564, 3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div></div>');
+      rowHTML(exo) + '<div class="acc2b">' + [3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
     if (hp) h += acc('hp', 'flame', 'Pompe à chaleur',
       [Hp && Hp.setpoint != null ? 'Consigne ' + fmt(Hp.setpoint, 1) + '°' : null, Hp && Hp.water != null ? 'Eau ' + fmt(Hp.water, 1) + '°' : null].filter(Boolean).join(' · ') || '—',
       Hp ? (!Hp.online ? ['bad', 'Hors ligne'] : Hp.on ? ['heat', Hp.heating ? 'Chauffe' : 'En marche'] : ['', 'Arrêtée']) : null,
@@ -2085,12 +2090,12 @@
   }
   function roomsGridHTML() {
     var groups = CFG.groups.filter(function (g) { return g.rooms.length; });
-    var h = '<div class="seg3">' + [['all', 'Tout']].concat(groups.map(function (g, i) { return ['g' + i, g.name === 'Rez-de-chaussée' ? 'Rez-de-ch.' : g.name]; })).map(function (f) {
+    var h = '<div class="seg3">' + [['all', 'Tout']].concat(groups.map(function (g, i) { return ['g' + i, g.name === 'Rez-de-chaussée' ? 'Rez-de-ch.' : g.name === 'Toute la maison' ? 'Volets' : g.name]; })).map(function (f) {
       return '<button class="' + (roomFilter === f[0] ? 'on' : '') + '" data-roomf="' + f[0] + '">' + esc(f[1]) + '</button>';
     }).join('') + '</div>';
     groups.forEach(function (g, gi) {
       if (roomFilter !== 'all' && roomFilter !== 'g' + gi) return;
-      h += '<div class="lbl">' + esc(g.name) + '</div><div class="rgrid2">' + g.rooms.map(function (r) {
+      h += '<div class="lbl">' + esc(g.name) + '</div><div class="rgrid2' + (g.rooms.length === 1 ? ' one' : '') + '">' + g.rooms.map(function (r) {
         var s = roomStats(r), t = roomT(r), cam = roomHasCam(r);
         var q = '';
         if (s.lights.length) q += '<button class="qb' + (s.on ? ' l' : '') + '" data-lightall="' + r.id + '" aria-label="Lumières">' + icon('bulb') + '</button>';
@@ -2098,7 +2103,7 @@
         else s.acts.forEach(function (it) { q += '<button class="qb v" data-action="' + it.id + '" data-v="' + esc(it.value) + '" data-msg="' + esc(it.name) + '" aria-label="' + esc(it.name) + '">' + icon(it.icon) + '</button>'; });
         return '<div class="rc' + (s.on ? ' lit' : '') + (s.openD ? ' warn' : '') + '" data-roomopen="' + r.id + '" role="button" tabindex="0">' +
           '<div class="rc-hd"><b>' + esc(r.name) + '</b><span' + (r.temps ? ' class="rc-ts"' : '') + '>' + (r.temps ? roomTs(r).map(function (x) { return '<i>' + esc(x) + '</i>'; }).join('') : t == null ? '' : fmt(t, 1) + '°') + (cam ? icon('cam') : '') + '</span></div>' +
-          '<small>' + esc(s.text || 'Détails') + '</small>' + (q ? '<div class="qa">' + q + '</div>' : '<div class="qa"><span class="qa-more">Ouvrir ›</span></div>') + '</div>';
+          '<small>' + esc(s.text || 'Détails') + '</small>' + (q ? '<div class="qa">' + q + '</div>' : '<div class="qa"><span class="qa-more">Détails ›</span></div>') + '</div>';
       }).join('') + '</div>';
     });
     return h;
@@ -2597,13 +2602,13 @@
     var live = ((autoLive && TAB === 'cams') || liveCam === c.id) && c.live;
     var hd = camHd[c.id] !== undefined ? camHd[c.id] : (!autoLive && liveCam === c.id && !camSlow[c.id]);
     var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live;
-    return '<div class="camcard" id="cc-' + esc(c.id) + '">' +
+    return '<div class="camcard' + (live ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
       (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '" autoplay muted playsinline controls></video>'
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
       '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' +
       (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd ? 'HD' : 'SD') + '</button>' : '') +
-      '<button class="recbtn" data-rec="' + esc(c.id) + '">' + icon('rec') + 'Enregistrements</button>' +
+      '<button class="recbtn" data-rec="' + esc(c.id) + '" aria-label="Enregistrements">' + icon('rec') + '<span class="rt">Enregistrements</span></button>' +
       '<span class="' + (c.on ? 'ok' : 'bad') + '">' + (c.on ? 'En ligne' : 'Hors ligne') + '</span></span></div></div>';
   }
 
@@ -3869,6 +3874,7 @@
     if ((b = e.target.closest('[data-choice]'))) { if (b.classList.contains('on')) return; var cp = b.dataset.choice.split(':'); return send(+cp[0], +cp[1]); }
     if ((b = e.target.closest('[data-graph]'))) return openGraph(b.dataset.graph);
     if ((b = e.target.closest('[data-nt-homeroom]'))) return resetRoom(b.dataset.ntHomeroom);
+    if ((b = e.target.closest('[data-jump]'))) { var jt = document.getElementById(b.dataset.jump); if (jt) app.scrollTo({ top: Math.max(0, app.scrollTop + jt.getBoundingClientRect().top - app.getBoundingClientRect().top - 8), behavior: 'smooth' }); return; }
     if ((b = e.target.closest('[data-qgo]'))) {
       var qg = b.dataset.qgo;
       if (b.classList.contains('on') || qBusy[qg]) return; // déjà dans cet état / déjà envoyé
@@ -3932,7 +3938,7 @@
     if (e.target.closest('[data-summary]')) return openSummary();
     if ((b = e.target.closest('[data-rec]'))) return openRec(b.dataset.rec);
     if ((b = e.target.closest('[data-evplay]'))) return playEvent(b.dataset.evplay);
-    if ((b = e.target.closest('[data-ntroom]'))) { ntRoom = b.dataset.ntroom; store.set('maison.ntRoom', ntRoom); ntPend = null; loadRoomHist(ntRoom); return render(); }
+    if ((b = e.target.closest('[data-ntroom]'))) { var fromList = !!b.closest('.rooms2'); ntRoom = b.dataset.ntroom; store.set('maison.ntRoom', ntRoom); ntPend = null; loadRoomHist(ntRoom); render(); if (fromList) app.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if ((b = e.target.closest('[data-nt-step]'))) return stepSetpoint(parseFloat(b.dataset.ntStep));
     if ((b = e.target.closest('[data-nt-home]'))) {
       var r = ntCurrentRoom();
@@ -4385,7 +4391,7 @@
     if (TAB === 'cams') liveCam = null;
     TAB = t; store.set('maison.tab', TAB); SLIDE = null; app.scrollTop = 0;
     if (t === 'cams') { loadCams(false); loadImou(false); }
-    if (t === 'more') { refreshIq(true); refreshTuya(true); loadEnergyToday(); loadHistE(3557564, 168); }
+    if (t === 'more') { refreshIq(true); refreshTuya(true); loadEnergyToday(); }
     if (t === 'climate') { var r = ntCurrentRoom(); if (r) loadRoomHist(r.id); }
     if (t === 'alarm') refresh();
     render();
@@ -4461,7 +4467,7 @@
     // série « Dehors » (7 jours) préparée en arrière-plan, pour que les graphiques l'affichent tout de suite
     setTimeout(function () { var n = Date.now() / 1000; outsGet(n - 7 * 86400, n); }, 7000);
     if (TAB === 'cams') { loadCams(false); loadImou(false); }
-    if (TAB === 'more') { loadEnergyToday(); loadHistE(3557564, 168); }
+    if (TAB === 'more') { loadEnergyToday(); }
     setInterval(function () { if (!document.hidden) refreshIq(false); }, 60000);
     setInterval(function () { if (!document.hidden) refresh(); }, 10000);
     setInterval(function () { if (!document.hidden && GAR && GAR.state === 'unknown') loadLogs('doors', true); }, 15000);
