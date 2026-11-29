@@ -1,7 +1,17 @@
 {
-  "version": "2.87.2",
+  "version": "2.87.3",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.87.3",
+      "date": "2026-11-29",
+      "time": "19:30",
+      "title": "Supprimer une journée type en glissant",
+      "changes": [
+        "Dans un planning, glisse une journée type vers la gauche pour la supprimer.",
+        "Une journée utilisée dans la semaine ne peut pas être supprimée : attribue d'abord ses jours à une autre journée type."
+      ]
+    },
     {
       "version": "2.87.2",
       "date": "2026-11-29",
@@ -2576,5 +2586,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:26"
+  "time": "19:30"
 }

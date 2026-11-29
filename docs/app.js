@@ -1019,7 +1019,10 @@
     if (!d.on) return;
     sheet._nfSwiped = Date.now(); setTimeout(function () { if (!d.row.classList.contains('open')) d.row.classList.remove('drag'); }, 220);
     var lg = d.row.querySelector('.lg'); lg.style.transition = '';
-    if (d.dx < -d.row.offsetWidth * 0.55) { lg.style.transform = 'translateX(-100%)'; return d.row.dataset.todo != null ? todoDelete(d.row.dataset.todo) : notifDelete(d.row.dataset.nfat); }
+    if (d.dx < -d.row.offsetWidth * 0.55) {
+      if (d.row.dataset.ptdel != null) { lg.style.transform = ''; d.row.classList.remove('open'); return ptSwipeDel(+d.row.dataset.ptdel); }
+      lg.style.transform = 'translateX(-100%)'; return d.row.dataset.todo != null ? todoDelete(d.row.dataset.todo) : notifDelete(d.row.dataset.nfat);
+    }
     if (d.dx < -48) { lg.style.transform = 'translateX(-96px)'; d.row.classList.add('open'); }
     else { lg.style.transform = ''; d.row.classList.remove('open'); }
   }
@@ -2358,6 +2361,13 @@
     });
     PE.T = { types: types, days: days, open: null, blk: null, nid: types.length + 1 };
   }
+  function ptSwipeDel(id) {
+    if (!PE || !PE.T) return;
+    if (PE.T.days.some(function (x) { return x === id; })) { toast('Utilisée dans la semaine : attribue d’abord ces jours à une autre journée type', true); return renderPlan(); }
+    if (PE.T.types.length <= 1) return renderPlan();
+    var t = ptType(id); PE.T.types = PE.T.types.filter(function (x) { return x.id !== id; }); ptSaveNames(); renderPlan();
+    toast('« ' + (t ? t.name : 'Journée type') + ' » supprimée');
+  }
   function ptType(id) { return PE.T.types.filter(function (t) { return t.id === id; })[0]; }
   // Recalcule la semaine Netatmo à partir des journées types (en retirant les plages qui ne changent rien)
   function ptCompile() {
@@ -2390,8 +2400,10 @@
     h += '<div class="lbl">Journées types</div>';
     h += T.types.map(function (t) {
       var none = !T.days.some(function (x) { return x === t.id; });
-      return '<button class="pt-type' + (none ? ' none' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' + ptBar(t.sl) +
-        (none ? '<p class="pt-none">Pas encore utilisée : touche un jour dans « Ma semaine » jusqu’à ce qu’il affiche « ' + esc(t.name) + ' », puis Enregistrer.</p>' : '') + '</button>';
+      var card = '<button class="pt-type' + (none ? ' none' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' + ptBar(t.sl) +
+        (none ? '<p class="pt-none">Pas encore utilisée : touche un jour dans « Ma semaine » jusqu’à ce qu’il affiche « ' + esc(t.name) + ' », puis Enregistrer. Glisse vers la gauche pour la supprimer.</p>' : '') + '</button>';
+      // glisser vers la gauche pour supprimer : seulement une journée type attribuée à aucun jour (sinon ces jours n'auraient plus d'horaires)
+      return '<div class="nf-sw pt-sw" data-ptdel="' + t.id + '"><button class="nf-del" data-ptswdel="' + t.id + '">' + (none ? 'Supprimer' : 'Utilisée') + '</button><div class="lg ptl">' + card + '</div></div>';
     }).join('');
     h += '<button class="act wide" data-pt-new>+ Nouvelle journée type</button>';
     var used = {}; T.types.forEach(function (t) { t.sl.forEach(function (x) { used[x[1]] = 1; }); });
@@ -4052,6 +4064,7 @@
     if ((b = e.target.closest('[data-ptab]'))) { PE.tab = b.dataset.ptab; PE.copy = null; return renderPlan(); }
     // ---- Journées types ----
     if ((b = e.target.closest('[data-pt-cycle]'))) { var cy = +b.dataset.ptCycle, ids = PE.T.types.map(function (t) { return t.id; }); PE.T.days[cy] = ids[(ids.indexOf(PE.T.days[cy]) + 1) % ids.length]; return ptCompile(); }
+    if (e.target.closest('[data-pt-open]') && sheet._nfSwiped && Date.now() - sheet._nfSwiped < 400) return; // fin d'un glissement, pas un appui
     if ((b = e.target.closest('[data-pt-open]'))) { PE.T.open = +b.dataset.ptOpen; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan(); }
     if (e.target.closest('[data-pt-home]')) { PE.T.open = null; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan(); }
     if (e.target.closest('[data-pt-new]')) {
@@ -4059,6 +4072,7 @@
       var src0 = ptType(PE.T.days[0]), nt0 = { id: PE.T.nid++, name: 'Nouvelle journée', col: PT_COL[PE.T.types.length % PT_COL.length], sl: JSON.parse(JSON.stringify(src0.sl)) };
       PE.T.types.push(nt0); ptSaveNames(); PE.T.open = nt0.id; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan();
     }
+    if ((b = e.target.closest('[data-ptswdel]'))) return ptSwipeDel(+b.dataset.ptswdel);
     if ((b = e.target.closest('[data-pt-del]'))) {
       if (!confirmed(b)) return;
       PE.T.types = PE.T.types.filter(function (t) { return t.id !== PE.T.open; }); ptSaveNames(); PE.T.open = null; return renderPlan();
