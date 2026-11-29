@@ -1,7 +1,16 @@
 {
-  "version": "2.84.3",
+  "version": "2.84.4",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.84.4",
+      "date": "2026-11-29",
+      "time": "11:54",
+      "title": "Journal des chauffes : correction",
+      "changes": [
+        "Une chauffe vue en direct s'affiche dans le journal tant que l'historique Netatmo n'a pas de chauffe au même moment (elle était parfois cachée à tort)."
+      ]
+    },
     {
       "version": "2.84.3",
       "date": "2026-11-29",
@@ -2496,5 +2505,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:51"
+  "time": "11:54"
 }

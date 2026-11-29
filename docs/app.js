@@ -1320,9 +1320,11 @@
     }
     else if (!ss.length) h += '<p class="muted">Aucune chauffe enregistrée sur cette période.</p>';
     // chauffes terminées vues en direct par le serveur, que l'historique Netatmo (30 à 60 min de retard) n'a pas encore
-    var hr = (HL.rows || []).filter(function (r) { return r[3] != null; }), hEnd = hr.length ? hr[hr.length - 1][0] + 1800 : 0;
+    // (affichée tant que l'historique Netatmo n'a pas de chauffe au même moment)
+    var hist = ss.slice();
     ((rm && rm.heatRecent) || []).forEach(function (q) {
-      if (q[0] / 1000 >= hEnd - 60) ss.push({ start: Math.round(q[0] / 1000), end: Math.round(q[1] / 1000), live: true, approx: !!q[4], t0: q[2], tmax: q[3], sum: 0, n: 0 });
+      var a0 = q[0] / 1000, a1 = q[1] / 1000;
+      if (!hist.some(function (x) { return x.start <= a1 && (x.end || x.last + 1800) >= a0; })) ss.push({ start: Math.round(q[0] / 1000), end: Math.round(q[1] / 1000), live: true, approx: !!q[4], t0: q[2], tmax: q[3], sum: 0, n: 0 });
     });
     ss.sort(function (a, b) { return a.start - b.start; });
     var byDay = {}, order = [];
