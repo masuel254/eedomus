@@ -1,7 +1,17 @@
 {
-  "version": "2.83.1",
+  "version": "2.84.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.84.0",
+      "date": "2026-11-29",
+      "time": "11:35",
+      "title": "Trajets sur la carte",
+      "changes": [
+        "Les trajets ont une icône de voiture.",
+        "Toucher un trajet l'affiche en jaune sur la carte, cadrée dessus ; le toucher à nouveau revient à toute la journée."
+      ]
+    },
     {
       "version": "2.83.1",
       "date": "2026-11-29",
@@ -2458,5 +2468,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "10:02"
+  "time": "11:35"
 }

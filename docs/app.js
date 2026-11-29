@@ -746,7 +746,7 @@
   var LOCD = null;
   function openLocDay(k, name) { LOCD = { k: k, name: name, date: ymd(new Date()), data: null }; sheet.scrollTop = 0; openSheet('locday'); loadLocDay(); }
   function loadLocDay() {
-    var want = LOCD.date; LOCD.data = null; renderLocDay();
+    var want = LOCD.date; LOCD.data = null; LOCD.trip = null; renderLocDay();
     api({ action: 'loc.day', who: LOCD.k, date: want }).then(function (j) { if (LOCD && LOCD.date === want) { LOCD.data = j; renderLocDay(); } }).catch(function () { if (LOCD) { LOCD.data = { err: true }; renderLocDay(); } });
   }
   function renderLocDay() {
@@ -758,8 +758,9 @@
     else if (d.err) h += '<p class="muted">Le serveur ne répond pas, réessaie dans un instant.</p>';
     else if (!d.items.length) h += '<p class="muted">Aucune position reçue ce jour-là.</p>';
     else {
-      h += '<div id="locmap" class="locmap"></div><div class="card2 flat rs-list tl">' + d.items.map(function (g) {
-        if (g.type === 'trip') return '<div class="row trip"><span class="ic">' + icon('car') + '</span><span><b>Trajet</b><small>' + hm(g.from) + ' → ' + hm(g.to) + (g.km ? ' · ' + fmt(g.km, 1) + ' km' : '') + '</small></span></div>';
+      h += '<div id="locmap" class="locmap"></div><div class="card2 flat rs-list tl">' + d.items.map(function (g, n) {
+        // trajet : touché, il s'affiche en surbrillance sur la carte
+        if (g.type === 'trip') return '<button class="row trip' + (LOCD.trip === n ? ' on' : '') + '"' + (g.p0 != null ? ' data-loctrip="' + n + '"' : '') + '><span class="ic">' + icon('car') + '</span><span><b>Trajet</b><small>' + hm(g.from) + ' → ' + hm(g.to) + (g.km ? ' · ' + fmt(g.km, 1) + ' km' : '') + '</small></span>' + (g.p0 != null ? '<span class="val">' + (LOCD.trip === n ? 'Sur la carte' : 'Voir') + '</span>' : '') + '</button>';
         var dur = Math.round((g.to - g.from) / 60000), ds = dur < 60 ? dur + ' min' : Math.floor(dur / 60) + ' h ' + ('0' + dur % 60).slice(-2);
         return '<a class="row" href="https://www.google.com/maps/search/?api=1&query=' + g.lat + ',' + g.lon + '" target="_blank" rel="noopener"><span class="ic' + (g.home ? ' okc' : '') + '">' + icon(g.home ? 'home' : 'walk') + '</span><span><b>' + esc(g.home ? 'Maison' : g.place || 'Lieu') + '</b><small>' + hm(g.from) + ' → ' + hm(g.to) + ' · ' + ds + '</small></span><span class="val">›</span></a>';
       }).join('') + '</div>';
@@ -768,6 +769,19 @@
     if (d && d.pts && d.pts.length) drawLocMap(d.pts, d.items);
   }
   // carte : Leaflet chargé à la demande, fond OpenStreetMap
+  // trajet choisi dans la liste : tracé en jaune, le reste de la journée estompé, carte cadrée dessus
+  var LOCMAP = null;
+  function locTrip(n) {
+    if (!LOCD || !LOCD.data || !LOCMAP) return;
+    var g = LOCD.data.items[n], M = LOCMAP;
+    LOCD.trip = LOCD.trip === n ? null : n;
+    if (M.hl) { M.m.removeLayer(M.hl); M.hl = null; }
+    M.line.setStyle({ opacity: LOCD.trip == null ? .9 : .35 });
+    if (LOCD.trip != null && g && g.p0 != null) M.hl = L.polyline(M.pts.slice(g.p0, g.p1 + 1), { color: '#FACC15', weight: 6, opacity: 1 }).addTo(M.m);
+    M.fit();
+    sheet.querySelectorAll('[data-loctrip]').forEach(function (b) { var on = +b.dataset.loctrip === LOCD.trip; b.classList.toggle('on', on); var v = b.querySelector('.val'); if (v) v.textContent = on ? 'Sur la carte' : 'Voir'; });
+    if (LOCD.trip != null) sheet.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   function drawLocMap(pts, items) {
     var go = function () {
       var el = document.getElementById('locmap'); if (!el || !window.L) return;
@@ -794,7 +808,8 @@
           .bindPopup('<b>' + esc(g.home ? 'Maison' : g.place || 'Lieu') + '</b><br>' + hm(g.from) + ' → ' + hm(g.to) + '<br><a href="https://www.google.com/maps/search/?api=1&query=' + g.lat + ',' + g.lon + '" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>');
       });
       L.circleMarker(pts[pts.length - 1], { radius: 6, color: '#fff', weight: 2, fillColor: '#FF8A5B', fillOpacity: 1 }).addTo(m);
-      var fit = function () { m.invalidateSize(); if (pts.length > 1) m.fitBounds(line.getBounds(), { padding: [24, 24], maxZoom: 18 }); else m.setView(pts[0], 18); };
+      var fit = function () { m.invalidateSize(); var hl = LOCMAP && LOCMAP.hl; if (hl) m.fitBounds(hl.getBounds(), { padding: [30, 30], maxZoom: 17 }); else if (pts.length > 1) m.fitBounds(line.getBounds(), { padding: [24, 24], maxZoom: 18 }); else m.setView(pts[0], 18); };
+      LOCMAP = { m: m, line: line, pts: pts, hl: null, fit: fit };
       fit();
       // la fiche s'ouvre avec une animation : la carte reprend sa vraie taille une fois affichée (sinon elle reste grise)
       [150, 450, 900].forEach(function (t) { setTimeout(function () { if (document.body.contains(el)) fit(); }, t); });
@@ -3592,6 +3607,7 @@
     if ((b = e.target.closest('[data-copy]'))) { var cv = b.dataset.copy; return (navigator.clipboard ? navigator.clipboard.writeText(cv) : Promise.reject()).then(function () { toast('Copié'); }).catch(function () { toast('Copie impossible : recopie à la main', true); }); }
     if ((b = e.target.closest('[data-locday]'))) return openLocDay(b.dataset.locday, b.dataset.locname);
     if ((b = e.target.closest('[data-locdate]'))) { LOCD.date = b.dataset.locdate; return loadLocDay(); }
+    if ((b = e.target.closest('[data-loctrip]'))) return locTrip(+b.dataset.loctrip);
     if (e.target.closest('[data-locback]')) { LOCD = null; return openLogs('people'); }
     if (e.target.closest('[data-otstop]')) { if (!confirmed(e.target.closest('[data-otstop]'))) return; return api({ action: 'loc.forget' }).then(function (j) { LOC = j; renderLogs(); toast('Position effacée. Désinstalle OwnTracks pour arrêter l’envoi.'); }).catch(function () { toast('Impossible pour le moment', true); }); }
     if ((b = e.target.closest('[data-tododel]'))) return todoDelete(b.dataset.tododel);

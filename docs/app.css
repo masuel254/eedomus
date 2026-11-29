@@ -1333,3 +1333,10 @@ a.row { color: inherit; text-decoration: none; }
 .tabs { z-index: 45; }
 .sheet .sh-in, .sheet[data-view="graph"] .sh-in { padding-bottom: calc(var(--bottom) + 96px); }
 body.pfs .tabs { display: none; }
+
+/* trajet affiché sur la carte */
+.tl .row.trip { width: 100%; text-align: left; }
+.tl .row.trip .val { font-size: 12px; color: var(--mu); }
+.tl .row.trip.on { background: rgba(250,204,21,.08); }
+.tl .row.trip.on .ic { color: #FACC15; }
+.tl .row.trip.on .val { color: #FACC15; }

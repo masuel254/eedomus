@@ -2449,7 +2449,7 @@ try {
     // trajets entre deux arrêts : distance parcourue
     const out = [];
     segs.forEach((g, n) => {
-      if (n) { const a = segs[n - 1]; let km = 0; for (let q = a.i1; q < g.i0; q++) km += geoDist({ lat: P[q][1], lon: P[q][2] }, { lat: P[q + 1][1], lon: P[q + 1][2] }); out.push({ type: 'trip', from: a.to, to: g.from, km: Math.round(km / 100) / 10 }); }
+      if (n) { const a = segs[n - 1]; let km = 0; for (let q = a.i1; q < g.i0; q++) km += geoDist({ lat: P[q][1], lon: P[q][2] }, { lat: P[q + 1][1], lon: P[q + 1][2] }); out.push({ type: 'trip', from: a.to, to: g.from, km: Math.round(km / 100) / 10, p0: a.i1, p1: g.i0 }); }
       const atHome = home && geoDist(g, home) <= 200;
       out.push({ type: 'stop', from: g.from, to: g.to, lat: g.lat, lon: g.lon, home: !!atHome });
     });
