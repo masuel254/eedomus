@@ -1,7 +1,17 @@
 {
-  "version": "2.80.4",
-  "date": "2026-11-28",
+  "version": "2.80.5",
+  "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.80.5",
+      "date": "2026-11-29",
+      "time": "09:33",
+      "title": "Déplacements : choix du jour corrigé",
+      "changes": [
+        "Dans la journée d'une personne, toucher un autre jour (hier, avant-hier…) affiche bien ses déplacements.",
+        "Le bouton « Présence » pour revenir en arrière répond aussi."
+      ]
+    },
     {
       "version": "2.80.4",
       "date": "2026-11-28",
@@ -2410,5 +2420,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:35"
+  "time": "09:33"
 }
