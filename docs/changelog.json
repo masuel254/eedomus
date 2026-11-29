@@ -1,7 +1,17 @@
 {
-  "version": "2.88.0",
+  "version": "2.88.1",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.88.1",
+      "date": "2026-11-29",
+      "time": "19:44",
+      "title": "Couleur des journées types",
+      "changes": [
+        "Dans une journée type, touche le carré de couleur à côté de son nom pour en choisir une autre.",
+        "La couleur est gardée sur le serveur, comme le nom."
+      ]
+    },
     {
       "version": "2.88.0",
       "date": "2026-11-29",
@@ -2605,5 +2615,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:40"
+  "time": "19:44"
 }

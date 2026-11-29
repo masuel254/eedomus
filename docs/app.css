@@ -1405,3 +1405,7 @@ body.pfs .tabs { display: none; }
 .zcol > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .zcol .zc { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
 .zcol .zc.on { border-color: #EEF0F3; box-shadow: 0 0 0 2px var(--s1) inset; }
+
+/* couleur d'une journée type */
+.pt-colbtn { width: 22px; height: 22px; border-radius: 6px; flex: none; border: 0; box-shadow: 0 0 0 2px rgba(255,255,255,.18); cursor: pointer; }
+.zcol.pt-colrow { padding: 4px 0 12px; }

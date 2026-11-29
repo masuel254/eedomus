@@ -2539,7 +2539,7 @@ try {
     SD.ptNames = SD.ptNames || {};
     const src = String(body.src || '').slice(0, 40);
     if (body.types && Array.isArray(body.types) && src) {
-      const types = body.types.slice(0, 7).map((t) => ({ name: String(t.name || '').slice(0, 24), sl: Array.isArray(t.sl) ? t.sl.slice(0, 48) : [] })).filter((t) => t.name && t.sl.length);
+      const types = body.types.slice(0, 7).map((t) => ({ name: String(t.name || '').slice(0, 24), sl: Array.isArray(t.sl) ? t.sl.slice(0, 48) : [], col: /^#[0-9A-Fa-f]{6}$/.test(String(t.col || '')) ? t.col : null })).filter((t) => t.name && t.sl.length);
       const names = {}; Object.keys(body.names || {}).slice(0, 30).forEach((k) => { names[String(k).slice(0, 20)] = String(body.names[k] || '').slice(0, 24); });
       SD.ptNames[src] = { at: Date.now(), types, names };
     }

@@ -2345,9 +2345,9 @@
     var n = ptNames(); PE.T.types.forEach(function (t) { var k = ptKey(t); if (k) n[k] = t.name; });
     try {
       localStorage.setItem('maison-ptn-' + PE.src, JSON.stringify(n));
-      localStorage.setItem('maison-ptt-' + PE.src, JSON.stringify(PE.T.types.map(function (t) { return { name: t.name, sl: t.sl }; })));
+      localStorage.setItem('maison-ptt-' + PE.src, JSON.stringify(PE.T.types.map(function (t) { return { name: t.name, sl: t.sl, col: t.col }; })));
     } catch (e) {}
-    api({ action: 'pt.names', src: String(PE.src), names: n, types: PE.T.types.map(function (t) { return { name: t.name, sl: t.sl }; }) }).then(function (j) { PTS = j.all || PTS; }).catch(function () {});
+    api({ action: 'pt.names', src: String(PE.src), names: n, types: PE.T.types.map(function (t) { return { name: t.name, sl: t.sl, col: t.col }; }) }).then(function (j) { PTS = j.all || PTS; }).catch(function () {});
   }
   function ptBuild() {
     var sig = {}, types = [], days = [], names = ptNames();
@@ -2360,13 +2360,13 @@
       sig[k].d.push(d); days.push(sig[k].id);
     }
     var letter = 0, saved = ptSaved(), bySl = {};
-    saved.forEach(function (x) { bySl[JSON.stringify(x.sl)] = x.name; });
-    types.forEach(function (t, i) { t.name = bySl[JSON.stringify(t.sl)] || names[t.d.join(',')] || ptAuto(t.d) || 'Type ' + 'ABCDEFG'.charAt(letter++); t.col = PT_COL[i % PT_COL.length]; delete t.d; });
+    var colSl = {}, colNm = {}; saved.forEach(function (x) { bySl[JSON.stringify(x.sl)] = x.name; if (x.col) { colSl[JSON.stringify(x.sl)] = x.col; colNm[x.name] = x.col; } });
+    types.forEach(function (t, i) { t.name = bySl[JSON.stringify(t.sl)] || names[t.d.join(',')] || ptAuto(t.d) || 'Type ' + 'ABCDEFG'.charAt(letter++); t.col = colSl[JSON.stringify(t.sl)] || colNm[t.name] || PT_COL[i % PT_COL.length]; delete t.d; });
     // journées types créées mais attribuées à aucun jour : on les remet
     saved.forEach(function (x) {
       if (types.length >= 7 || types.some(function (t) { return JSON.stringify(t.sl) === JSON.stringify(x.sl); })) return;
       if (!x.sl || !x.sl.length || !x.sl.every(function (b) { return PE.data.zones.some(function (z) { return z.id === b[1]; }); })) return;
-      types.push({ id: types.length + 1, name: x.name, sl: x.sl, col: PT_COL[types.length % PT_COL.length] });
+      types.push({ id: types.length + 1, name: x.name, sl: x.sl, col: x.col || PT_COL[types.length % PT_COL.length] });
     });
     PE.T = { types: types, days: days, open: null, blk: null, nid: types.length + 1 };
   }
@@ -2426,7 +2426,9 @@
     if (!t) { T.open = null; return ptHomeHTML(); }
     var ndays = T.days.filter(function (x) { return x === t.id; }).length;
     h += '<button class="back2 pt-back" data-pt-home>' + icon('down') + '<span>Ma semaine</span></button>';
-    h += '<div class="pt-title"><i style="background:' + t.col + '"></i><input id="pt-name" maxlength="24" value="' + esc(t.name) + '" aria-label="Nom de la journée type"></div>';
+    // carré de couleur : touché, il propose les couleurs au choix
+    h += '<div class="pt-title"><button class="pt-colbtn" style="background:' + t.col + '" data-pt-colpick aria-label="Changer la couleur"></button><input id="pt-name" maxlength="24" value="' + esc(t.name) + '" aria-label="Nom de la journée type"></div>';
+    if (T.colpick) h += '<div class="zcol pt-colrow"><span>Couleur</span><div>' + ZCHOICE.map(function (c) { return '<button class="zc' + (t.col.toLowerCase() === c.toLowerCase() ? ' on' : '') + '" style="background:' + c + '" data-pt-col="' + c + '" aria-label="Couleur"></button>'; }).join('') + '</div></div>';
     h += '<p class="muted pt-sub">' + (ndays ? 'Utilisée le ' + ptDaysTxt(t) + '. Un changement ici s’applique à ' + (ndays > 1 ? 'ces ' + ndays + ' jours' : 'ce jour') + '.' : 'Attribuée à aucun jour : touche un jour dans « Ma semaine » pour l’utiliser.') + '</p>';
     // frise verticale
     var hours = '', blocks = '';
@@ -4082,6 +4084,8 @@
       var src0 = ptType(PE.T.days[0]), nt0 = { id: PE.T.nid++, name: 'Nouvelle journée', col: PT_COL[PE.T.types.length % PT_COL.length], sl: JSON.parse(JSON.stringify(src0.sl)) };
       PE.T.types.push(nt0); ptSaveNames(); PE.T.open = nt0.id; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan();
     }
+    if (e.target.closest('[data-pt-colpick]')) { PE.T.colpick = !PE.T.colpick; return renderPlan(); }
+    if ((b = e.target.closest('[data-pt-col]'))) { var tc = ptType(PE.T.open); if (tc) { tc.col = b.dataset.ptCol; PE.T.colpick = false; ptSaveNames(); return renderPlan(); } return; }
     if ((b = e.target.closest('[data-ptswdel]'))) return ptSwipeDel(+b.dataset.ptswdel);
     if ((b = e.target.closest('[data-pt-del]'))) {
       if (!confirmed(b)) return;
