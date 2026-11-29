@@ -1,7 +1,16 @@
 {
-  "version": "2.87.3",
+  "version": "2.87.4",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.87.4",
+      "date": "2026-11-29",
+      "time": "19:33",
+      "title": "Journées types : largeur corrigée",
+      "changes": [
+        "Les cartes des journées types reprennent toute la largeur de l'écran."
+      ]
+    },
     {
       "version": "2.87.3",
       "date": "2026-11-29",
@@ -2586,5 +2595,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:30"
+  "time": "19:33"
 }

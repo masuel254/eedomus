@@ -1396,5 +1396,5 @@ body.pfs .tabs { display: none; }
 /* journées types : glisser vers la gauche pour supprimer */
 .nf-sw.pt-sw { border-bottom: 0; border-radius: 16px; margin-bottom: 10px; }
 .nf-sw.pt-sw .pt-type { margin-bottom: 0; }
-.nf-sw.pt-sw .lg.ptl { position: relative; z-index: 1; touch-action: pan-y; transition: transform .2s ease; }
+.nf-sw.pt-sw .lg.ptl { display: block; padding: 0; border: 0; position: relative; z-index: 1; touch-action: pan-y; transition: transform .2s ease; }
 .nf-sw.pt-sw .nf-del { border-radius: 16px; }
