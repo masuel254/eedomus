@@ -776,8 +776,32 @@
     var g = LOCD.data.items[n], M = LOCMAP;
     LOCD.trip = LOCD.trip === n ? null : n;
     if (M.hl) { M.m.removeLayer(M.hl); M.hl = null; }
+    if (M.deco) { M.m.removeLayer(M.deco); M.deco = null; }
     M.line.setStyle({ opacity: LOCD.trip == null ? .9 : .35 });
-    if (LOCD.trip != null && g && g.p0 != null) M.hl = L.polyline(M.pts.slice(g.p0, g.p1 + 1), { color: '#FACC15', weight: 6, opacity: 1 }).addTo(M.m);
+    if (LOCD.trip != null && g && g.p0 != null) {
+      var tp = M.pts.slice(g.p0, g.p1 + 1), it = LOCD.data.items, a = it[n - 1], z = it[n + 1], deco = L.layerGroup();
+      M.hl = L.polyline(tp, { color: '#FACC15', weight: 6, opacity: 1 }).addTo(M.m);
+      // sens du trajet : une flèche au milieu de chaque tronçon (au plus 8)
+      var step = Math.max(1, Math.ceil((tp.length - 1) / 8));
+      for (var i = 0; i + 1 < tp.length; i += step) {
+        var p1 = M.m.project(tp[i]), p2 = M.m.project(tp[i + 1]); if (p1.distanceTo(p2) < 1) continue;
+        var ang = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI;
+        L.marker([(tp[i][0] + tp[i + 1][0]) / 2, (tp[i][1] + tp[i + 1][1]) / 2], { interactive: false, keyboard: false,
+          icon: L.divIcon({ className: 'triparr', iconSize: [22, 22], iconAnchor: [11, 11], html: '<svg viewBox="0 0 24 24" style="transform:rotate(' + ang.toFixed(0) + 'deg)"><path d="M5 12h12M12 6l6 6-6 6"/></svg>' }) }).addTo(deco);
+      }
+      // départ (vert) et arrivée (rouge) : touchés = lieu, heure et lien Google Maps
+      var hm = function (t) { var x = new Date(t); return ('0' + x.getHours()).slice(-2) + 'h' + ('0' + x.getMinutes()).slice(-2); };
+      var pin = function (ll, lab, cls, st, t) {
+        var nm = st ? (st.home ? 'Maison' : st.place || '') : '';
+        L.marker(ll, { icon: L.divIcon({ className: 'trippin ' + cls, iconSize: [64, 24], iconAnchor: [32, 30], html: '<span>' + lab + '</span>' }) }).addTo(deco)
+          .bindPopup('<b>' + lab + '</b>' + (nm ? ' · ' + esc(nm) : '') + '<br>' + hm(t) + '<br><a href="https://www.google.com/maps/search/?api=1&query=' + ll[0] + ',' + ll[1] + '" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>');
+        L.circleMarker(ll, { radius: 7, color: '#fff', weight: 2, fillColor: cls === 'dep' ? '#22C55E' : '#EF4444', fillOpacity: 1 }).addTo(deco)
+          .bindPopup('<b>' + lab + '</b>' + (nm ? ' · ' + esc(nm) : '') + '<br>' + hm(t) + '<br><a href="https://www.google.com/maps/search/?api=1&query=' + ll[0] + ',' + ll[1] + '" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>');
+      };
+      pin(tp[0], 'Départ', 'dep', a, g.from);
+      pin(tp[tp.length - 1], 'Arrivée', 'arr', z, g.to);
+      M.deco = deco.addTo(M.m);
+    }
     M.fit();
     sheet.querySelectorAll('[data-loctrip]').forEach(function (b) { var on = +b.dataset.loctrip === LOCD.trip; b.classList.toggle('on', on); var v = b.querySelector('.val'); if (v) v.textContent = on ? 'Sur la carte' : 'Voir'; });
     if (LOCD.trip != null) sheet.scrollTo({ top: 0, behavior: 'smooth' });

@@ -1340,3 +1340,10 @@ body.pfs .tabs { display: none; }
 .tl .row.trip.on { background: rgba(250,204,21,.08); }
 .tl .row.trip.on .ic { color: #FACC15; }
 .tl .row.trip.on .val { color: #FACC15; }
+
+/* trajet sur la carte : flèches du sens, étiquettes Départ / Arrivée */
+.triparr { pointer-events: none; }
+.triparr svg { width: 22px; height: 22px; fill: none; stroke: #111; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; background: #FACC15; border-radius: 50%; padding: 3px; box-sizing: border-box; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.trippin span { display: block; text-align: center; font: 700 11px/22px -apple-system, system-ui, sans-serif; color: #fff; border-radius: 11px; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.trippin.dep span { background: #16A34A; }
+.trippin.arr span { background: #DC2626; }
