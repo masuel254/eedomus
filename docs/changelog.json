@@ -1,7 +1,17 @@
 {
-  "version": "2.89.3",
+  "version": "2.90.0",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.90.0",
+      "date": "2026-11-29",
+      "time": "22:07",
+      "title": "Planning : bouton Modifier repensé",
+      "changes": [
+        "Le planning en cours tient dans une seule carte sur toute la largeur, avec un bouton crayon à droite pour le modifier.",
+        "Toucher le nom du planning permet toujours d'en changer."
+      ]
+    },
     {
       "version": "2.89.3",
       "date": "2026-11-29",
@@ -2654,5 +2664,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:00"
+  "time": "22:07"
 }
