@@ -1463,3 +1463,10 @@ body.pfs .tabs { display: none; }
 .card2 .row .act svg.i { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
 .seg3.jump { padding: 0 16px 4px; }
 #app > .acc2.pacc { margin: 0 16px 10px; }
+
+/* vidéo en direct dans une case de la grille : même hauteur que l'image */
+.camgrid .camcard:not(.wide) video { aspect-ratio: 16 / 9; object-fit: cover; }
+.camgrid .camcard:not(.wide) video::-webkit-media-controls { display: none !important; }
+.camgrid .camcard:not(.wide) .camwait { font-size: 11px; gap: 5px; padding: 6px 8px; border-radius: 16px 16px 0 0; overflow: hidden; }
+.camgrid .camcard:not(.wide) .camwait .spin { width: 18px; height: 18px; border-width: 2px; }
+.camgrid .camcard:not(.wide) .camwait .act { font-size: 11px; padding: 4px 8px; }

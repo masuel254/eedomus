@@ -2602,7 +2602,8 @@
     var live = ((autoLive && TAB === 'cams') || liveCam === c.id) && c.live;
     var hd = camHd[c.id] !== undefined ? camHd[c.id] : (!autoLive && liveCam === c.id && !camSlow[c.id]);
     var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live;
-    return '<div class="camcard' + (live ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
+    // pleine largeur seulement pour la caméra touchée (en « Tout en direct », la grille reste sur deux colonnes)
+    return '<div class="camcard' + (live && liveCam === c.id ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
       (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '" autoplay muted playsinline controls></video>'
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
