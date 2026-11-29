@@ -2288,6 +2288,12 @@
   function openPlan(id) {
     var s = PLANS.schedules.filter(function (x) { return String(x.id) === String(id); })[0]; if (!s) return;
     PE = { src: s.id, data: clonePlan(s), tab: 'week', day: (new Date().getDay() + 6) % 7, dirty: false, copy: null, zopen: null };
+    if (!PTS) api({ action: 'pt.names' }).then(function (j) {
+      PTS = j.all || {}; if (!PE || PE.dirty || PE.T.open) return;
+      var mine = false; try { mine = !!localStorage.getItem('maison-ptt-' + PE.src); } catch (e) {}
+      if (mine && !PTS[String(PE.src)]) return ptSaveNames(); // noms gardés sur cet iPhone : copie de secours sur le serveur
+      ptBuild(); if (sheet.dataset.view === 'plan') renderPlan();
+    }).catch(function () {});
     ptBuild();
     sheet.scrollTop = 0; openSheet('plan');
   }
@@ -2311,16 +2317,29 @@
     return null; // nommée ensuite « Type A », « Type B »…
   }
   // Netatmo ne connaît que les jours : les journées types (noms, et celles attribuées à aucun jour) sont gardées sur l'iPhone
-  function ptSaved() { try { return JSON.parse(localStorage.getItem('maison-ptt-' + PE.src) || '[]') || []; } catch (e) { return []; } }
+  // copie sur le serveur de la maison (si l'iPhone efface ses données, ou si Netatmo change le numéro du planning)
+  var PTS = null;
+  function ptSaved() {
+    var own = []; try { own = JSON.parse(localStorage.getItem('maison-ptt-' + PE.src) || '[]') || []; } catch (e) {}
+    if (own.length) return own;
+    // sinon : noms connus pour les mêmes horaires, sur le serveur ou sous un autre numéro de planning gardé sur l'iPhone
+    var all = [];
+    if (PTS) Object.keys(PTS).forEach(function (k) { all = all.concat(k === String(PE.src) ? (PTS[k].types || []) : []); });
+    if (PTS) Object.keys(PTS).forEach(function (k) { if (k !== String(PE.src)) all = all.concat(PTS[k].types || []); });
+    try { for (var i = 0; i < localStorage.length; i++) { var lk = localStorage.key(i); if (lk && lk.indexOf('maison-ptt-') === 0) all = all.concat(JSON.parse(localStorage.getItem(lk) || '[]') || []); } } catch (e) {}
+    return all;
+  }
   function ptSaveNames() {
     var n = ptNames(); PE.T.types.forEach(function (t) { var k = ptKey(t); if (k) n[k] = t.name; });
     try {
       localStorage.setItem('maison-ptn-' + PE.src, JSON.stringify(n));
       localStorage.setItem('maison-ptt-' + PE.src, JSON.stringify(PE.T.types.map(function (t) { return { name: t.name, sl: t.sl }; })));
     } catch (e) {}
+    api({ action: 'pt.names', src: String(PE.src), names: n, types: PE.T.types.map(function (t) { return { name: t.name, sl: t.sl }; }) }).then(function (j) { PTS = j.all || PTS; }).catch(function () {});
   }
   function ptBuild() {
     var sig = {}, types = [], days = [], names = ptNames();
+    if (!Object.keys(names).length && PTS && PTS[String(PE.src)]) names = PTS[String(PE.src)].names || {};
     for (var d = 0; d < 7; d++) {
       var st = d * 1440, sl = [[0, zoneAt(st)]];
       peTT().forEach(function (t) { if (t.o > st && t.o < st + 1440) sl.push([t.o - st, t.z]); });

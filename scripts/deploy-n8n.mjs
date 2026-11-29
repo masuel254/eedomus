@@ -2527,6 +2527,17 @@ try {
     return reply(200, { ok: true, log: SD.flowLog });
   }
   // « Reste à faire » : lignes marquées faites depuis l'appli (Claude les retire ensuite de docs/changelog.json)
+  // Noms des journées types des plannings (Netatmo ne garde que les horaires) : copie de secours de ce que l'iPhone garde
+  if (body.action === 'pt.names') {
+    SD.ptNames = SD.ptNames || {};
+    const src = String(body.src || '').slice(0, 40);
+    if (body.types && Array.isArray(body.types) && src) {
+      const types = body.types.slice(0, 7).map((t) => ({ name: String(t.name || '').slice(0, 24), sl: Array.isArray(t.sl) ? t.sl.slice(0, 48) : [] })).filter((t) => t.name && t.sl.length);
+      const names = {}; Object.keys(body.names || {}).slice(0, 30).forEach((k) => { names[String(k).slice(0, 20)] = String(body.names[k] || '').slice(0, 24); });
+      SD.ptNames[src] = { at: Date.now(), types, names };
+    }
+    return reply(200, { ok: true, all: SD.ptNames });
+  }
   if (body.action === 'todo.done' || body.action === 'todo.list') {
     SD.todoDone = SD.todoDone || [];
     const t = String(body.text || '').slice(0, 300);
