@@ -1,7 +1,16 @@
 {
-  "version": "2.89.2",
+  "version": "2.89.3",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.89.3",
+      "date": "2026-11-29",
+      "time": "22:00",
+      "title": "Journées types : axe toutes les 2 heures",
+      "changes": [
+        "L'axe des heures sous chaque journée type est gradué toutes les 2 heures."
+      ]
+    },
     {
       "version": "2.89.2",
       "date": "2026-11-29",
@@ -2645,5 +2654,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "21:58"
+  "time": "22:00"
 }
