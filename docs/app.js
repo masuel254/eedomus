@@ -1366,8 +1366,16 @@
     var step = rows.length > 1 ? (X(rows[1][0]) - X(rows[0][0])) : 6, bw = Math.max(1.5, step * 0.6);
     rows.forEach(function (r) { if (r[3] > 0) { var hh = r[3] / 100 * bandH; s += '<rect x="' + (X(r[0]) - bw / 2).toFixed(1) + '" y="' + (H - B - hh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="1" class="g-heat"/>'; } });
     // chauffe en cours (état en direct) : Netatmo transmet son historique avec ~1 h de retard, on montre donc la période depuis la dernière mesure
-    var lvr = rows[rows.length - 1];
-    if (lvr && lvr[4] && lvr[5] && rows.length > 1) { var pt0 = rows[rows.length - 2][0]; if (X(lvr[0]) - X(pt0) > 1) s += '<rect x="' + X(pt0).toFixed(1) + '" y="' + (H - B - bandH * 0.85).toFixed(1) + '" width="' + (X(lvr[0]) - X(pt0)).toFixed(1) + '" height="' + (bandH * 0.85).toFixed(1) + '" rx="2" class="g-heatlive"/>'; }
+    // relevés en direct (toutes les 4 min environ) : bande orange claire sur chaque intervalle où la pièce chauffait
+    // (les intervalles qui se suivent forment une seule bande, au moins 2 px de large pour rester visible)
+    var spans = [];
+    rows.forEach(function (r, i) {
+      if (!i || !r[4] || !r[5]) return;
+      var a0 = rows[i - 1][4] ? rows[i - 1][0] : Math.max(rows[i - 1][0], r[0] - 300), lst = spans[spans.length - 1];
+      if (lst && lst[1] >= a0 - 1) lst[1] = r[0]; else spans.push([a0, r[0]]);
+    });
+    spans.forEach(function (sp2) { var xa = X(sp2[0]), w0 = Math.max(2, X(sp2[1]) - xa);
+      s += '<rect x="' + xa.toFixed(1) + '" y="' + (H - B - bandH * 0.85).toFixed(1) + '" width="' + w0.toFixed(1) + '" height="' + (bandH * 0.85).toFixed(1) + '" class="g-heatlive"/>'; });
     // consigne (escalier rouge)
     var sp = rows.filter(function (r) { return r[2] != null; });
     if (sp.length) {

@@ -1,7 +1,16 @@
 {
-  "version": "2.84.1",
+  "version": "2.84.2",
   "date": "2026-11-29",
   "releases": [
+    {
+      "version": "2.84.2",
+      "date": "2026-11-29",
+      "time": "11:50",
+      "title": "Chauffe récente visible sur la courbe",
+      "changes": [
+        "La chauffe vue en direct par le serveur s'affiche en bande orange claire au bout de la courbe, en attendant les barres de l'historique Netatmo."
+      ]
+    },
     {
       "version": "2.84.1",
       "date": "2026-11-29",
@@ -2478,5 +2487,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:39"
+  "time": "11:50"
 }
