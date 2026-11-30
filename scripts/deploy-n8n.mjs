@@ -2313,7 +2313,9 @@ try {
     // totaux mensuels GRDF (AAAAMM → kWh) : recalent l'estimation des jours sans facture ni relevé du jour
     SD.gasMonths = SD.gasMonths || {};
     Object.keys(body.months || {}).slice(0, 60).forEach((m) => { const v = Number(body.months[m]); if (/^[0-9]{6}$/.test(m) && isFinite(v) && v >= 0 && v < 20000) SD.gasMonths[m] = Math.round(v); });
-    return reply(200, { ok: true, days: SD.gasReal, months: SD.gasMonths });
+    // relevés GRDF par période (export « données facturantes », le 1er et le 14 de chaque mois) : [{ s, e, kwh }]
+    if (Array.isArray(body.periods)) SD.gasPer = body.periods.filter((x) => x && /^[0-9]{8}$/.test(x.s) && /^[0-9]{8}$/.test(x.e) && x.s <= x.e && isFinite(x.kwh) && x.kwh >= 0 && x.kwh < 20000).slice(-300).map((x) => ({ s: x.s, e: x.e, kwh: Math.round(x.kwh) }));
+    return reply(200, { ok: true, days: SD.gasReal, months: SD.gasMonths, periods: (SD.gasPer || []).length });
   }
   // ---- Compteur Linky (Enedis, via Conso API) : consommation électrique réelle jour par jour ----
   // La clé (jeton Enedis) est collée dans l'appli ; gardée ici et renvoyée par l'iPhone si elle se perd.
@@ -2397,7 +2399,7 @@ try {
     const calib = costCalibrate();
     const elec = {};
     if (CFG.tu) Object.keys(CFG.tu.devices).forEach((k) => { const s = enSeries(k); const o = {}; s.days.forEach((x) => { o[x.k] = x.kwh; }); elec[k] = { days: o, since: s.since }; });
-    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
+    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
       water: CFG.qd ? { days: SD.water ? SD.water.d : {}, err: waterErr } : null, calib, gas: { days: SD.gas ? SD.gas.d : {}, err: gasErr }, elec });
   }
   // ---- Notifications ----

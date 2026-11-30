@@ -3321,6 +3321,18 @@
     return h * D.cfg.kw + o;
   }
   function gasScale(D, dk) {
+    // relevés GRDF par quinzaine (les plus précis après le relevé du jour) : total de la période / modèle de la période
+    var GP = D.cfg.gasPer || [];
+    for (var pi = 0; pi < GP.length; pi++) {
+      var pp = GP[pi]; if (dk < pp.s || dk > pp.e) continue;
+      D._gp = D._gp || {};
+      if (D._gp[pi] == null) {
+        var pm = 0, pr = 0, pt = new Date(+pp.s.slice(0, 4), +pp.s.slice(4, 6) - 1, +pp.s.slice(6, 8));
+        for (var pg = 0; pg < 62 && ymdK(pt) <= pp.e; pg++) { var pk = ymdK(pt), rv0 = D.cfg.gasReal && D.cfg.gasReal[pk]; if (rv0 != null) pr += rv0; else pm += gasModelDay(D, pk); pt.setDate(pt.getDate() + 1); }
+        D._gp[pi] = pm > 0 ? Math.max(0.3, Math.min(3, Math.max(0, pp.kwh - pr) / pm)) : 1;
+      }
+      return D._gp[pi];
+    }
     // mois relevé par GRDF (prioritaire sur les factures, plus précis)  : correction = total du mois / modèle du mois (relevés du jour déduits)
     var gm = D.cfg.gasMonths && D.cfg.gasMonths[dk.slice(0, 6)];
     if (gm != null && !/^L/.test(dk)) {
@@ -3468,7 +3480,9 @@
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
     // Mois : gaz relevé par GRDF, comparé au même mois de l'année précédente
     if (COST.tab === 'month' && P.days.length) {
-      var gmk = P.days[0].slice(0, 6), gmN = c.gasMonths && c.gasMonths[gmk], gmP = c.gasMonths && c.gasMonths[(+gmk.slice(0, 4) - 1) + gmk.slice(4)];
+      // total du mois : tableau mensuel GRDF, sinon somme des relevés par quinzaine qui commencent dans le mois (le 1er et le 14)
+      var gmOf = function (m) { if (c.gasMonths && c.gasMonths[m] != null) return c.gasMonths[m]; var ps = (c.gasPer || []).filter(function (p) { return p.s.slice(0, 6) === m; }); return ps.length >= 2 ? ps.reduce(function (a, p) { return a + p.kwh; }, 0) : null; };
+      var gmk = P.days[0].slice(0, 6), gmN = gmOf(gmk), gmP = gmOf((+gmk.slice(0, 4) - 1) + gmk.slice(4));
       if (gmN != null || gmP != null) {
         var dv = gmN != null && gmP ? Math.round((gmN / gmP - 1) * 100) : null;
         h += '<div class="en-card gascmp"><div><small>Gaz relevé par GRDF</small><b class="mono">' + (gmN != null ? fmt(gmN, 0) + ' kWh' : '—') + '</b></div>' +
