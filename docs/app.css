@@ -1485,3 +1485,5 @@ body.pfs .tabs { display: none; }
 .svov-in { width: 100%; max-width: 520px; display: grid; gap: 12px; text-align: center; color: var(--tx); }
 .svov-in video { width: 100%; border-radius: 14px; background: #000; }
 .svov-in small { color: var(--mu); }
+
+.hdbtn.off { opacity: .55; cursor: default; }

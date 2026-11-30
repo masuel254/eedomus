@@ -2763,6 +2763,13 @@
   var SV = null; // { key, st: 'prep' | 'ready' | 'err', pct, file }
   // ce qui sera enregistré pour la vidéo en cours : la vidéo de la Freebox (ou le mouvement découpé), la HD d'Imou copiée par la Freebox,
   // ou, pour un mouvement lu depuis la carte SD, la vidéo de la Freebox dès qu'elle est prête
+  // la carte SD de la caméra a-t-elle un enregistrement à ce moment-là ? (liste « Mouvements » = enregistrements de la carte)
+  // liste pas encore lue : on laisse essayer
+  function hdAvail(P) {
+    if (!P || !P.imou) return false;
+    var L = REC && REC.list; if (!L) return true;
+    return L.some(function (r) { return r.begin < P.imou.end && r.end > P.imou.begin; });
+  }
   function recAutoKey(P) {
     if (!P) return null;
     if (P.relay) return recSaveKey();
@@ -2919,7 +2926,7 @@
       '<h2 class="rec-title">' + esc(c ? c.name : 'Caméra') + ' · enregistrements</h2>';
     h += REC.play ? '<div class="camcard player' + (PFS ? ' fs' : '') + '"><video id="recv" src="' + esc(REC.play.url) + '" autoplay playsinline controls></video>' +
       '<div class="rates">' + [1, 2, 4, 8, 16].map(function (x) { return '<button class="' + (REC.rate === x ? 'on' : '') + '" data-rate="' + x + '">×' + x + '</button>'; }).join('') + fsBtn() + '</div>' +
-      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (RELAY && RELAY.url && recAutoKey(REC.play) ? saveBtnHTML(recAutoKey(REC.play)) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
+      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (RELAY && RELAY.url && recAutoKey(REC.play) ? saveBtnHTML(recAutoKey(REC.play)) : '') + (REC.play.hdOk ? (REC.play.hd || hdAvail(REC.play) ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '<span class="hdbtn off">HD indisponible</span>') : '') + '</span></div></div>'
       : '<div class="camcard player empty"><span>' + icon('play') + 'Choisis un enregistrement ci-dessous</span></div>';
     h += trHTML();
     if (c && c.src === 'imou') {
