@@ -1,7 +1,16 @@
 {
-  "version": "2.93.3",
+  "version": "2.94.0",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.94.0",
+      "date": "2026-11-30",
+      "time": "12:55",
+      "title": "Direct préparé en avance",
+      "changes": [
+        "Quand l'onglet Caméras est ouvert, la Freebox prépare le direct de chaque caméra : en agrandissant une caméra, l'image arrive presque tout de suite."
+      ]
+    },
     {
       "version": "2.93.3",
       "date": "2026-11-30",
@@ -2831,5 +2840,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:49"
+  "time": "12:55"
 }

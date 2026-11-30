@@ -1799,8 +1799,18 @@
   }
 
   // ---------- Onglet Caméras ----------
+  // onglet Caméras ouvert : la Freebox prépare le direct de chaque caméra Imou (relancé toutes les 20 s tant que l'onglet est affiché)
+  var warmT = 0;
+  function liveWarm() {
+    if (!RELAY || !RELAY.url || document.hidden || TAB !== 'cams' || Date.now() - warmT < 20000) return; warmT = Date.now();
+    allCams().filter(function (c) { return c.src === 'imou' && c.on; }).forEach(function (c) {
+      fetch(relayUrl('/live/' + c.id.replace(/[^A-Za-z0-9_-]/g, '_') + '/warm')).catch(function () {});
+    });
+  }
+  setInterval(liveWarm, 5000);
   function camsTabHTML() {
     var cams = allCams(), h = '';
+    setTimeout(liveWarm, 0);
     camsSig = cams.map(function (c) { return c.id; }).join(',');
     h += '<button class="autolive' + (autoLive ? ' on' : '') + '" data-autolive><span><b>Tout en direct</b><small>' + (autoLive ? 'Les caméras démarrent seules (Imou en SD pour économiser le forfait)' : 'Touche une caméra pour la voir en direct') + '</small></span><span class="sw"></span></button>';
     if (RELAY && RELAY.url) h += '<button class="autolive sumbtn" data-summary><span><b>Résumé de la journée</b><small>Tous les passages de personnes, toutes caméras, en accéléré</small></span><span class="val">›</span></button>';

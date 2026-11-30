@@ -272,6 +272,8 @@ function serve() {
     if (!okToken(u.searchParams.get('t'))) return json(res, 401, { ok: false, error: 'unauthorized' });
     try {
       const lv = /^[/]live[/]([A-Za-z0-9_-]+)[/]([A-Za-z0-9._-]+)$/.exec(u.pathname);
+      // préchauffage : l'onglet Caméras est ouvert, le direct est préparé pour démarrer tout de suite à l'agrandissement
+      if (lv && lv[2] === 'warm') { const ok = /^[A-Za-z0-9_-]{1,40}$/.test(lv[1]) && !!liveStart(lv[1], true); return json(res, ok ? 200 : 404, { ok }); }
       if (lv) return liveServe(req, res, lv[1], lv[2], u.searchParams.get('t'), u.searchParams.get('m'));
       if (u.pathname === '/api/status') return json(res, 200, status());
       // diagnostic (avec jeton) : journal des tâches du relais, mémoire, durée de marche ; pour comprendre un blocage à distance
