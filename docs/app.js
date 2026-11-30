@@ -2578,12 +2578,13 @@
   var camSlow = {}; try { camSlow = JSON.parse(localStorage.getItem('maison-camslow') || '{}') || {}; } catch (e) {}
   var camTry = {}, camHdOn = {}, camRelayBad = {};
   // direct en retard (le lecteur de l'iPhone démarre plusieurs secondes derrière) : recalé sur le moment présent
-  function liveEdge(v) {
-    try { var sk = v.seekable; if (!sk || !sk.length) return; var end = sk.end(sk.length - 1); if (end - v.currentTime > 3.5) v.currentTime = Math.max(0, end - 1); } catch (e) {}
+  // (le lecteur garde normalement 3 à 4 s de réserve : on ne recale qu'au démarrage, puis seulement si le retard devient vraiment grand)
+  function liveEdge(v, lim) {
+    try { var sk = v.seekable; if (!sk || !sk.length) return; var end = sk.end(sk.length - 1); if (end - v.currentTime > lim) v.currentTime = Math.max(0, end - 3); } catch (e) {}
   }
   function liveWatch(v) {
-    v.addEventListener('playing', function () { liveEdge(v); });
-    var iv = setInterval(function () { if (!v.isConnected) return clearInterval(iv); if (!v.paused) liveEdge(v); }, 4000);
+    v.addEventListener('playing', function () { liveEdge(v, 6); }, { once: true });
+    var iv = setInterval(function () { if (!v.isConnected) return clearInterval(iv); if (!v.paused) liveEdge(v, 12); }, 10000);
   }
   // HD préparée en arrière-plan pendant que la SD s'affiche ; échangée sans écran noir quand elle joue
   function hdSwap(v) {
@@ -2593,7 +2594,7 @@
     var done = false, t = setTimeout(function () { if (!done) { done = true; h.remove(); } }, 25000); // la HD ne vient pas : on reste en SD
     h.addEventListener('playing', function () {
       if (done || !v.isConnected) return; done = true; clearTimeout(t);
-      h.classList.remove('hdpre'); h.id = v.id; h.dataset.att = '1'; v.remove(); camHdOn[id] = true; liveWatch(h); liveEdge(h);
+      h.classList.remove('hdpre'); h.id = v.id; h.dataset.att = '1'; v.remove(); camHdOn[id] = true; liveWatch(h);
       var b = document.querySelector('[data-hd="' + id + '"]'); if (b) { b.classList.add('on'); b.textContent = 'HD'; }
     });
   }
