@@ -2775,6 +2775,24 @@
     return 'Maison ' + base.replace(/\s+/g, ' ').trim() + '.mp4';
   }
   function saveStart(key) {
+    // vidéo lue depuis la carte SD (tranche de la Freebox pas encore terminée) : on regarde si elle l'est maintenant
+    if (key.indexOf('sd|') === 0) {
+      var pp = key.split('|'), r0 = { begin: pp[1], end: pp[2] }, cam = REC && REC.cam, day = pp[1].slice(0, 10);
+      SV = { key: key, st: 'prep', pct: null }; saveRefresh();
+      return relayJson('/api/imou?cam=' + encodeURIComponent(cam) + '&date=' + day).then(function (j) {
+        if (REC && REC.cam === cam) REC.segs = j.records;
+        var g = segAt(r0.begin);
+        if (!g || (g.end < r0.end && !segAt(g.end))) {
+          SV = null; saveRefresh();
+          var e = new Date(r0.end.replace(' ', 'T')), m = Math.ceil((Math.ceil((e.getMinutes() + 0.01) / 10) * 10 - e.getMinutes()) + 1);
+          return toast('La Freebox termine ce passage : réessaie dans ' + Math.max(1, m) + ' min', true);
+        }
+        var mt = trMotion(r0, g), nk = 'rec|/api/clip?' + mt.q;
+        // le lecteur passe sur la vidéo de la Freebox (même moment), puis préparation
+        var off0 = Math.max(0, secs(g.begin, r0.begin) - 3); REC.play.url = relayUrl(g.url) + (off0 ? '#t=' + off0 : ''); REC.play.relay = true; REC.play.hd = false; REC.play.vpath = g.url; REC.play.trq = mt.q; REC.play.trbase = mt.a; REC.play.trlab = mt.lab;
+        SV = null; renderRec(); return saveStart(nk);
+      }).catch(function () { SV = null; saveRefresh(); toast('La Freebox ne répond pas', true); });
+    }
     if (SV && SV.key === key && SV.st === 'ready') return saveShare();
     if (SV && SV.key === key && SV.st === 'prep') return;
     var path = key.slice(key.indexOf('|') + 1); SV = { key: key, st: 'prep', pct: null }; saveRefresh();
@@ -2882,7 +2900,7 @@
       '<h2 class="rec-title">' + esc(c ? c.name : 'Caméra') + ' · enregistrements</h2>';
     h += REC.play ? '<div class="camcard player' + (PFS ? ' fs' : '') + '"><video id="recv" src="' + esc(REC.play.url) + '" autoplay playsinline controls></video>' +
       '<div class="rates">' + [1, 2, 4, 8, 16].map(function (x) { return '<button class="' + (REC.rate === x ? 'on' : '') + '" data-rate="' + x + '">×' + x + '</button>'; }).join('') + fsBtn() + '</div>' +
-      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (REC.play.relay ? saveBtnHTML(recSaveKey()) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
+      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (REC.play.relay ? saveBtnHTML(recSaveKey()) : REC.play.imou && RELAY && RELAY.url ? saveBtnHTML('sd|' + REC.play.imou.begin + '|' + REC.play.imou.end) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
       : '<div class="camcard player empty"><span>' + icon('play') + 'Choisis un enregistrement ci-dessous</span></div>';
     h += trHTML();
     if (c && c.src === 'imou') {

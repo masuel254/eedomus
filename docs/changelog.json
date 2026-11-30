@@ -1,7 +1,16 @@
 {
-  "version": "2.92.1",
+  "version": "2.92.2",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.2",
+      "date": "2026-11-30",
+      "time": "07:42",
+      "title": "Enregistrer aussi les mouvements récents",
+      "changes": [
+        "Le bouton « Enregistrer » apparaît aussi sur une vidéo lue depuis la carte SD (mouvement récent) : l'appli récupère la vidéo de la Freebox dès qu'elle est prête, sinon indique dans combien de minutes réessayer."
+      ]
+    },
     {
       "version": "2.92.1",
       "date": "2026-11-30",
@@ -2719,5 +2728,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:27"
+  "time": "07:42"
 }
