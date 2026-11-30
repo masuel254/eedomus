@@ -1500,3 +1500,5 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .mtedit { width: 100%; background: var(--s2); border: 1px solid var(--ln); border-radius: 14px; padding: 4px 0 8px; }
 .mtedit .pc-btns { padding: 6px 12px 0; }
 .mtedit .note-q { margin: 6px 12px 0; }
+
+.cost-hero .est.real { color: var(--ok); border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.08); }

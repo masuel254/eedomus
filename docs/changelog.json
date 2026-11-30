@@ -1,7 +1,16 @@
 {
-  "version": "2.96.1",
+  "version": "2.96.2",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.96.2",
+      "date": "2026-11-30",
+      "time": "22:48",
+      "title": "Coût : réel ou estimé",
+      "changes": [
+        "Dans Énergie / Eau, l'étiquette indique « Électricité réelle (Linky) · gaz estimé » quand l'électricité vient du compteur ; ✓ à côté d'Électricité, ≈ à côté du Gaz."
+      ]
+    },
     {
       "version": "2.96.1",
       "date": "2026-11-30",
@@ -2869,5 +2878,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:44"
+  "time": "22:48"
 }

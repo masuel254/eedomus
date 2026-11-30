@@ -3437,11 +3437,13 @@
     var nDays = P.days.length || 1;
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
       '<button data-coststep="1" aria-label="Période suivante"' + (COST.off >= 0 ? ' disabled' : '') + '>' + icon('down') + '</button></div>' +
-      '<span class="est">' + (P.title.indexOf('projection') > 0 ? '≈ projection sur l’année' : '≈ estimation') + '</span>' +
+      // électricité réelle quand tous les jours de la période viennent du compteur Linky ; le gaz reste estimé (Gazpar pas encore relié)
+      (function () { var lk = P.days.filter(function (d) { return linkyOf(D, d); }).length, all = P.days.length && lk === P.days.length;
+        return '<span class="est' + (all ? ' real' : '') + '">' + (P.title.indexOf('projection') > 0 ? '≈ projection sur l’année' : all ? 'Électricité réelle (Linky) · gaz estimé' : lk ? 'Électricité réelle ' + lk + ' j sur ' + P.days.length + ' · gaz estimé' : '≈ estimation') + '</span>'; })() +
       (estE >= 1 ? '<p class="est-note">dont ' + eur(estE, 0) + (P.title.indexOf('projection') > 0 ? ' estimés (jours sans relevé et mois à venir)' : ' estimés (jours sans relevé)') + '</p>' : '') +
       '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
-      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
-      '<div><i style="background:#5BA8FF"></i><small>Électricité</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
+      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz ≈</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
+      '<div><i style="background:#5BA8FF"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
       (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
     // Graphique empilé gaz / électricité
