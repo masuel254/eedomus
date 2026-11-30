@@ -47,7 +47,7 @@ function liveStart(dir, fast) {
   let hevc = false;
   try { const rd = path.join(REC(), dir), ns = fs.readdirSync(rd).filter((n) => /[.]mp4$/.test(n)).sort(); const last = ns[ns.length - 2] || ns[ns.length - 1];
     if (last) hevc = /hevc/.test(String(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', path.join(rd, last)], { encoding: 'utf8', timeout: 8000 }).stdout || '')); } catch (e) {}
-  const args = ['-nostdin', '-v', 'error', '-rtsp_transport', 'tcp', '-timeout', '10000000', '-fflags', '+nobuffer+genpts', '-i', url,
+  const args = ['-nostdin', '-v', 'error', '-rtsp_transport', 'tcp', '-timeout', '10000000', '-fflags', '+nobuffer+genpts', '-probesize', '400000', '-analyzeduration', '800000', '-i', url,
     '-map', '0:v:0'].concat(fast
       // image Imou 16:9 livrée en 640×480 : remise à sa vraie largeur ; une image complète par seconde
       ? ['-vf', 'scale=854:480,setsar=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-threads', '1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-b:v', '900k', '-maxrate', '1200k', '-bufsize', '900k']
@@ -75,7 +75,7 @@ function liveServe(req, res, dir, file, tok, mode) {
   (function wait() {
     let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch (e) {}
     const n = (txt.match(/[.]m4s/g) || []).length;
-    if (n < (fast ? 2 : 1) && Date.now() - t0 < 15000 && L.proc.exitCode === null) return setTimeout(wait, 150);
+    if (n < 1 && Date.now() - t0 < 15000 && L.proc.exitCode === null) return setTimeout(wait, 150);
     if (!n) return json(res, 504, { ok: false, error: 'camera_slow' });
     const q = '?t=' + encodeURIComponent(tok) + (fast ? '' : '&m=c');
     txt = txt.replace(/^(s[0-9]{5}[.]m4s)$/mg, '$1' + q).replace(/URI="init[.]mp4"/, 'URI="init.mp4' + q + '"');
