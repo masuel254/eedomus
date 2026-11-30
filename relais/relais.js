@@ -283,12 +283,12 @@ function serve() {
         const dir = '/var/lib/relais/clips'; fs.mkdirSync(dir, { recursive: true });
         const name = 'hd-' + crypto.createHash('sha1').update(src.split('?')[0]).digest('hex').slice(0, 20) + '.mp4', out = path.join(dir, name);
         if (!fs.existsSync(out)) {
-          const pr = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', src], { timeout: 30000, encoding: 'utf8' });
+          const pr = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', '-extension_picky', '0', src], { timeout: 30000, encoding: 'utf8' });
           const hevc = /hevc/.test(String(pr.stdout || ''));
-          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', src, '-t', '1800', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
+          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-extension_picky', '0', '-i', src, '-t', '1800', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
           if (r.status !== 0) {
             // son incompatible : sans le son
-            const r2 = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', src, '-t', '1800', '-map', '0:v:0', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
+            const r2 = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-extension_picky', '0', '-i', src, '-t', '1800', '-map', '0:v:0', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
             if (r2.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 502, { ok: false, error: 'hd_failed', detail: String(r2.stderr || r.stderr || r2.error || '').replace(/https?:[/][/][^ ]+/g, '<url>').slice(-300) }); }
           }
           fs.renameSync(out + '.tmp.mp4', out);
