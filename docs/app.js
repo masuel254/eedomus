@@ -3321,6 +3321,17 @@
     return h * D.cfg.kw + o;
   }
   function gasScale(D, dk) {
+    // mois relevé par GRDF (prioritaire sur les factures, plus précis)  : correction = total du mois / modèle du mois (relevés du jour déduits)
+    var gm = D.cfg.gasMonths && D.cfg.gasMonths[dk.slice(0, 6)];
+    if (gm != null && !/^L/.test(dk)) {
+      D._gm = D._gm || {}; var mk0 = dk.slice(0, 6);
+      if (D._gm[mk0] == null) {
+        var mod = 0, real = 0, t0 = new Date(+mk0.slice(0, 4), +mk0.slice(4, 6) - 1, 1);
+        for (; ymdK(t0).slice(0, 6) === mk0; t0.setDate(t0.getDate() + 1)) { var k0 = ymdK(t0), rv = D.cfg.gasReal && D.cfg.gasReal[k0]; if (rv != null) real += rv; else mod += gasModelDay(D, k0); }
+        D._gm[mk0] = mod > 0 ? Math.max(0.3, Math.min(3, Math.max(0, gm - real) / mod)) : 1;
+      }
+      return D._gm[mk0];
+    }
     var B = D.cfg.gasBills || []; if (!B.length) return 1;
     D._gs = D._gs || {};
     for (var i = 0; i < B.length; i++) {
@@ -3455,6 +3466,16 @@
       '<div><i style="background:#5BA8FF"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
       (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
+    // Mois : gaz relevé par GRDF, comparé au même mois de l'année précédente
+    if (COST.tab === 'month' && P.days.length) {
+      var gmk = P.days[0].slice(0, 6), gmN = c.gasMonths && c.gasMonths[gmk], gmP = c.gasMonths && c.gasMonths[(+gmk.slice(0, 4) - 1) + gmk.slice(4)];
+      if (gmN != null || gmP != null) {
+        var dv = gmN != null && gmP ? Math.round((gmN / gmP - 1) * 100) : null;
+        h += '<div class="en-card gascmp"><div><small>Gaz relevé par GRDF</small><b class="mono">' + (gmN != null ? fmt(gmN, 0) + ' kWh' : '—') + '</b></div>' +
+          '<div><small>Même mois l’an dernier</small><b class="mono">' + (gmP != null ? fmt(gmP, 0) + ' kWh' : '—') + '</b></div>' +
+          (dv != null ? '<div><small>Écart</small><b class="mono ' + (dv <= 0 ? 'ok' : 'bad') + '">' + (dv > 0 ? '+' : '') + dv + ' %</b></div>' : '') + '</div>';
+      }
+    }
     // Graphique empilé gaz / électricité
     if (P.groups.length) {
       var vals = P.groups.map(function (g) { var ga = costSum(D, g.days, 'gas').eur + costSum(D, g.days, 'gasx').eur + costSum(D, g.days, 'gasfix').eur, el = 0; ['pac', 'elec', 'sauna', 'other', 'elecfix'].forEach(function (k) { el += costSum(D, g.days, k).eur; }); return [ga, el, D.water ? costSum(D, g.days, 'water').eur : 0]; });

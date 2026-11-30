@@ -1,7 +1,17 @@
 {
-  "version": "2.97.0",
+  "version": "2.98.0",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.98.0",
+      "date": "2026-11-30",
+      "time": "23:00",
+      "title": "Gaz GRDF : mois et comparaison",
+      "changes": [
+        "Les relevés mensuels GRDF (déc. 2023 → nov. 2026) recalent le gaz de chaque mois : le total du mois est celui du compteur.",
+        "Vue Mois : carte « Gaz relevé par GRDF » avec le même mois l'an dernier et l'écart en %."
+      ]
+    },
     {
       "version": "2.97.0",
       "date": "2026-11-30",
@@ -2888,5 +2898,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:55"
+  "time": "23:00"
 }

@@ -1502,3 +1502,9 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .mtedit .note-q { margin: 6px 12px 0; }
 
 .cost-hero .est.real { color: var(--ok); border-color: rgba(74,222,128,.4); background: rgba(74,222,128,.08); }
+
+/* gaz du mois : GRDF et même mois l'an dernier */
+.en-card.gascmp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 14px; }
+.gascmp small { display: block; color: var(--mu); font-size: 11.5px; }
+.gascmp b { font-size: 16px; font-weight: 600; }
+.gascmp b.ok { color: var(--ok); } .gascmp b.bad { color: var(--heat); }
