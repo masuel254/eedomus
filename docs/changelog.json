@@ -1,7 +1,17 @@
 {
-  "version": "2.100.1",
+  "version": "2.100.2",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.100.2",
+      "date": "2026-11-30",
+      "time": "23:17",
+      "title": "Relevés GRDF plus simples",
+      "changes": [
+        "Bouton « Ouvrir mon espace GRDF » à côté de l'import (l'iPhone propose l'identifiant et le mot de passe enregistrés).",
+        "Le relevé manuel de l'index du compteur gaz est retiré : les relevés GRDF le remplacent."
+      ]
+    },
     {
       "version": "2.100.1",
       "date": "2026-11-30",
@@ -2927,5 +2937,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:09"
+  "time": "23:17"
 }

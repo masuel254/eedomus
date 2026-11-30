@@ -1514,3 +1514,7 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .gasimp small { display: block; color: var(--mu); font-size: 12px; }
 .gasimp label.act { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
 .gasimp label.act svg.i { width: 15px; height: 15px; }
+
+.gasimp .gi-b { display: grid; gap: 6px; flex: none; }
+.gasimp .gi-b .act { justify-content: center; text-align: center; font-size: 13px; padding: 8px 10px; }
+.gasimp .gi-b a.act { text-decoration: none; color: var(--tx); }

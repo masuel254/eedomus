@@ -3603,14 +3603,7 @@
       h += '<div class="lbl">Électricité réelle (compteur Linky)</div><div class="card2 flat cost-list"><div class="row"><span><b>' + EK.length + ' jours mesurés</b><small>du ' + df(EK[0]) + ' au ' + df(EK[EK.length - 1]) + ' · relevés sur ton espace EDF' + (c.elecAt ? ' le ' + new Date(c.elecAt).toLocaleDateString('fr-FR') : '') + '</small></span><span class="val mono">' + eur(ee, 0) + '</span></div>' +
         '<div class="row"><span><b>' + fmt(ek, 0) + ' kWh</b><small>ces jours-là, l’électricité est exacte ; les autres jours sont estimés et recalés sur le Linky (× ' + fmt(elecCal(D), 2) + ')</small></span><span></span></div></div>';
     }
-    // Relevé du compteur gaz
-    var ms = c.meters || [], cal = D.calib;
-    h += '<div class="lbl">Rendre le calcul du gaz exact</div><div class="card2 cost-meter">' +
-      '<p>Note le chiffre de ton compteur gaz (en m³) aujourd’hui, puis à nouveau dans 1 à 2 semaines. L’appli en déduit la vraie puissance de ta chaudière.</p>' +
-      '<div class="cm-in"><input id="cost-idx" inputmode="decimal" placeholder="Index du compteur (m³)" autocomplete="off"><button class="act" data-costmeter>Enregistrer</button></div>' +
-      (ms.length ? '<ul>' + ms.map(function (m) { return '<li><span>' + new Date(m.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + new Date(m.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</span><b class="mono">' + fmt(m.idx, 2) + ' m³</b></li>'; }).join('') + '</ul>' : '') +
-      (cal ? '<p class="ok2">' + (cal.kw ? 'Puissance calculée : ' + fmt(cal.kw, 1) + ' kW (' + fmt(cal.kwh, 0) + ' kWh pour ' + fmt(cal.hours, 0) + ' h de chauffe sur ' + fmt(cal.days, 0) + ' jours).' : 'Encore un peu de patience : il faut au moins 3 jours et 10 h de chauffe entre le premier et le dernier relevé.') + '</p>' : ms.length === 1 ? '<p class="ok2">1er relevé noté. Refais-le dans 1 à 2 semaines.</p>' : '') +
-      (ms.length ? '<button class="cm-reset" data-costmeter-reset>Effacer les relevés</button>' : '') + '</div>';
+    // (relevé manuel de l'index gaz retiré : les relevés GRDF importés recalent maintenant le gaz)
     var since = ['pac', 'elec', 'sauna'].map(function (k) { return D.elec[k] && D.elec[k].since; }).filter(Boolean).sort()[0];
     h += '<p class="note-q">Estimation. Jours sans relevé : gaz = même jour l’an dernier, eau et prises = moyenne des jours mesurés ; l’année en cours est projetée jusqu’au 31 décembre. Gaz = heures de chauffe de la chaudière (Netatmo) × puissance × prix ; seul le chauffage est compté (pas l’eau chaude ni la cuisson). Électricité = kWh mesurés par les prises Smart Life × prix, plus une estimation des autres appareils (consommations moyennes, réglables)' +
       (since ? ', relevés depuis le ' + (+since.slice(6, 8)) + '/' + since.slice(4, 6) : '') + '.' + (D.water ? ' Eau = litres comptés par le Water Grip Quandify × prix du m³ (depuis son installation).' : '') + (D.gas && D.gas.err ? ' Netatmo n’a pas répondu, chiffres du gaz peut-être incomplets.' : '') + (D.water && D.water.err ? ' Quandify n’a pas répondu, chiffres de l’eau peut-être incomplets.' : '') + '</p>';
@@ -3619,8 +3612,8 @@
     // électricité : rien à faire, le compteur Linky (Enedis) est lu automatiquement chaque jour
     h += '<div class="lbl">Relevés des compteurs</div><div class="en-card gasimp"><div><b>Électricité · compteur Linky</b><small>' + (D.cfg.linkyLast ? 'Mise à jour automatique chaque jour (Enedis) · dernier jour reçu : ' + esc(D.cfg.linkyLast) : 'Mise à jour automatique chaque jour (Enedis)') + '</small></div><span class="pill2 ok">Auto</span></div>';
     h += '<div class="en-card gasimp"><div><b>Relevés de gaz GRDF</b><small>' + (GPn ? GPn + ' relevés, jusqu’au ' + (+GPl.slice(6, 8)) + '/' + GPl.slice(4, 6) + '/' + GPl.slice(0, 4) : 'Aucun relevé importé') + '</small></div>' +
-      '<label class="act">' + icon('down') + 'Importer un fichier GRDF<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label></div>' +
-      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois, sur monespace.grdf.fr : Ma consommation › télécharger « Données facturantes » (ou la consommation quotidienne), puis touche Importer et choisis le fichier dans Téléchargements.</p>';
+      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label></div></div>' +
+      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois : « Ouvrir mon espace GRDF » (l’iPhone propose ton identifiant et ton mot de passe enregistrés), Ma consommation › télécharger « Données facturantes », puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   // Écran « Autres appareils » : liste réglable, consommation et coût par an
