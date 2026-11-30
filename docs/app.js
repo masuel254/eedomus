@@ -3371,10 +3371,15 @@
       return out;
     }
     if (k === 'gas') {
+      // relevé GRDF (Gazpar) du jour : gaz réel ; sinon heures de chauffe × puissance
+      var gr = D.cfg.gasReal && D.cfg.gasReal[COST_CUR];
+      if (gr != null) { out.kwh = gr; out.h = D.gas.days[COST_CUR] || 0; out.eur = gr * c.gasPrice; out.any = true; out.real = true; return out; }
       var h = D.gas.days[COST_CUR]; if (h == null) { h = D.gas.days[(+COST_CUR.slice(0, 4) - 1) + COST_CUR.slice(4)]; est = h != null; }
       if (h != null) { out.h = h; out.kwh = h * c.kw * gasScale(D, COST_CUR); out.eur = out.kwh * c.gasPrice; out.any = true; out.est = est; }
     }
     else if (k === 'gasfix') { if (c.gasFixed) { out.eur = c.gasFixed * 12 / 365; out.any = true; } }
+    // relevé GRDF réel : il compte déjà tout le gaz (chauffage, eau chaude, cuisson) ; pas d'ajout estimé
+    else if (k === 'gasx' && D.cfg.gasReal && D.cfg.gasReal[COST_CUR] != null) { out.any = true; }
     else if (k === 'gasx') { var o = 0; APPL.forEach(function (it) { if (it.gas) o += applDay(D, it, COST_CUR); }); o *= gasScale(D, COST_CUR); out.kwh = o; out.eur = o * c.gasPrice; out.any = true; }
     else {
       var e = D.elec[k] && D.elec[k].days[COST_CUR]; if (e == null && D.elec[k]) { e = costAvgOf(D, k); est = e != null; }
@@ -3438,11 +3443,15 @@
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
       '<button data-coststep="1" aria-label="Période suivante"' + (COST.off >= 0 ? ' disabled' : '') + '>' + icon('down') + '</button></div>' +
       // électricité réelle quand tous les jours de la période viennent du compteur Linky ; le gaz reste estimé (Gazpar pas encore relié)
-      (function () { var lk = P.days.filter(function (d) { return linkyOf(D, d); }).length, all = P.days.length && lk === P.days.length;
-        return '<span class="est' + (all ? ' real' : '') + '">' + (P.title.indexOf('projection') > 0 ? '≈ projection sur l’année' : all ? 'Électricité réelle (Linky) · gaz estimé' : lk ? 'Électricité réelle ' + lk + ' j sur ' + P.days.length + ' · gaz estimé' : '≈ estimation') + '</span>'; })() +
+      (function () {
+        var n = P.days.length, lk = P.days.filter(function (d) { return linkyOf(D, d); }).length, gk = P.days.filter(function (d) { return D.cfg.gasReal && D.cfg.gasReal[d] != null; }).length;
+        if (P.title.indexOf('projection') > 0) return '<span class="est">≈ projection sur l’année</span>';
+        var part = function (lab, k) { return k === n ? lab + ' réel' : k ? lab + ' réel ' + k + ' j sur ' + n : lab + ' estimé'; };
+        return '<span class="est' + (lk === n && gk === n ? ' real' : '') + '">' + (lk || gk ? part('Électricité', lk).replace('réel', 'réelle') + ' · ' + part('gaz', gk) : '≈ estimation') + '</span>';
+      })() +
       (estE >= 1 ? '<p class="est-note">dont ' + eur(estE, 0) + (P.title.indexOf('projection') > 0 ? ' estimés (jours sans relevé et mois à venir)' : ' estimés (jours sans relevé)') + '</p>' : '') +
       '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
-      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz ≈</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
+      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz' + (P.days.length && P.days.every(function (d) { return D.cfg.gasReal && D.cfg.gasReal[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
       '<div><i style="background:#5BA8FF"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
       (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
