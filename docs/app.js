@@ -2764,7 +2764,7 @@
   function recSaveKey() { var P = REC && REC.play; return P ? 'rec|' + (P.trq ? '/api/clip?' + P.trq : P.vpath) : ''; }
   function saveBtnHTML(key) {
     var on = SV && SV.key === key, st = on ? SV.st : '';
-    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Enregistrer dans Photos' : st === 'err' ? 'Réessayer' : 'Enregistrer';
+    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Ouvrir pour enregistrer' : st === 'err' ? 'Réessayer' : 'Enregistrer';
     return '<button class="hdbtn svbtn' + (st === 'ready' ? ' on' : '') + '" data-save="' + esc(key) + '">' + icon('down') + '<span>' + lab + '</span></button>';
   }
   function saveRefresh() { var b = document.querySelector('[data-save]'); if (b && SV && b.dataset.save === SV.key) b.outerHTML = saveBtnHTML(SV.key); }
@@ -2804,7 +2804,7 @@
         if (!SV || SV.key !== key) return;
         if (x.status !== 200 && x.status !== 206) { SV.st = 'err'; saveRefresh(); return toast('La Freebox n’a pas pu préparer la vidéo', true); }
         SV.file = new File([x.response], saveName(), { type: 'video/mp4' }); SV.st = 'ready'; saveRefresh();
-        toast('Vidéo prête : touche « Enregistrer dans Photos »');
+        toast('Vidéo prête : touche le bouton vert, puis « Enregistrer la vidéo »');
       };
       x.onerror = function () { if (SV && SV.key === key) { SV.st = 'err'; saveRefresh(); toast('La Freebox ne répond pas', true); } };
       x.send();
@@ -2813,13 +2813,22 @@
   function saveShare() {
     var f = SV && SV.file; if (!f) return;
     if (navigator.canShare && navigator.canShare({ files: [f] })) {
-      navigator.share({ files: [f] }).then(function () { SV = null; saveRefresh(); toast('Vidéo enregistrée'); }).catch(function () {});
+      // dans le menu de l'iPhone, il faut choisir « Enregistrer la vidéo » (et non « Enregistrer dans Fichiers »)
+      navigator.share({ files: [f] }).then(function () { SV = null; saveRefresh(); toast('C’est fait : regarde dans Photos › Récents'); })
+        .catch(function (e) { if (e && e.name === 'AbortError') return toast('Annulé : choisis « Enregistrer la vidéo » dans le menu'); saveOpen(f, e && e.name); });
       return;
     }
-    // sans feuille de partage (ordinateur) : téléchargement classique
-    var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click();
-    setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+    return saveOpen(f, 'noshare');
   }
+  // si le menu de partage n'est pas disponible : la vidéo s'ouvre en plein écran avec le bouton de partage de l'iPhone
+  function saveOpen(f, why) {
+    var u = URL.createObjectURL(f), d = document.createElement('div'); d.className = 'svov';
+    d.innerHTML = '<div class="svov-in"><video src="' + u + '" controls playsinline></video><p>Touche <b>Partager</b> (carré avec une flèche) dans la vidéo, puis <b>Enregistrer la vidéo</b>.</p>' +
+      '<a class="act" href="' + u + '" download="' + esc(f.name) + '">Télécharger</a><button class="act" data-svclose>Fermer</button><small>(' + esc(String(why || '')) + ')</small></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) { if (e.target.closest('[data-svclose]')) { d.remove(); URL.revokeObjectURL(u); } });
+  }
+
   function trHTML() {
     var P = REC && REC.play; if (!P || !P.vpath || !RELAY || !RELAY.url) return '';
     // la transcription demandée reste affichée même si la vidéo passe à la tranche suivante

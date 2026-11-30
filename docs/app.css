@@ -1479,3 +1479,9 @@ body.pfs .tabs { display: none; }
 .camcard.player .cammeta { flex-wrap: wrap; row-gap: 8px; }
 .camcard.player .cammeta > b { flex: 1 1 100%; min-width: 0; }
 .camcard.player .cammeta .cm-r { margin-left: auto; }
+
+/* vidéo à enregistrer, si le menu de partage n'est pas disponible */
+.svov { position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,.85); display: grid; place-items: center; padding: 20px; }
+.svov-in { width: 100%; max-width: 520px; display: grid; gap: 12px; text-align: center; color: var(--tx); }
+.svov-in video { width: 100%; border-radius: 14px; background: #000; }
+.svov-in small { color: var(--mu); }

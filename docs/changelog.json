@@ -1,7 +1,17 @@
 {
-  "version": "2.92.2",
+  "version": "2.92.3",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.3",
+      "date": "2026-11-30",
+      "time": "07:42",
+      "title": "Enregistrer une vidéo : plus clair",
+      "changes": [
+        "Le bouton vert devient « Ouvrir pour enregistrer » ; dans le menu de l'iPhone, choisir « Enregistrer la vidéo ».",
+        "Si le menu ne s'ouvre pas, la vidéo s'affiche en grand avec son propre bouton de partage."
+      ]
+    },
     {
       "version": "2.92.2",
       "date": "2026-11-30",
