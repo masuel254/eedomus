@@ -259,6 +259,23 @@ function serve() {
         return json(res, 200, sumState(date));
       }
       // transcription de ce qui se dit dans une vidéo (à la demande, faite ici, gardée ensuite)
+      // vidéo à enregistrer sur l'iPhone : le moment d'un mouvement découpé (sans réencodage), éventuellement sur deux tranches
+      if (u.pathname === '/api/clip') {
+        const file = trFile(u.searchParams.get('v')), file2 = u.searchParams.get('v2') ? trFile(u.searchParams.get('v2')) : null;
+        const a = Math.round(Number(u.searchParams.get('a'))), d = Math.round(Number(u.searchParams.get('d')));
+        if (!file || (u.searchParams.get('v2') && !file2) || !(a >= 0 && a <= 3600 && d >= 3 && d <= 1800)) return json(res, 404, { ok: false, error: 'not_found' });
+        const dir = '/var/lib/relais/clips'; fs.mkdirSync(dir, { recursive: true });
+        const name = trHash(file) + '-' + a + '-' + d + (file2 ? '-2' : '') + '.mp4', out = path.join(dir, name);
+        if (!fs.existsSync(out)) {
+          const list = path.join(dir, name + '.txt');
+          fs.writeFileSync(list, "file '" + file.replace(/'/g, "'\\''") + "'\ninpoint " + a + '\n' + (file2 ? "file '" + file2.replace(/'/g, "'\\''") + "'\n" : ''));
+          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-t', String(d), '-c', 'copy', '-movflags', '+faststart', out + '.tmp.mp4'], { timeout: 120000 });
+          try { fs.unlinkSync(list); } catch (e) {}
+          if (r.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 500, { ok: false, error: 'cut_failed' }); }
+          fs.renameSync(out + '.tmp.mp4', out);
+        }
+        return sendFile(req, res, dir, name);
+      }
       if (u.pathname === '/api/tr') {
         // v : tranche de 10 min ; a et d (secondes) : seulement le moment d'un mouvement ; v2 : tranche suivante s'il est à cheval sur deux
         const file = trFile(u.searchParams.get('v')), file2 = u.searchParams.get('v2') ? trFile(u.searchParams.get('v2')) : null;
@@ -311,6 +328,8 @@ function serve() {
 
 // ---------- Nettoyage ----------
 function clean() {
+  // vidéos découpées pour l'iPhone : gardées un jour
+  try { const cd = '/var/lib/relais/clips'; fs.readdirSync(cd).forEach((n) => { const f = path.join(cd, n); if (Date.now() - fs.statSync(f).mtimeMs > 86400000) fs.rmSync(f, { force: true }); }); } catch (e) {}
   const days = Number(E.RETENTION_DAYS) || 14, minFree = (Number(E.MIN_FREE_GB) || 30) * 1e9;
   const limit = Date.now() - days * 86400000, files = [];
   let dirs = []; try { dirs = fs.readdirSync(REC()); } catch (e) { return; }

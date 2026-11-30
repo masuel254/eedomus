@@ -1470,3 +1470,12 @@ body.pfs .tabs { display: none; }
 .camgrid .camcard:not(.wide) .camwait { font-size: 11px; gap: 5px; padding: 6px 8px; border-radius: 16px 16px 0 0; overflow: hidden; }
 .camgrid .camcard:not(.wide) .camwait .spin { width: 18px; height: 18px; border-width: 2px; }
 .camgrid .camcard:not(.wide) .camwait .act { font-size: 11px; padding: 4px 8px; }
+
+/* bouton « Enregistrer » d'une vidéo */
+.cammeta .cm-r { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.hdbtn.svbtn { display: inline-flex; align-items: center; gap: 4px; }
+.hdbtn.svbtn svg.i { width: 14px; height: 14px; }
+.hdbtn.svbtn.on { background: var(--ok); color: #06210F; border-color: transparent; }
+.camcard.player .cammeta { flex-wrap: wrap; row-gap: 8px; }
+.camcard.player .cammeta > b { flex: 1 1 100%; min-width: 0; }
+.camcard.player .cammeta .cm-r { margin-left: auto; }

@@ -2757,6 +2757,51 @@
   function secs(a, b) { return Math.max(0, Math.round((new Date(b.replace(' ', 'T')) - new Date(a.replace(' ', 'T'))) / 1000)); }
   // ---------- Transcription de ce qui se dit dans la vidéo (faite sur la Freebox, à la demande) ----------
   var TR = {}, trT = null;
+  // ---------- Enregistrer une vidéo dans l'iPhone (Photos) ----------
+  // 1er appui : la vidéo est préparée (le moment d'un mouvement est découpé sur la Freebox) puis téléchargée ;
+  // 2e appui : la feuille de partage de l'iPhone s'ouvre, avec « Enregistrer la vidéo ».
+  var SV = null; // { key, st: 'prep' | 'ready' | 'err', pct, file }
+  function recSaveKey() { var P = REC && REC.play; return P ? 'rec|' + (P.trq ? '/api/clip?' + P.trq : P.vpath) : ''; }
+  function saveBtnHTML(key) {
+    var on = SV && SV.key === key, st = on ? SV.st : '';
+    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Enregistrer dans Photos' : st === 'err' ? 'Réessayer' : 'Enregistrer';
+    return '<button class="hdbtn svbtn' + (st === 'ready' ? ' on' : '') + '" data-save="' + esc(key) + '">' + icon('down') + '<span>' + lab + '</span></button>';
+  }
+  function saveRefresh() { var b = document.querySelector('[data-save]'); if (b && SV && b.dataset.save === SV.key) b.outerHTML = saveBtnHTML(SV.key); }
+  function saveName() {
+    var P = REC && REC.play, d = new Date(), base;
+    if (SV && SV.key.indexOf('sum|') === 0) base = 'Résumé ' + (SUM && SUM.date || ymd(d));
+    else { var c = P && camById(REC.cam); base = (c ? c.name + ' ' : '') + (P && P.label ? P.label.replace(/[·→]/g, ' ').replace(/[^0-9A-Za-zÀ-ÿ ]+/g, ' ') : ''); }
+    return 'Maison ' + base.replace(/\s+/g, ' ').trim() + '.mp4';
+  }
+  function saveStart(key) {
+    if (SV && SV.key === key && SV.st === 'ready') return saveShare();
+    if (SV && SV.key === key && SV.st === 'prep') return;
+    var path = key.slice(key.indexOf('|') + 1); SV = { key: key, st: 'prep', pct: null }; saveRefresh();
+    relayGet().then(function (R) {
+      if (!R) throw new Error('relay');
+      var x = new XMLHttpRequest(); x.open('GET', relayUrl(path.split('#')[0])); x.responseType = 'blob';
+      x.onprogress = function (e) { if (SV && SV.key === key && e.lengthComputable) { SV.pct = Math.round(e.loaded / e.total * 100); saveRefresh(); } };
+      x.onload = function () {
+        if (!SV || SV.key !== key) return;
+        if (x.status !== 200 && x.status !== 206) { SV.st = 'err'; saveRefresh(); return toast('La Freebox n’a pas pu préparer la vidéo', true); }
+        SV.file = new File([x.response], saveName(), { type: 'video/mp4' }); SV.st = 'ready'; saveRefresh();
+        toast('Vidéo prête : touche « Enregistrer dans Photos »');
+      };
+      x.onerror = function () { if (SV && SV.key === key) { SV.st = 'err'; saveRefresh(); toast('La Freebox ne répond pas', true); } };
+      x.send();
+    }).catch(function () { if (SV && SV.key === key) { SV.st = 'err'; saveRefresh(); toast('La Freebox ne répond pas', true); } });
+  }
+  function saveShare() {
+    var f = SV && SV.file; if (!f) return;
+    if (navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f] }).then(function () { SV = null; saveRefresh(); toast('Vidéo enregistrée'); }).catch(function () {});
+      return;
+    }
+    // sans feuille de partage (ordinateur) : téléchargement classique
+    var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = f.name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 4000);
+  }
   function trHTML() {
     var P = REC && REC.play; if (!P || !P.vpath || !RELAY || !RELAY.url) return '';
     // la transcription demandée reste affichée même si la vidéo passe à la tranche suivante
@@ -2837,7 +2882,7 @@
       '<h2 class="rec-title">' + esc(c ? c.name : 'Caméra') + ' · enregistrements</h2>';
     h += REC.play ? '<div class="camcard player' + (PFS ? ' fs' : '') + '"><video id="recv" src="' + esc(REC.play.url) + '" autoplay playsinline controls></video>' +
       '<div class="rates">' + [1, 2, 4, 8, 16].map(function (x) { return '<button class="' + (REC.rate === x ? 'on' : '') + '" data-rate="' + x + '">×' + x + '</button>'; }).join('') + fsBtn() + '</div>' +
-      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</div></div>'
+      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (REC.play.relay ? saveBtnHTML(recSaveKey()) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
       : '<div class="camcard player empty"><span>' + icon('play') + 'Choisis un enregistrement ci-dessous</span></div>';
     h += trHTML();
     if (c && c.src === 'imou') {
@@ -2976,7 +3021,7 @@
     var ready = st && (st.state === 'ready' || st.state === 'building') && st.url && RELAY && RELAY.url; // pendant un nouveau montage, le film précédent reste visible
     h += ready ? '<div class="camcard player' + (PFS ? ' fs' : '') + '"><video id="sumv" src="' + esc(relayUrl(st.url)) + '" playsinline controls></video>' +
       '<div class="rates">' + [1, 2, 4, 8, 16].map(function (x) { return '<button class="' + ((SUM.rate || 4) === x ? 'on' : '') + '" data-sumrate="' + x + '">×' + x + '</button>'; }).join('') + fsBtn() + '</div>' +
-      '<div class="cammeta"><b>' + st.parts.length + ' passage' + (st.parts.length > 1 ? 's' : '') + ' · ' + Math.floor(st.duration / 60) + ' min ' + String(st.duration % 60).padStart(2, '0') + ' en temps réel</b><span class="src-tag fb">Freebox</span></div></div>'
+      '<div class="cammeta"><b>' + st.parts.length + ' passage' + (st.parts.length > 1 ? 's' : '') + ' · ' + Math.floor(st.duration / 60) + ' min ' + String(st.duration % 60).padStart(2, '0') + ' en temps réel</b><span class="cm-r">' + saveBtnHTML('sum|' + st.url) + '<span class="src-tag fb">Freebox</span></span></div></div>'
       : '<div class="camcard player empty"><span>' + icon('play') + (st && st.state === 'building' ? 'Montage en cours… (voir ci-dessous)' : 'Pas encore de résumé') + '</span></div>';
     h += days;
     // heure du dernier montage (refait tout seul chaque heure pour aujourd'hui)
@@ -4253,6 +4298,7 @@
       Array.prototype.forEach.call(sheet.querySelectorAll('[data-rate]'), function (x) { x.classList.toggle('on', +x.dataset.rate === REC.rate); });
       return;
     }
+    if ((b = e.target.closest('[data-save]'))) return saveStart(b.dataset.save);
     if ((b = e.target.closest('[data-rechd]'))) {
       var P = REC && REC.play; if (!P || P.hd) return;
       var vv = document.getElementById('recv'), at = vv ? Math.max(0, vv.currentTime - (P.relay ? P.seek || 0 : 0)) : 0; // la HD démarre au début du mouvement
