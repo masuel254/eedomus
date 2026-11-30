@@ -289,7 +289,7 @@ function serve() {
           if (r.status !== 0) {
             // son incompatible : sans le son
             const r2 = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', src, '-t', '1800', '-map', '0:v:0', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
-            if (r2.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 502, { ok: false, error: 'hd_failed' }); }
+            if (r2.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 502, { ok: false, error: 'hd_failed', detail: String(r2.stderr || r.stderr || r2.error || '').replace(/https?:[/][/][^ ]+/g, '<url>').slice(-300) }); }
           }
           fs.renameSync(out + '.tmp.mp4', out);
         }
