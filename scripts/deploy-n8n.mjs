@@ -483,12 +483,24 @@ async function ntHeating(fresh) {
 // Alerte chaudière : chauffe depuis au moins 45 min sans que la pièce du thermostat principal (le séjour) ne se réchauffe.
 // La chaudière s'allume et s'éteint par cycles : une « période de chauffe » ne se termine qu'après 15 min d'arrêt complet.
 // ---- Compteur Linky (Enedis, via Conso API) : consommation de chaque jour, gardée ici ----
-// Premier passage : tout l'historique disponible (1 an) ; ensuite les 10 derniers jours, au plus toutes les 6 h.
+// Conso API est gratuit et bloque les adresses trop bavardes (règle : 1 appel par jour, 2 ou 3 au maximum).
+// Donc : aucun appel si la veille est déjà connue ; sinon un essai à 11h05 et un à 17h05 (heure de Paris), pas plus,
+// même si deux tâches du serveur se chevauchent (fenêtre d'une minute seulement + essai noté pour le jour et l'heure).
 async function linkySync(force) {
   const L = SD.linky; if (!L || !L.tok || !L.prm) return;
-  if (!force && L.syncAt && L.syncAt > Date.now() - 6 * 3600000) return;
-  L.syncAt = Date.now(); L.days = L.days || {};
+  L.days = L.days || {};
   const P = parisParts(), today = P.year + '-' + P.month + '-' + P.day;
+  if (!force) {
+    const y = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    if (L.days[y] != null) return; // la veille est déjà là : rien à demander
+    // une seule des deux exécutions de la minuterie (toutes les 30 s) tombe dans cette demi-minute : jamais deux appels en parallèle
+    if (!((P.hour === '11' || P.hour === '17') && P.minute === '05' && new Date().getSeconds() < 30)) return;
+    const slot = today + ' ' + P.hour;
+    if (L.trySlot === slot) return;
+    L.trySlot = slot;
+  }
+  L.syncAt = Date.now(); L.calls = (L.calls || []).filter((t) => t > Date.now() - 86400000).concat([Date.now()]);
+  if (L.calls.length > 3) { L.err = 'trop d’appels aujourd’hui, attente du lendemain'; return; } // règle Conso API : 3 appels par jour au maximum, essais compris
   const back = Object.keys(L.days).length ? 10 : 365;
   const from = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - back * 86400000).toISOString().slice(0, 10);
   let raw;
@@ -2303,12 +2315,15 @@ try {
       const tok = String(body.tok || '').split('').filter((c) => c.charCodeAt(0) > 32 && c.charCodeAt(0) !== 160).join('').replace(/^Bearer/i, ''), prm = String(body.prm || '').replace(/[^0-9]/g, '');
       if (!/^[A-Za-z0-9._~+/=-]{20,4000}$/.test(tok)) return reply(400, { ok: false, error: 'bad_token', detail: 'clé illisible (' + tok.length + ' caractères)' });
       if (prm.length !== 14) return reply(400, { ok: false, error: 'bad_prm', detail: 'le numéro de compteur doit avoir 14 chiffres (' + prm.length + ' reçus)' });
-      SD.linky.tok = tok; SD.linky.prm = prm; SD.linky.at = Date.now(); SD.linky.days = {}; SD.linky.syncAt = 0;
-      try { await linkySync(true); } catch (e) {}
+      const same = SD.linky.tok === tok && SD.linky.prm === prm && SD.linky.days && Object.keys(SD.linky.days).length;
+      SD.linky.tok = tok; SD.linky.prm = prm; SD.linky.at = Date.now();
+      if (!same) { SD.linky.days = {}; try { await linkySync(true); } catch (e) {} }
     }
     if (!SD.linky.tok) return reply(200, { ok: true, configured: false });
     if (body.action === 'linky.state') return reply(200, { ok: true, configured: true, prm: SD.linky.prm.slice(0, 4) + '…' + SD.linky.prm.slice(-2), last: SD.linky.last || null, err: SD.linky.err || null });
-    // essai : la consommation des derniers jours, réponse brute (pour vérifier la clé et le format)
+    // essai : la consommation des derniers jours, réponse brute (pour vérifier la clé et le format) ; au plus une fois par heure
+    if (body.action === 'linky.probe' && SD.linky.probeAt && SD.linky.probeAt > Date.now() - 3600000) return reply(429, { ok: false, error: 'too_soon' });
+    if (body.action === 'linky.probe') SD.linky.probeAt = Date.now();
     const P = parisParts(), d1 = P.year + '-' + P.month + '-' + P.day, d0 = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - 7 * 86400000).toISOString().slice(0, 10);
     try {
       const raw = await helpers.httpRequest({ method: 'GET', url: 'https://conso.boris.sh/api/consommation_quotidienne?pointId=' + SD.linky.prm + '&dateDebut=' + d0 + '&dateFin=' + d1,
@@ -2361,7 +2376,6 @@ try {
     if (CFG.nt) { try { await gasDays(); } catch (e) { gasErr = String(e && e.message || e).slice(0, 80); } }
     let waterErr = null;
     if (CFG.qd) { try { await waterDays(); } catch (e) { waterErr = String(e && e.message || e).slice(0, 80); } }
-    try { await linkySync(false); } catch (e) {}
     const elecAll = Object.assign({}, C.elecDays || {});
     Object.keys((SD.linky && SD.linky.days) || {}).forEach((d) => {
       if (elecAll[d]) return;
