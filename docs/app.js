@@ -2761,6 +2761,15 @@
   // 1er appui : la vidéo est préparée (le moment d'un mouvement est découpé sur la Freebox) puis téléchargée ;
   // 2e appui : la feuille de partage de l'iPhone s'ouvre, avec « Enregistrer la vidéo ».
   var SV = null; // { key, st: 'prep' | 'ready' | 'err', pct, file }
+  // ce qui sera enregistré pour la vidéo en cours : la vidéo de la Freebox (ou le mouvement découpé), la HD d'Imou copiée par la Freebox,
+  // ou, pour un mouvement lu depuis la carte SD, la vidéo de la Freebox dès qu'elle est prête
+  function recAutoKey(P) {
+    if (!P) return null;
+    if (P.relay) return recSaveKey();
+    if (P.hd && /^https:/.test(P.url || '')) return 'hd|/api/hdclip?u=' + encodeURIComponent(P.url);
+    if (P.imou) return 'sd|' + P.imou.begin + '|' + P.imou.end;
+    return null;
+  }
   function recSaveKey() { var P = REC && REC.play; return P ? 'rec|' + (P.trq ? '/api/clip?' + P.trq : P.vpath) : ''; }
   function saveBtnHTML(key) {
     var on = SV && SV.key === key, st = on ? SV.st : '';
@@ -2910,7 +2919,7 @@
       '<h2 class="rec-title">' + esc(c ? c.name : 'Caméra') + ' · enregistrements</h2>';
     h += REC.play ? '<div class="camcard player' + (PFS ? ' fs' : '') + '"><video id="recv" src="' + esc(REC.play.url) + '" autoplay playsinline controls></video>' +
       '<div class="rates">' + [1, 2, 4, 8, 16].map(function (x) { return '<button class="' + (REC.rate === x ? 'on' : '') + '" data-rate="' + x + '">×' + x + '</button>'; }).join('') + fsBtn() + '</div>' +
-      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (REC.play.relay ? saveBtnHTML(recSaveKey()) : REC.play.imou && RELAY && RELAY.url ? saveBtnHTML('sd|' + REC.play.imou.begin + '|' + REC.play.imou.end) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
+      '<div class="cammeta"><b>' + esc(REC.play.label) + ' <span class="src-tag' + (REC.play.relay ? ' fb' : '') + '">' + (REC.play.relay ? 'Freebox' : c && c.src === 'imou' ? 'Carte SD' : 'Caméra') + '</span></b>' + '<span class="cm-r">' + (RELAY && RELAY.url && recAutoKey(REC.play) ? saveBtnHTML(recAutoKey(REC.play)) : '') + (REC.play.hdOk ? '<button class="hdbtn' + (REC.play.hd ? ' on' : '') + '" data-rechd>' + (REC.play.hd ? 'HD' : 'Passer en HD') + '</button>' : '') + '</span></div></div>'
       : '<div class="camcard player empty"><span>' + icon('play') + 'Choisis un enregistrement ci-dessous</span></div>';
     h += trHTML();
     if (c && c.src === 'imou') {
@@ -2967,7 +2976,7 @@
     sheet.scrollTop = keep;
     var rv = document.getElementById('recv'), P = REC.play;
     // vidéo lancée : préparée tout de suite pour l'enregistrer d'un seul appui
-    if (P && RELAY && RELAY.url) { var ak = P.relay ? recSaveKey() : P.imou ? 'sd|' + P.imou.begin + '|' + P.imou.end : null; if (ak && (!SV || SV.key !== ak) && !(SV && SV.auto === ak)) setTimeout(function () { if (REC && REC.play === P) saveStart(ak, true); }, 600); }
+    if (P && RELAY && RELAY.url) { var ak = recAutoKey(P); if (ak && (!SV || SV.key !== ak) && !(SV && SV.auto === ak)) setTimeout(function () { if (REC && REC.play === P) saveStart(ak, true); }, 600); }
     if (rv && P && P.relay) rv.addEventListener('error', function () { relayFail(P); });
     if (rv && P && P.relay && P.seek) rv.addEventListener('loadedmetadata', function () { try { if (rv.currentTime < P.seek - 2) rv.currentTime = P.seek; } catch (er) {} }, { once: true });
     // flux Imou en qualité réduite enregistré par la Freebox : image 16:9 livrée écrasée en 640×480, on lui rend sa largeur

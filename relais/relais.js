@@ -276,6 +276,25 @@ function serve() {
         }
         return sendFile(req, res, dir, name);
       }
+      // vidéo HD (lue chez Imou depuis la carte SD de la caméra) à enregistrer sur l'iPhone : copiée ici en mp4, sans réencodage
+      if (u.pathname === '/api/hdclip') {
+        const src = String(u.searchParams.get('u') || '');
+        if (!/^https:[/][/][a-z0-9.-]+[.](imoulife|easy4ip)[.]com(:[0-9]+)?[/][^ ]+[.]m3u8([?][^ ]*)?$/.test(src)) return json(res, 403, { ok: false, error: 'not_allowed' });
+        const dir = '/var/lib/relais/clips'; fs.mkdirSync(dir, { recursive: true });
+        const name = 'hd-' + crypto.createHash('sha1').update(src.split('?')[0]).digest('hex').slice(0, 20) + '.mp4', out = path.join(dir, name);
+        if (!fs.existsSync(out)) {
+          const pr = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', src], { timeout: 30000, encoding: 'utf8' });
+          const hevc = /hevc/.test(String(pr.stdout || ''));
+          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', src, '-t', '1800', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
+          if (r.status !== 0) {
+            // son incompatible : sans le son
+            const r2 = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-i', src, '-t', '1800', '-map', '0:v:0', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
+            if (r2.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 502, { ok: false, error: 'hd_failed' }); }
+          }
+          fs.renameSync(out + '.tmp.mp4', out);
+        }
+        return sendFile(req, res, dir, name);
+      }
       if (u.pathname === '/api/tr') {
         // v : tranche de 10 min ; a et d (secondes) : seulement le moment d'un mouvement ; v2 : tranche suivante s'il est à cheval sur deux
         const file = trFile(u.searchParams.get('v')), file2 = u.searchParams.get('v2') ? trFile(u.searchParams.get('v2')) : null;

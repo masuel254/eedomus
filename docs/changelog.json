@@ -1,7 +1,16 @@
 {
-  "version": "2.92.4",
+  "version": "2.92.5",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.5",
+      "date": "2026-11-30",
+      "time": "07:51",
+      "title": "Enregistrer aussi en HD",
+      "changes": [
+        "En HD, la vidéo reste en HD (elle ne revenait plus à la qualité réduite) et peut être enregistrée dans l'iPhone en HD : la Freebox la récupère chez Imou."
+      ]
+    },
     {
       "version": "2.92.4",
       "date": "2026-11-30",
@@ -2747,5 +2756,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:48"
+  "time": "07:51"
 }
