@@ -2764,7 +2764,7 @@
   function recSaveKey() { var P = REC && REC.play; return P ? 'rec|' + (P.trq ? '/api/clip?' + P.trq : P.vpath) : ''; }
   function saveBtnHTML(key) {
     var on = SV && SV.key === key, st = on ? SV.st : '';
-    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Ouvrir pour enregistrer' : st === 'err' ? 'Réessayer' : 'Enregistrer';
+    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Enregistrer' : st === 'err' ? 'Réessayer' : 'Enregistrer';
     return '<button class="hdbtn svbtn' + (st === 'ready' ? ' on' : '') + '" data-save="' + esc(key) + '">' + icon('down') + '<span>' + lab + '</span></button>';
   }
   function saveRefresh() { var b = document.querySelector('[data-save]'); if (b && SV && b.dataset.save === SV.key) b.outerHTML = saveBtnHTML(SV.key); }
@@ -2774,7 +2774,7 @@
     else { var c = P && camById(REC.cam); base = (c ? c.name + ' ' : '') + (P && P.label ? P.label.replace(/[·→]/g, ' ').replace(/[^0-9A-Za-zÀ-ÿ ]+/g, ' ') : ''); }
     return 'Maison ' + base.replace(/\s+/g, ' ').trim() + '.mp4';
   }
-  function saveStart(key) {
+  function saveStart(key, auto) {
     // vidéo lue depuis la carte SD (tranche de la Freebox pas encore terminée) : on regarde si elle l'est maintenant
     if (key.indexOf('sd|') === 0) {
       var pp = key.split('|'), r0 = { begin: pp[1], end: pp[2] }, cam = REC && REC.cam, day = pp[1].slice(0, 10);
@@ -2783,18 +2783,19 @@
         if (REC && REC.cam === cam) REC.segs = j.records;
         var g = segAt(r0.begin);
         if (!g || (g.end < r0.end && !segAt(g.end))) {
-          SV = null; saveRefresh();
+          SV = auto ? { key: key, st: 'wait', auto: key } : null; saveRefresh();
           var e = new Date(r0.end.replace(' ', 'T')), m = Math.ceil((Math.ceil((e.getMinutes() + 0.01) / 10) * 10 - e.getMinutes()) + 1);
+          if (auto) return;
           return toast('La Freebox termine ce passage : réessaie dans ' + Math.max(1, m) + ' min', true);
         }
         var mt = trMotion(r0, g), nk = 'rec|/api/clip?' + mt.q;
         // le lecteur passe sur la vidéo de la Freebox (même moment), puis préparation
         var off0 = Math.max(0, secs(g.begin, r0.begin) - 3); REC.play.url = relayUrl(g.url) + (off0 ? '#t=' + off0 : ''); REC.play.relay = true; REC.play.hd = false; REC.play.vpath = g.url; REC.play.trq = mt.q; REC.play.trbase = mt.a; REC.play.trlab = mt.lab;
-        SV = null; renderRec(); return saveStart(nk);
-      }).catch(function () { SV = null; saveRefresh(); toast('La Freebox ne répond pas', true); });
+        SV = null; renderRec(); return saveStart(nk, auto);
+      }).catch(function () { SV = null; saveRefresh(); if (!auto) toast('La Freebox ne répond pas', true); });
     }
-    if (SV && SV.key === key && SV.st === 'ready') return saveShare();
-    if (SV && SV.key === key && SV.st === 'prep') return;
+    if (SV && SV.key === key && SV.st === 'ready') return auto ? null : saveShare();
+    if (SV && SV.key === key && SV.st === 'prep') return auto ? null : toast('Encore quelques secondes…');
     var path = key.slice(key.indexOf('|') + 1); SV = { key: key, st: 'prep', pct: null }; saveRefresh();
     relayGet().then(function (R) {
       if (!R) throw new Error('relay');
@@ -2804,7 +2805,7 @@
         if (!SV || SV.key !== key) return;
         if (x.status !== 200 && x.status !== 206) { SV.st = 'err'; saveRefresh(); return toast('La Freebox n’a pas pu préparer la vidéo', true); }
         SV.file = new File([x.response], saveName(), { type: 'video/mp4' }); SV.st = 'ready'; saveRefresh();
-        toast('Vidéo prête : touche le bouton vert, puis « Enregistrer la vidéo »');
+        if (!auto) toast('Vidéo prête : touche le bouton vert, puis « Enregistrer la vidéo »');
       };
       x.onerror = function () { if (SV && SV.key === key) { SV.st = 'err'; saveRefresh(); toast('La Freebox ne répond pas', true); } };
       x.send();
@@ -2965,6 +2966,8 @@
     sheet.innerHTML = '<div class="sh-in">' + h + '</div>';
     sheet.scrollTop = keep;
     var rv = document.getElementById('recv'), P = REC.play;
+    // vidéo lancée : préparée tout de suite pour l'enregistrer d'un seul appui
+    if (P && RELAY && RELAY.url) { var ak = P.relay ? recSaveKey() : P.imou ? 'sd|' + P.imou.begin + '|' + P.imou.end : null; if (ak && (!SV || SV.key !== ak) && !(SV && SV.auto === ak)) setTimeout(function () { if (REC && REC.play === P) saveStart(ak, true); }, 600); }
     if (rv && P && P.relay) rv.addEventListener('error', function () { relayFail(P); });
     if (rv && P && P.relay && P.seek) rv.addEventListener('loadedmetadata', function () { try { if (rv.currentTime < P.seek - 2) rv.currentTime = P.seek; } catch (er) {} }, { once: true });
     // flux Imou en qualité réduite enregistré par la Freebox : image 16:9 livrée écrasée en 640×480, on lui rend sa largeur
