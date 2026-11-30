@@ -1515,7 +1515,7 @@
   var HX = { mode: 'day', sel: null, busy: false }, HXD = {};
   try { HXD = JSON.parse(localStorage.getItem('maison-hidx') || '{}') || {}; } catch (e) {}
   function hidxLoad(room) {
-    var c = HXD[room]; if (HX.busy || (c && Date.now() - c.at < 1800000)) return;
+    var c = HXD[room]; if (HX.busy || (c && Date.now() - c.at < 300000)) return; // 5 min : le jour en cours avance
     HX.busy = true;
     api({ action: 'nt.hidx', room: room, days: 190 }).then(function (j) {
       HXD = {}; HXD[room] = { at: Date.now(), rows: j.rows || [], today: j.today };

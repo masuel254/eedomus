@@ -1,7 +1,17 @@
 {
-  "version": "2.92.0",
+  "version": "2.92.1",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.1",
+      "date": "2026-11-30",
+      "time": "07:27",
+      "title": "Indice : le jour en cours à jour",
+      "changes": [
+        "La chauffe d'aujourd'hui dans l'indice utilise la chauffe vue en direct par le serveur, sans attendre l'historique Netatmo.",
+        "L'indice se met à jour toutes les 5 minutes au lieu de 30."
+      ]
+    },
     {
       "version": "2.92.0",
       "date": "2026-11-30",
@@ -2709,5 +2719,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:26"
+  "time": "07:27"
 }

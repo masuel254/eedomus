@@ -2038,8 +2038,15 @@ async function netatmo(b) {
     flat(t.body).forEach((x) => { if (x[1] != null) at(dayOf(x[0])).room = x[1]; });
     (out.points || []).forEach((p) => { const x = at(String(p[0]).slice(0, 10)); x.os += Number(p[1]); x.on++; });
     const rows = Object.keys(D).sort().filter((d) => d >= dayOf(begin) && d <= today).map((d) => { const x = D[d]; return [d, x.sec, x.room, x.on ? Math.round(x.os / x.on * 10) / 10 : null]; });
+    // aujourd'hui : Netatmo transmet avec ~1 h de retard ; on prend la chauffe vue en direct par le serveur si elle est plus longue
+    const t0d = parisEpoch(today + ' 00:00:00') * 1000, X = (SD.heatLive || {})[room.id] || {};
+    let liveS = 0; (X.log || []).forEach((q) => { liveS += Math.max(0, q[1] - Math.max(q[0], t0d)); });
+    if (X.on && X.since) liveS += Math.max(0, Date.now() - Math.max(X.since, t0d));
+    liveS = Math.round(liveS / 1000);
+    const tr = rows.find((r) => r[0] === today);
+    if (tr) { if (liveS > (tr[1] || 0)) tr[1] = liveS; } else if (liveS) rows.push([today, liveS, null, null]);
     const data = { ok: true, room: room.id, today, rows, partial: !!out.partial };
-    SD.hidx[key] = { at: out.partial ? Date.now() - 1500000 : Date.now(), data };
+    SD.hidx[key] = { at: out.partial ? Date.now() - 1500000 : Date.now() - 1500000, data }; // gardé 5 min (le jour en cours bouge)
     Object.keys(SD.hidx).forEach((k) => { if (SD.hidx[k].at < Date.now() - 7200000) delete SD.hidx[k]; });
     return data;
   }
