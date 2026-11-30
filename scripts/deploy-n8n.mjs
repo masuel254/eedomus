@@ -2309,6 +2309,7 @@ try {
   // ---- Gaz réel (relevés GRDF Gazpar, saisis ou importés) : kWh par jour ----
   if (body.action === 'gas.real') {
     SD.gasReal = SD.gasReal || {};
+    if (body.days || body.months || body.periods) SD.gasAt = Date.now(); // date de la dernière mise à jour des relevés gaz
     Object.keys(body.days || {}).slice(0, 800).forEach((d) => { const v = Number(body.days[d]); if (/^[0-9]{8}$/.test(d) && isFinite(v) && v >= 0 && v < 2000) SD.gasReal[d] = Math.round(v * 10) / 10; });
     // totaux mensuels GRDF (AAAAMM → kWh) : recalent l'estimation des jours sans facture ni relevé du jour
     SD.gasMonths = SD.gasMonths || {};
@@ -2404,7 +2405,7 @@ try {
     const calib = costCalibrate();
     const elec = {};
     if (CFG.tu) Object.keys(CFG.tu.devices).forEach((k) => { const s = enSeries(k); const o = {}; s.days.forEach((x) => { o[x.k] = x.kwh; }); elec[k] = { days: o, since: s.since }; });
-    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
+    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], gasAt: SD.gasAt || null, linkySyncAt: (SD.linky && SD.linky.syncAt) || null, linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
       water: CFG.qd ? { days: SD.water ? SD.water.d : {}, err: waterErr } : null, calib, gas: { days: SD.gas ? SD.gas.d : {}, err: gasErr }, elec });
   }
   // ---- Notifications ----
