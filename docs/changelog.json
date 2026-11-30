@@ -1,7 +1,17 @@
 {
-  "version": "2.92.8",
+  "version": "2.92.9",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.9",
+      "date": "2026-11-30",
+      "time": "08:51",
+      "title": "Copie HD sans bloquer la Freebox",
+      "changes": [
+        "Pendant la copie d'une vidéo HD, la Freebox continue de répondre (vidéos, transcriptions, listes).",
+        "Les faux « Transcription… » qui apparaissaient pendant ce temps ne s'affichent plus."
+      ]
+    },
     {
       "version": "2.92.8",
       "date": "2026-11-30",
@@ -2783,5 +2793,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:49"
+  "time": "08:51"
 }

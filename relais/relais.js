@@ -266,15 +266,15 @@ function serve() {
         if (!file || (u.searchParams.get('v2') && !file2) || !(a >= 0 && a <= 3600 && d >= 3 && d <= 1800)) return json(res, 404, { ok: false, error: 'not_found' });
         const dir = '/var/lib/relais/clips'; fs.mkdirSync(dir, { recursive: true });
         const name = trHash(file) + '-' + a + '-' + d + (file2 ? '-2' : '') + '.mp4', out = path.join(dir, name);
-        if (!fs.existsSync(out)) {
-          const list = path.join(dir, name + '.txt');
+        const list = path.join(dir, name + '.txt');
+        clipMake(out, [async () => {
           fs.writeFileSync(list, "file '" + file.replace(/'/g, "'\\''") + "'\ninpoint " + a + '\n' + (file2 ? "file '" + file2.replace(/'/g, "'\\''") + "'\n" : ''));
-          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-t', String(d), '-c', 'copy', '-movflags', '+faststart', out + '.tmp.mp4'], { timeout: 120000 });
+          const r = await runAsync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-t', String(d), '-c', 'copy', '-movflags', '+faststart', out + '.tmp.mp4'], 120000);
           try { fs.unlinkSync(list); } catch (e) {}
-          if (r.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 500, { ok: false, error: 'cut_failed' }); }
-          fs.renameSync(out + '.tmp.mp4', out);
-        }
-        return sendFile(req, res, dir, name);
+          if (r.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return false; }
+          fs.renameSync(out + '.tmp.mp4', out); return true;
+        }]).then((okk) => okk ? sendFile(req, res, dir, name) : json(res, 500, { ok: false, error: 'cut_failed' }));
+        return;
       }
       // vidéo HD (lue chez Imou depuis la carte SD de la caméra) à enregistrer sur l'iPhone : copiée ici en mp4, sans réencodage
       if (u.pathname === '/api/hdclip') {
@@ -282,18 +282,17 @@ function serve() {
         if (!/^https:[/][/][a-z0-9.-]+[.](imoulife|easy4ip)[.]com(:[0-9]+)?[/][^ ]+[.]m3u8([?][^ ]*)?$/.test(src)) return json(res, 403, { ok: false, error: 'not_allowed' });
         const dir = '/var/lib/relais/clips'; fs.mkdirSync(dir, { recursive: true });
         const name = 'hd-' + crypto.createHash('sha1').update(src.split('?')[0]).digest('hex').slice(0, 20) + '.mp4', out = path.join(dir, name);
-        if (!fs.existsSync(out)) {
-          const pr = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', '-extension_picky', '0', src], { timeout: 30000, encoding: 'utf8' });
-          const hevc = /hevc/.test(String(pr.stdout || ''));
-          const r = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-extension_picky', '0', '-i', src, '-t', '1800', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-bsf:a', 'aac_adtstoasc', '-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
-          if (r.status !== 0) {
-            // son incompatible : sans le son
-            const r2 = spawnSync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-extension_picky', '0', '-i', src, '-t', '1800', '-map', '0:v:0', '-c', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : []).concat(['-movflags', '+faststart', out + '.tmp.mp4']), { timeout: 240000 });
-            if (r2.status !== 0) { try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {} return json(res, 502, { ok: false, error: 'hd_failed', detail: String(r2.stderr || r.stderr || r2.error || '').replace(/https?:[/][/][^ ]+/g, '<url>').slice(-300) }); }
+        let detail = '';
+        clipMake(out, [async () => {
+          for (const audio of [true, false]) {
+            const r = await runAsync('ffmpeg', ['-nostdin', '-v', 'error', '-y', '-extension_picky', '0', '-i', src, '-t', '1800'].concat(audio ? ['-c', 'copy', '-bsf:a', 'aac_adtstoasc'] : ['-map', '0:v:0', '-c', 'copy']).concat(['-movflags', '+faststart', out + '.tmp.mp4']), 240000);
+            if (r.status === 0) { fs.renameSync(out + '.tmp.mp4', out); return true; }
+            detail = String(r.stderr || '').replace(/https?:[/][/][^ ]+/g, '<url>').slice(-300);
           }
-          fs.renameSync(out + '.tmp.mp4', out);
-        }
-        return sendFile(req, res, dir, name);
+          try { fs.unlinkSync(out + '.tmp.mp4'); } catch (e) {}
+          return false;
+        }]).then((okk) => okk ? sendFile(req, res, dir, name) : json(res, 502, { ok: false, error: 'hd_failed', detail }));
+        return;
       }
       if (u.pathname === '/api/tr') {
         // v : tranche de 10 min ; a et d (secondes) : seulement le moment d'un mouvement ; v2 : tranche suivante s'il est à cheval sur deux
@@ -461,6 +460,21 @@ async function pair(code) {
 // Les moments viennent du serveur (détections « personne » d'Imou et de Netatmo), les images des enregistrements gardés ici.
 // Chaque passage est recadré en 640×360 et légendé (caméra, heure), puis tout est mis bout à bout.
 const { spawn, spawnSync } = require('child_process');
+function runAsync(cmd, args, timeoutMs) {
+  return new Promise((ok) => {
+    let err = '', done = false; const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    p.stdout.on('data', () => {}); p.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
+    const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch (e) {} }, timeoutMs);
+    p.on('close', (code) => { if (done) return; done = true; clearTimeout(t); ok({ status: code, stderr: err }); });
+    p.on('error', () => { if (done) return; done = true; clearTimeout(t); ok({ status: -1, stderr: err }); });
+  });
+}
+const clipBusy = {}; // une seule préparation à la fois par vidéo
+async function clipMake(out, jobs) {
+  if (fs.existsSync(out)) return true;
+  if (!clipBusy[out]) clipBusy[out] = (async () => { for (const j of jobs) { const r = await j(); if (r) return true; } return false; })().finally(() => { delete clipBusy[out]; });
+  return clipBusy[out];
+}
 const SUMDIR = () => path.join(REC(), '_resumes');
 const SPEED = 1; // film à vitesse réelle : l'appli le lit en accéléré (×4 par défaut)
 // parts : extraits déjà montés (gardés d'un montage à l'autre) ; det : résultats de la reconnaissance déjà faite

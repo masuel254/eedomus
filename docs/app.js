@@ -2890,10 +2890,12 @@
       // Freebox très occupée pendant une transcription : on patiente et on redemande, sans perdre ce qui est déjà affiché
       TRF[vp] = (TRF[vp] || 0) + 1;
       var keep = REC && REC.play && (trKey(REC.play) === vp || REC.trv === vp || 'v=' + encodeURIComponent(REC.play.vpath || '') === vp);
-      if (TRF[vp] < 10 && keep) {
+      // seulement si une transcription a vraiment été demandée (sinon on n'invente pas « en cours »)
+      if (TRF[vp] < 10 && keep && (go || (TR[vp] && TR[vp].state === 'building'))) {
         if (!TR[vp] || TR[vp].state !== 'building') { TR[vp] = { state: 'building', step: 'démarrage', done: 0, total: 0 }; var bx = sheet.querySelector('.trbox'); if (bx) bx.outerHTML = trHTML(); }
         clearTimeout(trT); trT = setTimeout(function () { if (REC && REC.play && (trKey(REC.play) === vp || REC.trv === vp || 'v=' + encodeURIComponent(REC.play.vpath || '') === vp)) trGet(vp, go); }, 15000);
-      } else TR[vp] = { state: 'error', error: 'La Freebox ne répond pas pour le moment.' };
+      } else if (go || (TR[vp] && TR[vp].state === 'building')) TR[vp] = { state: 'error', error: 'La Freebox ne répond pas pour le moment.' };
+      else if (keep && TRF[vp] < 6) { clearTimeout(trT); trT = setTimeout(function () { if (REC && REC.play) trGet(vp, false); }, 15000); }
     });
   }
   var TRF = {}, TRL = {};
