@@ -1,7 +1,17 @@
 {
-  "version": "2.94.0",
+  "version": "2.95.0",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.95.0",
+      "date": "2026-11-30",
+      "time": "13:09",
+      "title": "Réglage des modes Absent et Hors-gel",
+      "changes": [
+        "Dans Climat, sous Planning / Absent / Hors-gel : touche « Absent … · Hors-gel … » pour régler ces deux températures, enregistrées chez Netatmo.",
+        "Dans un planning, onglet Ambiances : « + Ambiance Hors-gel » ajoute une ambiance à la température hors-gel, à placer dans une journée type."
+      ]
+    },
     {
       "version": "2.94.0",
       "date": "2026-11-30",
@@ -2840,5 +2850,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:55"
+  "time": "13:09"
 }

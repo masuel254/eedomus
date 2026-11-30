@@ -421,11 +421,30 @@
       '<button class="' + (homeMode === 'schedule' ? 'on' : '') + '" data-nt-mode="schedule">Planning</button>' +
       '<button class="' + (homeMode === 'away' ? 'on' : '') + '" data-nt-mode="away"><span>Absent</span></button>' +
       '<button class="' + (homeMode === 'hg' ? 'on' : '') + '" data-nt-mode="hg"><span>Hors-gel</span></button></div>' +
+      modeTempsHTML() +
       row3 + '<span><b>' + heatingRooms + '</b>' + (heatingRooms > 1 ? 'Pièces chauffent' : 'Pièce chauffe') + '</span></div>' +
       '</section>';
   }
   // Planning Netatmo en cours (« Défaut · jusqu'à 18:00 ») et choix du planning
   var schedOpen = false;
+  // Températures des modes Absent et Hors-gel (réglées dans le planning actif, chez Netatmo) : modifiables depuis Climat
+  var MT = null; // { away, hg } en cours de réglage
+  function curPlan() { return PLANS && NT ? PLANS.schedules.filter(function (x) { return String(x.id) === String(NT.scheduleId); })[0] : null; }
+  function modeTempsHTML() {
+    var sp = curPlan(); if (!sp) { if (!plansBusy && NT && NT.scheduleId) loadPlans(false).then(function () { if (TAB === 'climate' && !busy()) render(); }); return ''; }
+    if (!MT) return '<button class="mtemps" data-mtemp>Absent <b>' + fmt(sp.away, 1) + '°</b> · Hors-gel <b>' + fmt(sp.hg, 1) + '°</b>' + icon('pen') + '</button>';
+    var st = function (k, lab, v) { return '<div class="zr"><span>' + lab + '</span><div class="stp"><button data-mt="' + k + ':-0.5" aria-label="Moins">−</button><b>' + fmt(v, 1) + '°</b><button data-mt="' + k + ':0.5" aria-label="Plus">+</button></div></div>'; };
+    return '<div class="mtedit">' + st('away', 'Absent', MT.away) + st('hg', 'Hors-gel', MT.hg) +
+      '<div class="pc-btns"><button class="act" data-mtcancel>Annuler</button><button class="act primary" data-mtsave>Enregistrer</button></div>' +
+      '<p class="note-q">Températures utilisées par toutes les pièces quand la maison passe en mode Absent ou Hors-gel (planning « ' + esc(sp.name) + ' »).</p></div>';
+  }
+  function modeTempsSave() {
+    var sp = curPlan(); if (!sp || !MT) return;
+    var body = { action: 'nt.syncschedule', id: sp.id, schedule: { name: sp.name, hg: MT.hg, away: MT.away, zones: sp.zones, timetable: sp.timetable } };
+    toast('Enregistrement chez Netatmo…');
+    api(body).then(function () { sp.hg = MT.hg; sp.away = MT.away; MT = null; toast('Absent ' + fmt(sp.away, 1) + '° · Hors-gel ' + fmt(sp.hg, 1) + '°'); render(); loadPlans(true); })
+      .catch(function () { toast('Netatmo ne répond pas, réessaie', true); });
+  }
   function schedHTML() {
     if (!NT || !NT.schedule) return '';
     var s = NT.slot || {}, when = '';
@@ -2518,6 +2537,7 @@
         return s + '</div>';
       }).join('');
       h += '<button class="act wide" data-pe-zadd>+ Nouvelle ambiance</button>';
+      if (!D.zones.some(function (z) { return /hors.?gel/i.test(z.name || ''); })) h += '<button class="act wide" data-pe-zhg>+ Ambiance Hors-gel (' + fmt(D.hg, 1) + '° partout)</button>';
       h += '<div class="zcard"><div class="zrooms">' +
         '<div class="zr"><span>Hors-gel</span><div class="stp"><button data-pe-hg="-0.5">−</button><b>' + fmt(D.hg, 1) + '°</b><button data-pe-hg="0.5">+</button></div></div>' +
         '<div class="zr"><span>Absent</span><div class="stp"><button data-pe-away="-0.5">−</button><b>' + fmt(D.away, 1) + '°</b><button data-pe-away="0.5">+</button></div></div></div></div>';
@@ -4111,6 +4131,10 @@
       return api({ action: 'nt.schedule', id: sid }).then(function (j) { NT = j; schedOpen = false; render(); toast('Planning : ' + sname); })
         .catch(function () { b.classList.remove('busy'); toast('Netatmo ne répond pas, réessaie', true); });
     }
+    if (e.target.closest('[data-mtemp]')) { var sp0 = curPlan(); if (sp0) { MT = { away: sp0.away, hg: sp0.hg }; render(); } return; }
+    if ((b = e.target.closest('[data-mt]'))) { var mk = b.dataset.mt.split(':'); if (MT) { MT[mk[0]] = mk[0] === 'hg' ? Math.max(5, Math.min(15, Math.round((MT.hg + +mk[1]) * 2) / 2)) : Math.max(10, Math.min(25, Math.round((MT.away + +mk[1]) * 2) / 2)); render(); } return; }
+    if (e.target.closest('[data-mtcancel]')) { MT = null; return render(); }
+    if (e.target.closest('[data-mtsave]')) return modeTempsSave();
     if ((b = e.target.closest('[data-nt-mode]'))) {
       if (!confirmed(b)) return;
       var mode = b.dataset.ntMode;
@@ -4317,6 +4341,13 @@
     if ((b = e.target.closest('[data-pe-zdel]'))) {
       if (!confirmed(b)) return;
       var zd = +b.dataset.peZdel; PE.data.zones = PE.data.zones.filter(function (z) { return z.id !== zd; }); PE.zopen = null; return peChanged();
+    }
+    if (e.target.closest('[data-pe-zhg]')) {
+      // ambiance « Hors-gel » à placer dans les journées types : toutes les pièces à la température hors-gel du planning
+      if (PE.data.zones.length >= 12) return toast('12 ambiances au maximum', true);
+      var hid0 = Math.max.apply(null, PE.data.zones.map(function (z) { return z.id; })) + 1, ref0 = PE.data.zones.filter(function (z) { return z.type === 0; })[0] || PE.data.zones[0];
+      PE.data.zones.push({ id: hid0, name: 'Hors-gel', type: 4, rooms: ref0.rooms.map(function (r) { return { id: r.id, t: Math.max(7, PE.data.hg) }; }) });
+      PE.zopen = hid0; toast('Ambiance Hors-gel ajoutée : place-la dans une journée type, puis Enregistrer'); return peChanged();
     }
     if (e.target.closest('[data-pe-zadd]')) {
       if (PE.data.zones.length >= 12) return toast('12 ambiances au maximum', true);

@@ -1492,3 +1492,11 @@ body.pfs .tabs { display: none; }
 video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 .camwait .cwp { font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
+
+/* températures des modes Absent / Hors-gel (Climat) */
+.mtemps { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; color: var(--mu); padding: 2px 0; }
+.mtemps b { color: var(--tx); font-family: var(--f-mono); font-weight: 600; }
+.mtemps svg.i { width: 13px; height: 13px; color: var(--cool); }
+.mtedit { width: 100%; background: var(--s2); border: 1px solid var(--ln); border-radius: 14px; padding: 4px 0 8px; }
+.mtedit .pc-btns { padding: 6px 12px 0; }
+.mtedit .note-q { margin: 6px 12px 0; }
