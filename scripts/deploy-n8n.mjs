@@ -482,6 +482,28 @@ async function ntHeating(fresh) {
 // L'absence doit être vue 2 fois de suite (≈ 1 min) pour éviter un aller-retour si un téléphone perd le Wi-Fi un instant.
 // Alerte chaudière : chauffe depuis au moins 45 min sans que la pièce du thermostat principal (le séjour) ne se réchauffe.
 // La chaudière s'allume et s'éteint par cycles : une « période de chauffe » ne se termine qu'après 15 min d'arrêt complet.
+// ---- Compteur Linky (Enedis, via Conso API) : consommation de chaque jour, gardée ici ----
+// Premier passage : tout l'historique disponible (1 an) ; ensuite les 10 derniers jours, au plus toutes les 6 h.
+async function linkySync(force) {
+  const L = SD.linky; if (!L || !L.tok || !L.prm) return;
+  if (!force && L.syncAt && L.syncAt > Date.now() - 6 * 3600000) return;
+  L.syncAt = Date.now(); L.days = L.days || {};
+  const P = parisParts(), today = P.year + '-' + P.month + '-' + P.day;
+  const back = Object.keys(L.days).length ? 10 : 365;
+  const from = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - back * 86400000).toISOString().slice(0, 10);
+  let raw;
+  try {
+    raw = await helpers.httpRequest({ method: 'GET', url: 'https://conso.boris.sh/api/consommation_quotidienne?pointId=' + L.prm + '&dateDebut=' + from + '&dateFin=' + today,
+      headers: { Authorization: 'Bearer ' + L.tok, 'User-Agent': 'maison-eedomus (appli domotique privee)' }, json: true, timeout: 30000 });
+  } catch (e) { L.err = String(e.httpCode || (e.response && e.response.status) || e.message || e).slice(0, 120); return; }
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }
+  // nouveau format (2026) : grandeur[].points [{ v (Wh), d }] ; ancien : interval_reading [{ value, date }]
+  const pts = [];
+  ((raw && raw.grandeur) || []).forEach((g) => (g.points || []).forEach((p) => pts.push([p.d, Number(p.v), g.unite])));
+  ((raw && raw.interval_reading) || []).forEach((p) => pts.push([p.date, Number(p.value), 'Wh']));
+  pts.forEach((p) => { if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p[0]) && isFinite(p[1])) L.days[p[0].slice(0, 10).replace(/-/g, '')] = Math.round(p[1] / (p[2] === 'kWh' ? 1 : 1000) * 1000) / 1000; });
+  const ks = Object.keys(L.days).sort(); L.last = ks.length ? ks[ks.length - 1].replace(/^(....)(..)(..)$/, '$3/$2/$1') : null; L.err = null;
+}
 async function boilerWatch() {
   const W = SD.boilerW = SD.boilerW || {};
   if (W.checkAt && W.checkAt > Date.now() - 120000) return; // toutes les 2 min (Netatmo limite les appels)
@@ -2215,6 +2237,7 @@ try {
     try { await poolFrostWatch(); } catch (e) {}
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
+    try { await linkySync(false); } catch (e) {}
     let gu = null; try { gu = await garageCamDue(); } catch (e) {}
     return (gu ? [{ json: { garageUrl: gu } }] : []).concat(OUT_PUSH); // aucune réponse HTTP à envoyer
   }
@@ -2280,7 +2303,8 @@ try {
       const tok = String(body.tok || '').split('').filter((c) => c.charCodeAt(0) > 32 && c.charCodeAt(0) !== 160).join('').replace(/^Bearer/i, ''), prm = String(body.prm || '').replace(/[^0-9]/g, '');
       if (!/^[A-Za-z0-9._~+/=-]{20,4000}$/.test(tok)) return reply(400, { ok: false, error: 'bad_token', detail: 'clé illisible (' + tok.length + ' caractères)' });
       if (prm.length !== 14) return reply(400, { ok: false, error: 'bad_prm', detail: 'le numéro de compteur doit avoir 14 chiffres (' + prm.length + ' reçus)' });
-      SD.linky.tok = tok; SD.linky.prm = prm; SD.linky.at = Date.now();
+      SD.linky.tok = tok; SD.linky.prm = prm; SD.linky.at = Date.now(); SD.linky.days = {}; SD.linky.syncAt = 0;
+      try { await linkySync(true); } catch (e) {}
     }
     if (!SD.linky.tok) return reply(200, { ok: true, configured: false });
     if (body.action === 'linky.state') return reply(200, { ok: true, configured: true, prm: SD.linky.prm.slice(0, 4) + '…' + SD.linky.prm.slice(-2), last: SD.linky.last || null, err: SD.linky.err || null });
@@ -2290,7 +2314,7 @@ try {
       const raw = await helpers.httpRequest({ method: 'GET', url: 'https://conso.boris.sh/api/consommation_quotidienne?pointId=' + SD.linky.prm + '&dateDebut=' + d0 + '&dateFin=' + d1,
         headers: { Authorization: 'Bearer ' + SD.linky.tok, 'User-Agent': 'maison-eedomus (appli domotique privee)' }, json: false, timeout: 20000 });
       SD.linky.err = null;
-      return reply(200, { ok: true, configured: true, sample: String(raw).slice(0, 3000) });
+      return reply(200, { ok: true, configured: true, sample: (typeof raw === 'string' ? raw : JSON.stringify(raw)).slice(0, 3000) });
     } catch (e) {
       SD.linky.err = String(e.httpCode || (e.response && e.response.status) || e.message || e).slice(0, 120);
       return reply(200, { ok: false, configured: true, error: 'linky', detail: SD.linky.err });
@@ -2337,10 +2361,20 @@ try {
     if (CFG.nt) { try { await gasDays(); } catch (e) { gasErr = String(e && e.message || e).slice(0, 80); } }
     let waterErr = null;
     if (CFG.qd) { try { await waterDays(); } catch (e) { waterErr = String(e && e.message || e).slice(0, 80); } }
+    try { await linkySync(false); } catch (e) {}
+    const elecAll = Object.assign({}, C.elecDays || {});
+    Object.keys((SD.linky && SD.linky.days) || {}).forEach((d) => {
+      if (elecAll[d]) return;
+      const kwh = SD.linky.days[d], pv = C.prev && C.prev.until && d <= C.prev.until ? C.prev : {};
+      const price = pv.elecPrice != null ? pv.elecPrice : C.elecPrice, fixY = pv.elecFixed != null ? pv.elecFixed : C.elecFixed;
+      if (!price) return;
+      const fx = Math.round((fixY || 0) * 12 / 365 * 100) / 100;
+      elecAll[d] = [kwh, Math.round((kwh * price + fx) * 100) / 100, fx];
+    });
     const calib = costCalibrate();
     const elec = {};
     if (CFG.tu) Object.keys(CFG.tu.devices).forEach((k) => { const s = enSeries(k); const o = {}; s.days.forEach((x) => { o[x.k] = x.kwh; }); elec[k] = { days: o, since: s.since }; });
-    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: C.elecDays || {}, elecAt: C.elecAt || null, elecContract: C.elecContract || null, prev: C.prev || null },
+    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
       water: CFG.qd ? { days: SD.water ? SD.water.d : {}, err: waterErr } : null, calib, gas: { days: SD.gas ? SD.gas.d : {}, err: gasErr }, elec });
   }
   // ---- Notifications ----
