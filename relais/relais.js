@@ -32,6 +32,59 @@ const PRES = () => E.PRESENCE_DIR || '';
 const CAMS_FILE = '/etc/relais/cameras.conf';
 
 function safeDir(id) { return String(id).replace(/[^A-Za-z0-9_-]/g, '_'); }
+// ---------- Direct par la Freebox : la caméra est lue sur le réseau de la maison et renvoyée en morceaux d'1 s ----------
+// Un ffmpeg par caméra regardée (copie sans réencodage), arrêté 45 s après la dernière demande. Fichiers en mémoire (/dev/shm).
+const LIVE = {}, LIVE_ROOT = '/dev/shm/relais-live';
+function liveStart(dir, fast) {
+  // fast : caméra agrandie, réencodée avec une image complète par seconde (2 à 3 s de décalage) ; sinon simple copie (cases de la grille)
+  const key = dir + (fast ? '' : '~c');
+  let L = LIVE[key];
+  if (L && L.proc && L.proc.exitCode === null && L.proc.signalCode === null) { L.at = Date.now(); return L; }
+  let line = null; try { line = fs.readFileSync(CAMS_FILE, 'utf8').split(/\r?\n/).find((l) => l.trim() && safeDir(l.split('|')[0]) === dir); } catch (e) {}
+  const url = line ? line.split('|')[2] : ''; if (!/^rtsp:/.test(url || '')) return null;
+  const out = path.join(LIVE_ROOT, key); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  // H.265 : le dernier enregistrement dit le codec de la caméra (l'iPhone le veut étiqueté « hvc1 », en morceaux mp4)
+  let hevc = false;
+  try { const rd = path.join(REC(), dir), ns = fs.readdirSync(rd).filter((n) => /[.]mp4$/.test(n)).sort(); const last = ns[ns.length - 2] || ns[ns.length - 1];
+    if (last) hevc = /hevc/.test(String(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', path.join(rd, last)], { encoding: 'utf8', timeout: 8000 }).stdout || '')); } catch (e) {}
+  const args = ['-nostdin', '-v', 'error', '-rtsp_transport', 'tcp', '-timeout', '10000000', '-fflags', '+nobuffer+genpts', '-i', url,
+    '-map', '0:v:0'].concat(fast
+      // image Imou 16:9 livrée en 640×480 : remise à sa vraie largeur ; une image complète par seconde
+      ? ['-vf', 'scale=854:480,setsar=1', '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-threads', '1', '-g', '15', '-keyint_min', '15', '-sc_threshold', '0', '-b:v', '900k', '-maxrate', '1200k', '-bufsize', '900k']
+      : ['-c:v', 'copy'].concat(hevc ? ['-tag:v', 'hvc1'] : [])).concat(['-map', '0:a:0?', '-c:a', 'aac', '-b:a', '32k', '-ar', '16000',
+    '-f', 'hls', '-hls_time', '1', '-hls_list_size', '6', '-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4',
+    '-hls_flags', 'delete_segments+independent_segments+omit_endlist', '-hls_segment_filename', path.join(out, 's%05d.m4s'), path.join(out, 'index.m3u8')]);
+  const proc = spawn('ffmpeg', args, { stdio: 'ignore' });
+  L = LIVE[key] = { proc, at: Date.now(), out, t0: Date.now() };
+  proc.on('close', () => { if (LIVE[key] && LIVE[key].proc === proc) delete LIVE[key]; });
+  return L;
+}
+setInterval(() => { Object.keys(LIVE).forEach((d) => { const L = LIVE[d]; if (Date.now() - L.at > 45000) { try { L.proc.kill('SIGTERM'); } catch (e) {} delete LIVE[d]; setTimeout(() => fs.rmSync(L.out, { recursive: true, force: true }), 2000); } }); }, 15000).unref(); // ne retient pas les commandes ponctuelles (hello, clean)
+function liveServe(req, res, dir, file, tok, mode) {
+  if (!/^[A-Za-z0-9_-]{1,40}$/.test(dir) || !/^(index[.]m3u8|init[.]mp4|s[0-9]{5}[.]m4s)$/.test(file)) return json(res, 404, { ok: false });
+  const fast = mode !== 'c', L = liveStart(dir, fast); if (!L) return json(res, 404, { ok: false, error: 'no_camera' });
+  const f = path.join(L.out, file);
+  if (file !== 'index.m3u8') {
+    return fs.readFile(f, (err, b) => {
+      if (err) return json(res, 404, { ok: false });
+      res.writeHead(200, Object.assign({ 'Content-Type': file === 'init.mp4' ? 'video/mp4' : 'video/iso.segment', 'Content-Length': b.length, 'Cache-Control': 'no-cache' }, CORS)); res.end(b);
+    });
+  }
+  // liste de lecture : attend qu'il y ait au moins 2 morceaux (démarrage : 1 à 3 s), jeton ajouté à chaque adresse
+  const t0 = Date.now();
+  (function wait() {
+    let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch (e) {}
+    const n = (txt.match(/[.]m4s/g) || []).length;
+    if (n < (fast ? 2 : 1) && Date.now() - t0 < 15000 && L.proc.exitCode === null) return setTimeout(wait, 150);
+    if (!n) return json(res, 504, { ok: false, error: 'camera_slow' });
+    const q = '?t=' + encodeURIComponent(tok) + (fast ? '' : '&m=c');
+    txt = txt.replace(/^(s[0-9]{5}[.]m4s)$/mg, '$1' + q).replace(/URI="init[.]mp4"/, 'URI="init.mp4' + q + '"');
+    // l'iPhone démarre près du direct au lieu de 3 morceaux en arrière
+    if (fast) txt = txt.replace('#EXT-X-INDEPENDENT-SEGMENTS', '#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-START:TIME-OFFSET=-1.5');
+    res.writeHead(200, Object.assign({ 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' }, CORS)); res.end(txt);
+  })();
+}
+
 function cams() { // une ligne par caméra : id Imou|nom|adresse rtsp
   try {
     return fs.readFileSync(CAMS_FILE, 'utf8').split(/\r?\n/).filter((l) => l.trim() && l[0] !== '#')
@@ -217,6 +270,8 @@ function serve() {
     if (u.pathname === '/ping') return json(res, 200, { ok: true }); // seul accès sans jeton (vérifier que le relais répond)
     if (!okToken(u.searchParams.get('t'))) return json(res, 401, { ok: false, error: 'unauthorized' });
     try {
+      const lv = /^[/]live[/]([A-Za-z0-9_-]+)[/]([A-Za-z0-9._-]+)$/.exec(u.pathname);
+      if (lv) return liveServe(req, res, lv[1], lv[2], u.searchParams.get('t'), u.searchParams.get('m'));
       if (u.pathname === '/api/status') return json(res, 200, status());
       // diagnostic (avec jeton) : journal des tâches du relais, mémoire, durée de marche ; pour comprendre un blocage à distance
       if (u.pathname === '/api/diag') {

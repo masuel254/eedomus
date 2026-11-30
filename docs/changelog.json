@@ -1,7 +1,18 @@
 {
-  "version": "2.92.9",
+  "version": "2.93.0",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.93.0",
+      "date": "2026-11-30",
+      "time": "12:37",
+      "title": "Direct des caméras par la Freebox",
+      "changes": [
+        "Une caméra agrandie démarre en 1 à 2 secondes, avec 2 à 3 secondes de décalage seulement : l'image vient de la Freebox, par le réseau de la maison.",
+        "Pourcentage de chargement affiché au démarrage.",
+        "Le bouton « Passer en HD » bascule sur le direct HD d'Imou ; si la Freebox ne répond pas, retour automatique à Imou."
+      ]
+    },
     {
       "version": "2.92.9",
       "date": "2026-11-30",
@@ -2793,5 +2804,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:51"
+  "time": "12:37"
 }

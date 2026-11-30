@@ -2576,7 +2576,7 @@
   }
   var autoLive = store.get('maison.autolive') === '1', camHd = {}, camsSig = '';
   var camSlow = {}; try { camSlow = JSON.parse(localStorage.getItem('maison-camslow') || '{}') || {}; } catch (e) {}
-  var camTry = {}, camHdOn = {};
+  var camTry = {}, camHdOn = {}, camRelayBad = {};
   // direct en retard (le lecteur de l'iPhone démarre plusieurs secondes derrière) : recalé sur le moment présent
   function liveEdge(v) {
     try { var sk = v.seekable; if (!sk || !sk.length) return; var end = sk.end(sk.length - 1); if (end - v.currentTime > 3.5) v.currentTime = Math.max(0, end - 1); } catch (e) {}
@@ -2602,12 +2602,18 @@
     Array.prototype.forEach.call((root || document).querySelectorAll('video[id^="v-"]'), function (v) {
       if (v.dataset.att) return; v.dataset.att = '1';
       var id = v.id.slice(2), card = v.closest('.camcard'), ov = document.createElement('div');
-      ov.className = 'camwait'; ov.innerHTML = '<span class="spin"></span><span>' + (camTry[id] ? 'Nouvel essai (' + (camTry[id] + 1) + '/3)…' : 'Connexion à la caméra…') + '</span>';
+      ov.className = 'camwait'; ov.innerHTML = '<span class="spin"></span><span>' + (camTry[id] ? 'Nouvel essai (' + (camTry[id] + 1) + '/3)…' : 'Connexion à la caméra…') + '</span><b class="cwp">0 %</b>';
+      // pourcentage de démarrage (estimé : ~2 s par la Freebox, ~8 s par Imou)
+      var est = v.dataset.fb ? (v.dataset.fb === 'fast' ? 2500 : 5000) : 8000, tp = Date.now();
+      var pt = setInterval(function () { var e = ov.querySelector('.cwp'); if (!e || !ov.isConnected) return clearInterval(pt); e.textContent = Math.min(95, Math.round((Date.now() - tp) / est * 100)) + ' %'; }, 150);
       if (card) card.appendChild(ov);
       var done = false, t0 = Date.now();
       var ok = function () { if (done) return; done = true; camTry[id] = 0; ov.remove(); hdSwap(v); if (Date.now() - t0 > 6000) { camSlow[id] = Date.now(); try { localStorage.setItem('maison-camslow', JSON.stringify(camSlow)); } catch (e) {} } };
       var fail = function () {
-        if (done) return; done = true;
+        if (done) return;
+        // direct par la Freebox impossible : on repasse tout de suite par Imou
+        if (v.dataset.fb) { done = true; camRelayBad[id] = Date.now(); setTimeout(function () { if (sheet.dataset.view === 'cams' && !sheet.hidden) renderCams(); else render(); }, 300); return; }
+        done = true;
         var n = camTry[id] = (camTry[id] || 0) + 1;
         if (camHd[id] !== false && n === 1) { camHd[id] = false; camSlow[id] = Date.now(); try { localStorage.setItem('maison-camslow', JSON.stringify(camSlow)); } catch (e) {} }
         if (n < 3) { ov.innerHTML = '<span class="spin"></span><span>La caméra répond lentement, nouvel essai…</span>'; setTimeout(function () { if (sheet.dataset.view === 'cams' && !sheet.hidden) renderCams(); else render(); }, 1500); }
@@ -2615,23 +2621,24 @@
       };
       v.addEventListener('playing', ok); v.addEventListener('loadeddata', ok); liveWatch(v);
       v.addEventListener('error', fail);
-      setTimeout(function () { if (!done && v.isConnected) fail(); }, 30000); // les caméras éloignées mettent jusqu'à 15 s à répondre
+      setTimeout(function () { if (!done && v.isConnected) fail(); }, v.dataset.fb ? 12000 : 30000); // les caméras éloignées mettent jusqu'à 15 s à répondre
     });
   }
   function camCardHTML(c) {
     var live = ((autoLive && TAB === 'cams') || liveCam === c.id) && c.live;
     var hd = camHd[c.id] !== undefined ? camHd[c.id] : (!autoLive && liveCam === c.id && !camSlow[c.id]);
-    var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live;
-    // HD voulue mais pas encore choisie à la main : démarrage immédiat en SD, puis passage en HD dès qu'elle arrive
-    var hdNext = '';
-    if (live && c.src === 'imou' && c.liveHd && hd && camHd[c.id] === undefined && !camHdOn[c.id]) { src = c.live; hdNext = c.liveHd; }
+    var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live, hdNext = '', viaFb = false;
+    // direct par la Freebox (réseau de la maison) : démarre en 1 à 2 s ; la HD reste au choix par Imou (bouton HD)
+    if (live && c.src === 'imou' && RELAY && RELAY.url && camHd[c.id] !== true && !(camRelayBad[c.id] && Date.now() - camRelayBad[c.id] < 600000)) {
+      viaFb = true; hd = false; src = relayUrl('/live/' + c.id.replace(/[^A-Za-z0-9_-]/g, '_') + '/index.m3u8' + (liveCam === c.id ? '' : '?m=c'));
+    }
     // pleine largeur seulement pour la caméra touchée (en « Tout en direct », la grille reste sur deux colonnes)
     return '<div class="camcard' + (live && liveCam === c.id ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
-      (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (hdNext ? ' data-hdnext="' + esc(hdNext) + '"' : '') + ' autoplay muted playsinline controls></video>'
+      (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : '') + ' autoplay muted playsinline controls></video>'
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
       '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' +
-      (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd && !hdNext || camHdOn[c.id] ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd && !hdNext || camHdOn[c.id] ? 'HD' : 'SD') + '</button>' : '') +
+      (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd ? 'HD' : viaFb ? 'Passer en HD' : 'SD') + '</button>' : '') +
       '<button class="recbtn" data-rec="' + esc(c.id) + '" aria-label="Enregistrements">' + icon('rec') + '<span class="rt">Enregistrements</span></button>' +
       '<span class="' + (c.on ? 'ok' : 'bad') + '">' + (c.on ? 'En ligne' : 'Hors ligne') + '</span></span></div></div>';
   }
@@ -4056,7 +4063,7 @@
     }
     // Caméras (onglet)
     if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; delete camHdOn[liveCam]; return render(); }
-    if ((b = e.target.closest('[data-hd]'))) { var hid = b.dataset.hd; camHd[hid] = !(camHd[hid] !== undefined ? camHd[hid] : !!camHdOn[hid]); return render(); }
+    if ((b = e.target.closest('[data-hd]'))) { var hid = b.dataset.hd; camHd[hid] = camHd[hid] === true ? false : true; return render(); }
     if (e.target.closest('[data-autolive]')) { autoLive = !autoLive; store.set('maison.autolive', autoLive ? '1' : '0'); liveCam = null; return render(); }
     if (e.target.closest('[data-summary]')) return openSummary();
     if ((b = e.target.closest('[data-rec]'))) return openRec(b.dataset.rec);

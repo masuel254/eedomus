@@ -1490,3 +1490,5 @@ body.pfs .tabs { display: none; }
 
 /* HD préparée derrière la SD (invisible jusqu'à l'échange) */
 video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.camwait .cwp { font-family: var(--f-mono); font-size: 13px; font-weight: 600; }
