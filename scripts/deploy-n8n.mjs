@@ -2314,7 +2314,12 @@ try {
     SD.gasMonths = SD.gasMonths || {};
     Object.keys(body.months || {}).slice(0, 60).forEach((m) => { const v = Number(body.months[m]); if (/^[0-9]{6}$/.test(m) && isFinite(v) && v >= 0 && v < 20000) SD.gasMonths[m] = Math.round(v); });
     // relevés GRDF par période (export « données facturantes », le 1er et le 14 de chaque mois) : [{ s, e, kwh }]
-    if (Array.isArray(body.periods)) SD.gasPer = body.periods.filter((x) => x && /^[0-9]{8}$/.test(x.s) && /^[0-9]{8}$/.test(x.e) && x.s <= x.e && isFinite(x.kwh) && x.kwh >= 0 && x.kwh < 20000).slice(-300).map((x) => ({ s: x.s, e: x.e, kwh: Math.round(x.kwh) }));
+    // fusion par date de début : un nouvel export complète (ou corrige) ce qui est déjà gardé
+    if (Array.isArray(body.periods)) {
+      const by = {}; (SD.gasPer || []).forEach((x) => { by[x.s] = x; });
+      body.periods.filter((x) => x && /^[0-9]{8}$/.test(x.s) && /^[0-9]{8}$/.test(x.e) && x.s <= x.e && isFinite(x.kwh) && x.kwh >= 0 && x.kwh < 20000).forEach((x) => { by[x.s] = { s: x.s, e: x.e, kwh: Math.round(x.kwh) }; });
+      SD.gasPer = Object.keys(by).sort().map((k) => by[k]).slice(-300);
+    }
     return reply(200, { ok: true, days: SD.gasReal, months: SD.gasMonths, periods: (SD.gasPer || []).length });
   }
   // ---- Compteur Linky (Enedis, via Conso API) : consommation électrique réelle jour par jour ----

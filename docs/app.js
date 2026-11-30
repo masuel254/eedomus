@@ -3444,6 +3444,49 @@
     return s;
   }
   function eur(v, dec) { return v == null ? '—' : fmt(v, dec == null ? (v < 10 ? 2 : 0) : dec) + ' €'; }
+  // ---------- Import d'un fichier GRDF (Excel) : lu dans l'iPhone, relevés envoyés au serveur ----------
+  function xlsxLib() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = function () { ok(window.XLSX); }; sc.onerror = ko; document.head.appendChild(sc); });
+  }
+  function gasImport(file) {
+    toast('Lecture du fichier…');
+    var rd = new FileReader();
+    rd.onload = function () {
+      xlsxLib().then(function (X) {
+        var wb = X.read(new Uint8Array(rd.result), { type: 'array', cellDates: true }), per = [], days = {};
+        var dkey = function (v) {
+          if (v instanceof Date) return v.getFullYear() + String(v.getMonth() + 1).padStart(2, '0') + String(v.getDate()).padStart(2, '0');
+          var m = /^([0-9]{2})[/]([0-9]{2})[/]([0-9]{4})/.exec(String(v || '')); return m ? m[3] + m[2] + m[1] : null;
+        };
+        wb.SheetNames.forEach(function (n) {
+          var rows = X.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, blankrows: false }), hi = -1, cD = -1, cK = -1, kind = '';
+          rows.forEach(function (r, i) {
+            if (hi >= 0) return;
+            r.forEach(function (c, j) { var t = String(c || '').toLowerCase(); if (/date de relev|^date|journ/.test(t) && cD < 0) cD = j; if (/kwh/.test(t) && cK < 0) cK = j; if (/date de relev/.test(t)) kind = 'per'; });
+            if (cD >= 0 && cK >= 0) hi = i; else { cD = -1; cK = -1; kind = ''; }
+          });
+          if (hi < 0) return;
+          var pts = [];
+          rows.slice(hi + 1).forEach(function (r) { var d = dkey(r[cD]), v = Number(String(r[cK]).replace(',', '.')); if (d && isFinite(v) && r[cK] !== '' && r[cK] != null) pts.push([d, v]); });
+          pts.sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+          if (kind === 'per') pts.forEach(function (p, i) {
+            var nx = pts[i + 1], e;
+            if (nx) { var t = new Date(+nx[0].slice(0, 4), +nx[0].slice(4, 6) - 1, +nx[0].slice(6, 8) - 1); e = ymdK(t); } else { var t2 = new Date(+p[0].slice(0, 4), +p[0].slice(4, 6) - 1, +p[0].slice(6, 8) + 12); e = ymdK(t2); }
+            per.push({ s: p[0], e: e, kwh: p[1] });
+          });
+          else pts.forEach(function (p) { if (p[1] < 2000) days[p[0]] = p[1]; });
+        });
+        if (!per.length && !Object.keys(days).length) return toast('Fichier GRDF non reconnu', true);
+        return api({ action: 'gas.real', periods: per.length ? per : undefined, days: days }).then(function () {
+          toast((per.length ? per.length + ' relevés' : Object.keys(days).length + ' jours') + ' de gaz importés');
+          if (COST) costLoad().catch(function () {});
+        });
+      }).catch(function () { toast('Impossible de lire ce fichier', true); });
+    };
+    rd.readAsArrayBuffer(file);
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gasfile' && e.target.files && e.target.files[0]) gasImport(e.target.files[0]); });
   function renderCost() {
     if (!COST) return;
     var D = COST.data, h = '<div class="sh-hd"><h2>Énergie / Eau</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
@@ -3569,6 +3612,13 @@
     var since = ['pac', 'elec', 'sauna'].map(function (k) { return D.elec[k] && D.elec[k].since; }).filter(Boolean).sort()[0];
     h += '<p class="note-q">Estimation. Jours sans relevé : gaz = même jour l’an dernier, eau et prises = moyenne des jours mesurés ; l’année en cours est projetée jusqu’au 31 décembre. Gaz = heures de chauffe de la chaudière (Netatmo) × puissance × prix ; seul le chauffage est compté (pas l’eau chaude ni la cuisson). Électricité = kWh mesurés par les prises Smart Life × prix, plus une estimation des autres appareils (consommations moyennes, réglables)' +
       (since ? ', relevés depuis le ' + (+since.slice(6, 8)) + '/' + since.slice(4, 6) : '') + '.' + (D.water ? ' Eau = litres comptés par le Water Grip Quandify × prix du m³ (depuis son installation).' : '') + (D.gas && D.gas.err ? ' Netatmo n’a pas répondu, chiffres du gaz peut-être incomplets.' : '') + (D.water && D.water.err ? ' Quandify n’a pas répondu, chiffres de l’eau peut-être incomplets.' : '') + '</p>';
+    // import du fichier GRDF (« Données facturantes » ou consommation quotidienne) téléchargé sur monespace.grdf.fr
+    var GPn = (D.cfg.gasPer || []).length, GPl = GPn ? D.cfg.gasPer[GPn - 1].e : null;
+    // électricité : rien à faire, le compteur Linky (Enedis) est lu automatiquement chaque jour
+    h += '<div class="lbl">Relevés des compteurs</div><div class="en-card gasimp"><div><b>Électricité · compteur Linky</b><small>' + (D.cfg.linkyLast ? 'Mise à jour automatique chaque jour (Enedis) · dernier jour reçu : ' + esc(D.cfg.linkyLast) : 'Mise à jour automatique chaque jour (Enedis)') + '</small></div><span class="pill2 ok">Auto</span></div>';
+    h += '<div class="en-card gasimp"><div><b>Relevés de gaz GRDF</b><small>' + (GPn ? GPn + ' relevés, jusqu’au ' + (+GPl.slice(6, 8)) + '/' + GPl.slice(4, 6) + '/' + GPl.slice(0, 4) : 'Aucun relevé importé') + '</small></div>' +
+      '<label class="act">' + icon('down') + 'Importer un fichier GRDF<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label></div>' +
+      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois, sur monespace.grdf.fr : Ma consommation › télécharger « Données facturantes » (ou la consommation quotidienne), puis touche Importer et choisis le fichier dans Téléchargements.</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   // Écran « Autres appareils » : liste réglable, consommation et coût par an
