@@ -2583,7 +2583,7 @@
     try { var sk = v.seekable; if (!sk || !sk.length) return; var end = sk.end(sk.length - 1); if (end - v.currentTime > lim) v.currentTime = Math.max(0, end - 3); } catch (e) {}
   }
   function liveWatch(v) {
-    v.addEventListener('playing', function () { liveEdge(v, 6); }, { once: true });
+    if (!v.dataset.fb) v.addEventListener('playing', function () { liveEdge(v, 6); }, { once: true }); // la Freebox indique déjà où démarrer
     var iv = setInterval(function () { if (!v.isConnected) return clearInterval(iv); if (!v.paused) liveEdge(v, 12); }, 10000);
   }
   // HD préparée en arrière-plan pendant que la SD s'affiche ; échangée sans écran noir quand elle joue

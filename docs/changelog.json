@@ -1,7 +1,16 @@
 {
-  "version": "2.93.2",
+  "version": "2.93.3",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.93.3",
+      "date": "2026-11-30",
+      "time": "12:49",
+      "title": "Direct : début plus fluide",
+      "changes": [
+        "Le direct démarre avec 2 secondes de réserve : plus de saccades au début."
+      ]
+    },
     {
       "version": "2.93.2",
       "date": "2026-11-30",
@@ -2822,5 +2831,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:45"
+  "time": "12:49"
 }

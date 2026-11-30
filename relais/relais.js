@@ -75,12 +75,13 @@ function liveServe(req, res, dir, file, tok, mode) {
   (function wait() {
     let txt = ''; try { txt = fs.readFileSync(f, 'utf8'); } catch (e) {}
     const n = (txt.match(/[.]m4s/g) || []).length;
-    if (n < 1 && Date.now() - t0 < 15000 && L.proc.exitCode === null) return setTimeout(wait, 150);
+    // au moins 2 s d'avance au démarrage (sinon la lecture saccade au début)
+    if (n < (fast ? 3 : 1) && Date.now() - t0 < 15000 && L.proc.exitCode === null) return setTimeout(wait, 150);
     if (!n) return json(res, 504, { ok: false, error: 'camera_slow' });
     const q = '?t=' + encodeURIComponent(tok) + (fast ? '' : '&m=c');
     txt = txt.replace(/^(s[0-9]{5}[.]m4s)$/mg, '$1' + q).replace(/URI="init[.]mp4"/, 'URI="init.mp4' + q + '"');
     // l'iPhone démarre près du direct au lieu de 3 morceaux en arrière
-    if (fast) txt = txt.replace('#EXT-X-INDEPENDENT-SEGMENTS', '#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-START:TIME-OFFSET=-1.5');
+    if (fast) txt = txt.replace('#EXT-X-INDEPENDENT-SEGMENTS', '#EXT-X-INDEPENDENT-SEGMENTS\n#EXT-X-START:TIME-OFFSET=-2.5');
     res.writeHead(200, Object.assign({ 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache' }, CORS)); res.end(txt);
   })();
 }
