@@ -2576,7 +2576,27 @@
   }
   var autoLive = store.get('maison.autolive') === '1', camHd = {}, camsSig = '';
   var camSlow = {}; try { camSlow = JSON.parse(localStorage.getItem('maison-camslow') || '{}') || {}; } catch (e) {}
-  var camTry = {};
+  var camTry = {}, camHdOn = {};
+  // direct en retard (le lecteur de l'iPhone démarre plusieurs secondes derrière) : recalé sur le moment présent
+  function liveEdge(v) {
+    try { var sk = v.seekable; if (!sk || !sk.length) return; var end = sk.end(sk.length - 1); if (end - v.currentTime > 3.5) v.currentTime = Math.max(0, end - 1); } catch (e) {}
+  }
+  function liveWatch(v) {
+    v.addEventListener('playing', function () { liveEdge(v); });
+    var iv = setInterval(function () { if (!v.isConnected) return clearInterval(iv); if (!v.paused) liveEdge(v); }, 4000);
+  }
+  // HD préparée en arrière-plan pendant que la SD s'affiche ; échangée sans écran noir quand elle joue
+  function hdSwap(v) {
+    var url = v.dataset.hdnext, id = v.id.slice(2); if (!url) return; delete v.dataset.hdnext;
+    var h = document.createElement('video'); h.muted = true; h.playsInline = true; h.autoplay = true; h.setAttribute('playsinline', ''); h.controls = true;
+    h.className = 'hdpre'; h.src = url; v.parentNode.insertBefore(h, v.nextSibling);
+    var done = false, t = setTimeout(function () { if (!done) { done = true; h.remove(); } }, 25000); // la HD ne vient pas : on reste en SD
+    h.addEventListener('playing', function () {
+      if (done || !v.isConnected) return; done = true; clearTimeout(t);
+      h.classList.remove('hdpre'); h.id = v.id; h.dataset.att = '1'; v.remove(); camHdOn[id] = true; liveWatch(h); liveEdge(h);
+      var b = document.querySelector('[data-hd="' + id + '"]'); if (b) { b.classList.add('on'); b.textContent = 'HD'; }
+    });
+  }
   // Direct vidéo : message d'attente, nouvel essai automatique, passage en SD si la HD ne passe pas
   function attachLives(root) {
     Array.prototype.forEach.call((root || document).querySelectorAll('video[id^="v-"]'), function (v) {
@@ -2585,7 +2605,7 @@
       ov.className = 'camwait'; ov.innerHTML = '<span class="spin"></span><span>' + (camTry[id] ? 'Nouvel essai (' + (camTry[id] + 1) + '/3)…' : 'Connexion à la caméra…') + '</span>';
       if (card) card.appendChild(ov);
       var done = false, t0 = Date.now();
-      var ok = function () { if (done) return; done = true; camTry[id] = 0; ov.remove(); if (Date.now() - t0 > 6000) { camSlow[id] = Date.now(); try { localStorage.setItem('maison-camslow', JSON.stringify(camSlow)); } catch (e) {} } };
+      var ok = function () { if (done) return; done = true; camTry[id] = 0; ov.remove(); hdSwap(v); if (Date.now() - t0 > 6000) { camSlow[id] = Date.now(); try { localStorage.setItem('maison-camslow', JSON.stringify(camSlow)); } catch (e) {} } };
       var fail = function () {
         if (done) return; done = true;
         var n = camTry[id] = (camTry[id] || 0) + 1;
@@ -2593,7 +2613,7 @@
         if (n < 3) { ov.innerHTML = '<span class="spin"></span><span>La caméra répond lentement, nouvel essai…</span>'; setTimeout(function () { if (sheet.dataset.view === 'cams' && !sheet.hidden) renderCams(); else render(); }, 1500); }
         else { camTry[id] = 0; ov.innerHTML = '<span>La caméra ne répond pas (Wi-Fi trop faible ?).</span><button class="act" data-live="' + id + '">Réessayer</button>'; }
       };
-      v.addEventListener('playing', ok); v.addEventListener('loadeddata', ok);
+      v.addEventListener('playing', ok); v.addEventListener('loadeddata', ok); liveWatch(v);
       v.addEventListener('error', fail);
       setTimeout(function () { if (!done && v.isConnected) fail(); }, 30000); // les caméras éloignées mettent jusqu'à 15 s à répondre
     });
@@ -2602,13 +2622,16 @@
     var live = ((autoLive && TAB === 'cams') || liveCam === c.id) && c.live;
     var hd = camHd[c.id] !== undefined ? camHd[c.id] : (!autoLive && liveCam === c.id && !camSlow[c.id]);
     var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live;
+    // HD voulue mais pas encore choisie à la main : démarrage immédiat en SD, puis passage en HD dès qu'elle arrive
+    var hdNext = '';
+    if (live && c.src === 'imou' && c.liveHd && hd && camHd[c.id] === undefined && !camHdOn[c.id]) { src = c.live; hdNext = c.liveHd; }
     // pleine largeur seulement pour la caméra touchée (en « Tout en direct », la grille reste sur deux colonnes)
     return '<div class="camcard' + (live && liveCam === c.id ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
-      (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '" autoplay muted playsinline controls></video>'
+      (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (hdNext ? ' data-hdnext="' + esc(hdNext) + '"' : '') + ' autoplay muted playsinline controls></video>'
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
       '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' +
-      (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd ? 'HD' : 'SD') + '</button>' : '') +
+      (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd && !hdNext || camHdOn[c.id] ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd && !hdNext || camHdOn[c.id] ? 'HD' : 'SD') + '</button>' : '') +
       '<button class="recbtn" data-rec="' + esc(c.id) + '" aria-label="Enregistrements">' + icon('rec') + '<span class="rt">Enregistrements</span></button>' +
       '<span class="' + (c.on ? 'ok' : 'bad') + '">' + (c.on ? 'En ligne' : 'Hors ligne') + '</span></span></div></div>';
   }
@@ -4032,8 +4055,8 @@
       TAB = 'rooms'; store.set('maison.tab', TAB); render(); return openRoomSheet(b.dataset.goroom);
     }
     // Caméras (onglet)
-    if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; return render(); }
-    if ((b = e.target.closest('[data-hd]'))) { var hid = b.dataset.hd; camHd[hid] = !(camHd[hid] !== undefined ? camHd[hid] : (!autoLive && liveCam === hid)); return render(); }
+    if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; delete camHdOn[liveCam]; return render(); }
+    if ((b = e.target.closest('[data-hd]'))) { var hid = b.dataset.hd; camHd[hid] = !(camHd[hid] !== undefined ? camHd[hid] : !!camHdOn[hid]); return render(); }
     if (e.target.closest('[data-autolive]')) { autoLive = !autoLive; store.set('maison.autolive', autoLive ? '1' : '0'); liveCam = null; return render(); }
     if (e.target.closest('[data-summary]')) return openSummary();
     if ((b = e.target.closest('[data-rec]'))) return openRec(b.dataset.rec);

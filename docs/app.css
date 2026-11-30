@@ -1487,3 +1487,6 @@ body.pfs .tabs { display: none; }
 .svov-in small { color: var(--mu); }
 
 .hdbtn.off { opacity: .55; cursor: default; }
+
+/* HD préparée derrière la SD (invisible jusqu'à l'échange) */
+video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
