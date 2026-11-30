@@ -3579,7 +3579,9 @@
     var st = function (f, label, sub, val, step) {
       return '<div class="row"><span><b>' + label + '</b><small>' + sub + '</small></span><span class="cset"><b class="mono">' + val + '</b><span class="stp2"><button data-costset="' + f + ':' + (-step) + '" aria-label="Moins">−</button><button data-costset="' + f + ':' + step + '" aria-label="Plus">+</button></span></span></div>';
     };
-    h += '<div class="lbl">Réglages du calcul</div><div class="card2 flat cost-list">' +
+    // réglages et données de calcul : repliés par défaut (état gardé sur l'iPhone)
+    h += '<details class="acc2 pacc cacc" data-pacc="costset"' + (PACC.costset ? ' open' : '') + '><summary><span class="ic">' + icon('gear') + '</span><span class="alr-t"><b>Réglages du calcul</b><small>Prix, abonnements, chaudière, budget, factures et Linky</small></span>' + icon('down') + '</summary><div class="pacc-b">' +
+      '<div class="card2 flat cost-list">' +
       st('gasPrice', 'Prix du gaz', 'TTC, en €/kWh' + (c.gasBills && c.gasBills.length ? ' (d’après tes factures ✓)' : ''), fmt(c.gasPrice, 3), 0.005) +
       st('gasFixed', 'Abonnement gaz + taxes fixes', 'en € par mois', fmt(c.gasFixed || 0, 2) + ' €', 1) +
       st('kw', 'Puissance de la chaudière', 'Vaillant ecoTEC pro 286 (5 à 24 kW) · moyenne réelle ' + (c.kwSrc === 'compteur' ? 'calculée avec ton compteur ✓' : c.kwSrc === 'factures' ? 'calculée avec tes factures ✓' : 'quand elle chauffe'), fmt(c.kw, 1) + ' kW', 0.5) +
@@ -3603,6 +3605,7 @@
       h += '<div class="lbl">Électricité réelle (compteur Linky)</div><div class="card2 flat cost-list"><div class="row"><span><b>' + EK.length + ' jours mesurés</b><small>du ' + df(EK[0]) + ' au ' + df(EK[EK.length - 1]) + ' · relevés sur ton espace EDF' + (c.elecAt ? ' le ' + new Date(c.elecAt).toLocaleDateString('fr-FR') : '') + '</small></span><span class="val mono">' + eur(ee, 0) + '</span></div>' +
         '<div class="row"><span><b>' + fmt(ek, 0) + ' kWh</b><small>ces jours-là, l’électricité est exacte ; les autres jours sont estimés et recalés sur le Linky (× ' + fmt(elecCal(D), 2) + ')</small></span><span></span></div></div>';
     }
+    h += '</div></details>';
     // (relevé manuel de l'index gaz retiré : les relevés GRDF importés recalent maintenant le gaz)
     var since = ['pac', 'elec', 'sauna'].map(function (k) { return D.elec[k] && D.elec[k].since; }).filter(Boolean).sort()[0];
     h += '<p class="note-q">Estimation. Jours sans relevé : gaz = même jour l’an dernier, eau et prises = moyenne des jours mesurés ; l’année en cours est projetée jusqu’au 31 décembre. Gaz = heures de chauffe de la chaudière (Netatmo) × puissance × prix ; seul le chauffage est compté (pas l’eau chaude ni la cuisson). Électricité = kWh mesurés par les prises Smart Life × prix, plus une estimation des autres appareils (consommations moyennes, réglables)' +

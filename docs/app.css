@@ -1518,3 +1518,8 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .gasimp .gi-b { display: grid; gap: 6px; flex: none; }
 .gasimp .gi-b .act { justify-content: center; text-align: center; font-size: 13px; padding: 8px 10px; }
 .gasimp .gi-b a.act { text-decoration: none; color: var(--tx); }
+
+/* Coût : réglages du calcul repliables */
+#sheet .acc2.cacc { margin: 18px 0 4px; }
+#sheet .acc2.cacc .pacc-b .lbl { margin-top: 6px; }
+#sheet .acc2.cacc .pacc-b .card2 { margin: 0; }
