@@ -1,7 +1,16 @@
 {
-  "version": "2.92.7",
+  "version": "2.92.8",
   "date": "2026-11-30",
   "releases": [
+    {
+      "version": "2.92.8",
+      "date": "2026-11-30",
+      "time": "08:49",
+      "title": "HD : temps restant affiché",
+      "changes": [
+        "Pendant la copie d'une vidéo HD, le bouton affiche le temps restant (la caméra envoie sa carte SD en temps réel : la copie dure à peu près la durée de la vidéo)."
+      ]
+    },
     {
       "version": "2.92.7",
       "date": "2026-11-30",

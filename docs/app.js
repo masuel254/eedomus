@@ -2780,7 +2780,7 @@
   function recSaveKey() { var P = REC && REC.play; return P ? 'rec|' + (P.trq ? '/api/clip?' + P.trq : P.vpath) : ''; }
   function saveBtnHTML(key) {
     var on = SV && SV.key === key, st = on ? SV.st : '';
-    var lab = st === 'prep' ? 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '') : st === 'ready' ? 'Enregistrer' : st === 'err' ? 'Réessayer' : 'Enregistrer';
+    var lab = st === 'prep' ? (SV.pct == null && SV.eta ? 'Copie HD… ' + (SV.eta > Date.now() ? 'encore ' + Math.ceil((SV.eta - Date.now()) / 1000) + ' s' : 'presque fini') : 'Préparation… ' + (SV.pct != null ? SV.pct + ' %' : '')) : st === 'ready' ? 'Enregistrer' : st === 'err' ? 'Réessayer' : 'Enregistrer';
     return '<button class="hdbtn svbtn' + (st === 'ready' ? ' on' : '') + '" data-save="' + esc(key) + '">' + icon('down') + '<span>' + lab + '</span></button>';
   }
   function saveRefresh() { var b = document.querySelector('[data-save]'); if (b && SV && b.dataset.save === SV.key) b.outerHTML = saveBtnHTML(SV.key); }
@@ -2813,6 +2813,12 @@
     if (SV && SV.key === key && SV.st === 'ready') return auto ? null : saveShare();
     if (SV && SV.key === key && SV.st === 'prep') return auto ? null : toast('Encore quelques secondes…');
     var path = key.slice(key.indexOf('|') + 1); SV = { key: key, st: 'prep', pct: null }; saveRefresh();
+    // HD : la caméra renvoie sa carte SD en temps réel, la copie dure donc à peu près la durée de la vidéo ; on affiche le temps restant
+    var P0 = REC && REC.play;
+    if (key.indexOf('hd|') === 0 && P0 && P0.imou) {
+      SV.eta = Date.now() + (secs(P0.imou.begin, P0.imou.end) + 12) * 1000;
+      var tick = setInterval(function () { if (!SV || SV.key !== key || SV.st !== 'prep' || SV.pct != null) return clearInterval(tick); saveRefresh(); }, 1000);
+    }
     relayGet().then(function (R) {
       if (!R) throw new Error('relay');
       var x = new XMLHttpRequest(); x.open('GET', relayUrl(path.split('#')[0])); x.responseType = 'blob';
