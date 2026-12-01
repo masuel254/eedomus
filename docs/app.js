@@ -2445,12 +2445,15 @@
   function ptHomeHTML() {
     var T = PE.T, h = '';
     h += '<div class="en-card pt-week"><div class="pt-h"><b>Ma semaine</b><small>Touche un jour pour changer sa journée type</small></div><div class="pt-days">' + T.days.map(function (id, d) {
-      var t = ptType(id); return '<button class="pt-d" style="background:' + t.col + '" data-pt-cycle="' + d + '" aria-label="' + DAYS[d] + ' : ' + esc(t.name) + '"><b>' + DAYS[d].slice(0, 1) + '</b><small>' + esc(t.name.slice(0, 6)) + '</small></button>';
+      var t = ptType(id), td = d === (new Date().getDay() + 6) % 7; return '<button class="pt-d' + (td ? ' today' : '') + '" style="background:' + t.col + '" data-pt-cycle="' + d + '" aria-label="' + DAYS[d] + ' : ' + esc(t.name) + (td ? ' (aujourd’hui)' : '') + '"><b>' + DAYS[d].slice(0, 1) + '</b><small>' + esc(t.name.slice(0, 6)) + '</small>' + (td ? '<i class="pt-now">auj.</i>' : '') + '</button>';
     }).join('') + '</div></div>';
     h += '<div class="lbl">Journées types</div>';
     h += T.types.map(function (t) {
       var none = !T.days.some(function (x) { return x === t.id; });
-      var card = '<button class="pt-type' + (none ? ' none' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' + ptBar(t.sl) +
+      // journée type d'aujourd'hui : repère et trait de l'heure actuelle sur la barre
+      var isT = T.days[(new Date().getDay() + 6) % 7] === t.id, nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      var card = '<button class="pt-type' + (none ? ' none' : '') + (isT ? ' today' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + (isT ? '<em class="pt-tag">Aujourd’hui</em>' : '') + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' +
+        (isT ? '<div class="pt-barw">' + ptBar(t.sl).replace('<div class="dbar-t">', '<span class="pt-nowl" style="left:' + (nowM / 1440 * 100).toFixed(2) + '%"></span><div class="dbar-t">') + '</div>' : ptBar(t.sl)) +
         (none ? '<p class="pt-none">Pas encore utilisée : touche un jour dans « Ma semaine » jusqu’à ce qu’il affiche « ' + esc(t.name) + ' », puis Enregistrer. Glisse vers la gauche pour la supprimer.</p>' : '') + '</button>';
       // glisser vers la gauche pour supprimer : seulement une journée type attribuée à aucun jour (sinon ces jours n'auraient plus d'horaires)
       return '<div class="nf-sw pt-sw" data-ptdel="' + t.id + '"><button class="nf-del" data-ptswdel="' + t.id + '">' + (none ? 'Supprimer' : 'Utilisée') + '</button><div class="lg ptl">' + card + '</div></div>';
