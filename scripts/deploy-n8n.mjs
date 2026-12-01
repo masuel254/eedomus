@@ -2480,16 +2480,30 @@ try {
     return reply(200, data);
   }
   if (body.action === 'state') {
-    const r = await eedomus('get', 'action=periph.caract&periph_id=' + CFG.readable.join(','));
-    if (r.success !== 1) return reply(502, { ok: false, error: 'eedomus', detail: r.body });
+    // un module supprimé ou réappairé dans eedomus (« Peripheral does not exist ») ne doit pas bloquer toute l'appli :
+    // on le retrouve en relisant par petits paquets, on l'écarte pendant 1 h et on le signale
+    SD.missingP = SD.missingP || {};
+    const skip = (id) => SD.missingP[id] && SD.missingP[id] > Date.now() - 3600000;
+    const want = CFG.readable.filter((id) => !skip(id));
+    let r = await eedomus('get', 'action=periph.caract&periph_id=' + want.join(','));
+    let body = r.success === 1 ? [].concat(r.body) : null;
+    if (!body && r.body && String(r.body.error_code) === '3') {
+      body = [];
+      for (let i = 0; i < want.length; i += 10) {
+        const part = want.slice(i, i + 10), rp = await eedomus('get', 'action=periph.caract&periph_id=' + part.join(','));
+        if (rp.success === 1) { body = body.concat(rp.body); continue; }
+        for (const id of part) { const r1 = await eedomus('get', 'action=periph.caract&periph_id=' + id); if (r1.success === 1) body = body.concat(r1.body); else SD.missingP[id] = Date.now(); }
+      }
+    }
+    if (!body) return reply(502, { ok: false, error: 'eedomus', detail: r.body });
     const states = {};
-    for (const p of r.body) {
+    for (const p of body) {
       states[p.periph_id] = { value: p.last_value, text: p.last_value_text, unit: (p.unit || '').trim(), changed: p.last_value_change };
       if (p.battery !== '' && p.battery != null && isFinite(Number(p.battery))) states[p.periph_id].batt = Number(p.battery); // pile (%) des modules sans fil
     }
     // mémorisé pour les journaux : ils ne relisent que les modules qui ont changé
     SD.lastChange = {}; Object.keys(states).forEach((k) => { SD.lastChange[String(k)] = states[k].changed; }); SD.lastChangeAt = Date.now();
-    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString() });
+    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip) });
   }
 
   if (body.action === 'set') {

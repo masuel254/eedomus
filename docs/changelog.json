@@ -1,7 +1,17 @@
 {
-  "version": "2.101.0",
+  "version": "2.101.1",
   "date": "2026-12-01",
   "releases": [
+    {
+      "version": "2.101.1",
+      "date": "2026-12-01",
+      "time": "20:40",
+      "title": "Connexion eedomus rétablie",
+      "changes": [
+        "La porte du Cellier a un nouveau numéro dans eedomus (après réappairage) : l'appli se reconnecte.",
+        "Si un module est supprimé ou réappairé dans eedomus, l'appli l'ignore au lieu d'être bloquée en « Hors ligne »."
+      ]
+    },
     {
       "version": "2.101.0",
       "date": "2026-12-01",
@@ -2965,5 +2975,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:43"
+  "time": "20:40"
 }

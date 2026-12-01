@@ -23,7 +23,7 @@
   "status": {
     "doors": [
       1066364,
-      904641
+      3588466
     ],
     "alarm": 881876,
     "people": [
@@ -188,7 +188,7 @@
               "type": "shutter"
             },
             {
-              "id": 904641,
+              "id": 3588466,
               "name": "Porte cellier",
               "type": "door"
             }
