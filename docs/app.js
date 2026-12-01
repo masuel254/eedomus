@@ -2411,6 +2411,7 @@
     });
     PE.T = { types: types, days: days, open: null, blk: null, nid: types.length + 1 };
   }
+  setInterval(function () { var m = new Date().getHours() * 60 + new Date().getMinutes(); document.querySelectorAll('.pt-nowl').forEach(function (e) { e.style.left = (m / 1440 * 100).toFixed(2) + '%'; var t = e.querySelector('em'); if (t) t.textContent = String(Math.floor(m / 60)).padStart(2, '0') + 'h' + String(m % 60).padStart(2, '0'); }); }, 30000);
   function ptSwipeDel(id) {
     if (!PE || !PE.T) return;
     if (PE.T.days.some(function (x) { return x === id; })) { toast('Utilisée dans la semaine : attribue d’abord ces jours à une autre journée type', true); return renderPlan(); }
@@ -2450,7 +2451,10 @@
     h += '<div class="lbl">Journées types</div>';
     h += T.types.map(function (t) {
       var none = !T.days.some(function (x) { return x === t.id; });
-      var card = '<button class="pt-type' + (none ? ' none' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' + ptBar(t.sl) +
+      // journée type d'aujourd'hui : petit curseur blanc à l'heure actuelle sur sa barre
+      var isT = T.days[(new Date().getDay() + 6) % 7] === t.id, nowM = new Date().getHours() * 60 + new Date().getMinutes();
+      var card = '<button class="pt-type' + (none ? ' none' : '') + '" data-pt-open="' + t.id + '"><div class="pt-th"><b><i style="background:' + t.col + '"></i>' + esc(t.name) + '</b><small>' + ptDaysTxt(t) + ' ›</small></div>' +
+        (isT ? '<div class="pt-barw"><span class="pt-nowl" style="left:' + (nowM / 1440 * 100).toFixed(2) + '%"><em>' + String(Math.floor(nowM / 60)).padStart(2, '0') + 'h' + String(nowM % 60).padStart(2, '0') + '</em></span>' + ptBar(t.sl) + '</div>' : ptBar(t.sl)) +
         (none ? '<p class="pt-none">Pas encore utilisée : touche un jour dans « Ma semaine » jusqu’à ce qu’il affiche « ' + esc(t.name) + ' », puis Enregistrer. Glisse vers la gauche pour la supprimer.</p>' : '') + '</button>';
       // glisser vers la gauche pour supprimer : seulement une journée type attribuée à aucun jour (sinon ces jours n'auraient plus d'horaires)
       return '<div class="nf-sw pt-sw" data-ptdel="' + t.id + '"><button class="nf-del" data-ptswdel="' + t.id + '">' + (none ? 'Supprimer' : 'Utilisée') + '</button><div class="lg ptl">' + card + '</div></div>';
