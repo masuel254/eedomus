@@ -478,7 +478,7 @@ async function ntHeating(fresh) {
   return data;
 }
 // ---------------- Chauffage « Sur présence » ----------------
-// Plus personne à la maison (présences eedomus) → Netatmo en mode Absent ; quelqu'un revient → planning « Défaut ».
+// Plus personne à la maison (présences eedomus) → Netatmo en mode Absent ; quelqu'un revient → le planning choisi avant le départ.
 // L'absence doit être vue 2 fois de suite (≈ 1 min) pour éviter un aller-retour si un téléphone perd le Wi-Fi un instant.
 // Alerte chaudière : chauffe depuis au moins 45 min sans que la pièce du thermostat principal (le séjour) ne se réchauffe.
 // La chaudière s'allume et s'éteint par cycles : une « période de chauffe » ne se termine qu'après 15 min d'arrêt complet.
@@ -556,17 +556,22 @@ async function presenceCheck(force) {
   if (want === 'away' && P.state !== 'away' && !force) { P.awaySeen = (P.awaySeen || 0) + 1; if (P.awaySeen < 2) return P; }
   P.awaySeen = 0;
   if (want === P.state && !force) return P;
+  SD.ntHomes = null; // planning choisi relu chez Netatmo (pas celui en cache)
   const H = await ntHomes();
   if (!H.heat) return P;
-  if (want === 'away') await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'away' });
-  else {
+  if (want === 'away') {
+    // planning en cours au moment du départ : remis tel quel au retour (Planning TT, Confort…)
+    const sel0 = H.heat.schedules.find((s) => s.selected);
+    if (sel0) { P.prevSched = sel0.id; P.prevName = sel0.name; }
+    await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'away' });
+  } else {
     await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'schedule' });
-    const def = H.heat.schedules.find((s) => /^d[ée]faut$/i.test(String(s.name).trim())) || H.heat.schedules.find((s) => s.isDefault);
+    const prev = P.prevSched && H.heat.schedules.find((s) => String(s.id) === String(P.prevSched));
     const sel = H.heat.schedules.find((s) => s.selected);
-    if (def && (!sel || sel.id !== def.id)) { await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: def.id }); SD.ntHomes = null; }
+    if (prev && (!sel || String(sel.id) !== String(prev.id))) { await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: prev.id }); SD.ntHomes = null; }
   }
   P.state = want; P.at = localNow();
-  P.log = [{ state: want, date: P.at }].concat(P.log || []).slice(0, 30);
+  P.log = [{ state: want, date: P.at, plan: want === 'home' ? (P.prevName || null) : null }].concat(P.log || []).slice(0, 30);
   SD.ntHeat = null;
   return P;
 }

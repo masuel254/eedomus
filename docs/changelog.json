@@ -1,7 +1,16 @@
 {
-  "version": "2.102.0",
+  "version": "2.102.1",
   "date": "2026-12-01",
   "releases": [
+    {
+      "version": "2.102.1",
+      "date": "2026-12-01",
+      "time": "20:45",
+      "title": "Chauffage sur présence : même planning au retour",
+      "changes": [
+        "Quand quelqu'un revient à la maison, le chauffage reprend le planning choisi avant le départ (Planning TT, Confort…) au lieu de « Défaut »."
+      ]
+    },
     {
       "version": "2.102.0",
       "date": "2026-12-01",
@@ -2984,5 +2993,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:41"
+  "time": "20:45"
 }
