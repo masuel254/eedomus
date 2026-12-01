@@ -1,7 +1,17 @@
 {
-  "version": "2.100.4",
-  "date": "2026-11-30",
+  "version": "2.101.0",
+  "date": "2026-12-01",
   "releases": [
+    {
+      "version": "2.101.0",
+      "date": "2026-12-01",
+      "time": "07:43",
+      "title": "Lire une capture GRDF",
+      "changes": [
+        "Dans Coût › Relevés des compteurs : bouton « Lire une capture ». L'iPhone lit les chiffres d'une capture de la vue « Tableau » de GRDF (par jour ou par mois).",
+        "Un écran de vérification montre les chiffres lus ; ceux qui semblent douteux sont en orange, à corriger avant d'enregistrer."
+      ]
+    },
     {
       "version": "2.100.4",
       "date": "2026-11-30",
@@ -2955,5 +2965,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:28"
+  "time": "07:43"
 }

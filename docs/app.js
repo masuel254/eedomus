@@ -3486,6 +3486,89 @@
     };
     rd.readAsArrayBuffer(file);
   }
+  // ---------- Lire une capture de l'espace GRDF (vue Tableau) : lecture du texte dans l'iPhone, vérification, puis enregistrement ----------
+  function ocrLib() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise(function (ok, ko) { var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = function () { ok(window.Tesseract); }; sc.onerror = ko; document.head.appendChild(sc); });
+  }
+  // image agrandie et passée en noir et blanc : les chiffres de GRDF sont alors bien mieux lus
+  function ocrPrep(file) {
+    return new Promise(function (ok, ko) {
+      var img = new Image(), u = URL.createObjectURL(file);
+      img.onload = function () {
+        var k = Math.max(1, Math.min(4, 3200 / img.width)), cv = document.createElement('canvas'); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+        var cx = cv.getContext('2d'); cx.imageSmoothingQuality = 'high'; cx.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
+        var d = cx.getImageData(0, 0, cv.width, cv.height), p = d.data, lo = 255, hi = 0, i, y;
+        for (i = 0; i < p.length; i += 4) { y = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; p[i] = y; if (y < lo) lo = y; if (y > hi) hi = y; }
+        var sc = hi > lo ? 255 / (hi - lo) : 1;
+        for (i = 0; i < p.length; i += 4) { y = (p[i] - lo) * sc > 150 ? 255 : 0; p[i] = p[i + 1] = p[i + 2] = y; p[i + 3] = 255; }
+        cx.putImageData(d, 0, 0); ok(cv);
+      };
+      img.onerror = ko; img.src = u;
+    });
+  }
+  // texte lu → { monthly, rows: [{ k: AAAAMMJJ ou AAAAMM, v, doute }] }
+  function grdfParse(txt) {
+    var L = txt.split('\n'), dates = [], monthly = false, out = [];
+    var fixTok = function (t) { var m = { m: '111', M: '111', rn: '111', n: '11', l: '1', I: '1', '|': '1', O: '0', o: '0' }; if (m[t]) return { v: +m[t], doute: true }; var c = t.replace(/[^0-9]/g, ''); return c && c.length === t.replace(/[.,]/g, '').length ? { v: +c, doute: false } : c ? { v: +c, doute: true } : null; };
+    for (var i = 0; i < L.length && !dates.length; i++) {
+      var dm = L[i].match(/\b[0-9]{1,2}\/[0-9]{1,2}\/20[0-9]{2}\b/g), mm = L[i].match(/\b[01]?[0-9]\/20[0-9]{2}\b/g);
+      if (dm && dm.length >= 2) dates = dm.map(function (x) { var a = x.split('/'); return [+a[2], +a[1], +a[0]]; });
+      else if (mm && mm.length >= 2) { monthly = true; dates = mm.map(function (x) { var a = x.split('/'); return [+a[1], +a[0]]; }); }
+    }
+    if (!dates.length) return null;
+    // les colonnes se suivent : on repart de la première date bien lue
+    if (!monthly) { var f = dates.filter(function (d) { return d[1] >= 1 && d[1] <= 12 && d[2] >= 1 && d[2] <= 31; })[0]; if (!f) return null; var fi = dates.indexOf(f);
+      dates = dates.map(function (d, j) { var t = new Date(f[0], f[1] - 1, f[2] + (j - fi)); return [t.getFullYear(), t.getMonth() + 1, t.getDate()]; }); }
+    else { var g = dates.filter(function (d) { return d[1] >= 1 && d[1] <= 12; })[0]; if (!g) return null; var gi = dates.indexOf(g);
+      dates = dates.map(function (d, j) { var t = new Date(g[0], g[1] - 1 + (j - gi), 1); return [t.getFullYear(), t.getMonth() + 1]; }); }
+    var row = L.filter(function (l) { return /conso/i.test(l) && !/pass|r[ée]f|foyer|id[ée]ale/i.test(l); })[0] || '';
+    var toks = row.replace(/^.*?k\s*wh/i, '').trim().split(/\s+/).filter(Boolean).slice(-dates.length);
+    dates.forEach(function (d, j) {
+      var k = d[0] + String(d[1]).padStart(2, '0') + (monthly ? '' : String(d[2]).padStart(2, '0')), t = toks[j];
+      if (!t || /^[-—–]+$/.test(t)) return; // pas encore publié
+      var r = fixTok(t); out.push({ k: k, v: r ? r.v : null, doute: !r || r.doute });
+    });
+    return { monthly: monthly, rows: out };
+  }
+  var GSHOT = null;
+  function gasShot(file) {
+    toast('Lecture de la capture… (quelques secondes)');
+    Promise.all([ocrLib(), ocrPrep(file)]).then(function (a) {
+      // lecture ligne par ligne du tableau (mode « bloc de texte »), espaces conservés entre les colonnes
+      return a[0].createWorker('eng').then(function (w) {
+        return w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' }).then(function () { return w.recognize(a[1]); })
+          .then(function (r) { w.terminate(); return r; }, function (e) { w.terminate(); throw e; });
+      });
+    }).then(function (r) {
+      var P = grdfParse((r && r.data && r.data.text) || '');
+      if (!P || !P.rows.length) return toast('Capture non reconnue : prends la vue « Tableau » de GRDF', true);
+      // valeurs très éloignées des autres (jour) : à vérifier
+      var vs = P.rows.filter(function (x) { return x.v != null; }).map(function (x) { return x.v; }).sort(function (a, b) { return a - b; }), med = vs.length ? vs[Math.floor(vs.length / 2)] : 0;
+      var cf = COST && COST.data && COST.data.cfg, old = cf ? (P.monthly ? cf.gasMonths : cf.gasReal) || {} : {};
+      P.rows.forEach(function (x) { if (x.v != null && !P.monthly && med > 20 && (x.v < med * 0.45 || x.v > med * 2.2)) x.doute = true; if (old[x.k] != null && x.v != null && Math.abs(old[x.k] - x.v) > 1) x.diff = old[x.k]; });
+      GSHOT = P; gasShotShow();
+    }).catch(function () { toast('Lecture impossible (connexion ?)', true); });
+  }
+  function gasShotShow() {
+    var P = GSHOT, d = document.createElement('div'); d.className = 'svov gsov';
+    var lab = function (k) { return P.monthly ? new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8)).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); };
+    d.innerHTML = '<div class="svov-in gs-in"><b>Vérifie les chiffres lus</b><small>' + (P.monthly ? 'Gaz par mois' : 'Gaz par jour') + ', en kWh. Les cases en orange sont à vérifier ; corrige si besoin.</small>' +
+      '<div class="gs-l">' + P.rows.map(function (x, i) { return '<label class="' + (x.doute || x.v == null ? 'doute' : '') + '"><span>' + esc(lab(x.k)) + (x.diff != null ? '<em>déjà enregistré : ' + x.diff + '</em>' : '') + '</span><input inputmode="numeric" data-gsi="' + i + '" value="' + (x.v != null ? x.v : '') + '"></label>'; }).join('') + '</div>' +
+      '<div class="pc-btns"><button class="act" data-gsno>Annuler</button><button class="act primary" data-gsok>Enregistrer</button></div></div>';
+    document.body.appendChild(d);
+    d.addEventListener('click', function (e) {
+      if (e.target.closest('[data-gsno]')) { d.remove(); GSHOT = null; return; }
+      if (!e.target.closest('[data-gsok]')) return;
+      var vals = {}, bad = false;
+      d.querySelectorAll('[data-gsi]').forEach(function (inp) { var x = P.rows[+inp.dataset.gsi], v = inp.value.trim(); if (v === '') return; if (!/^[0-9]+([.,][0-9]+)?$/.test(v)) bad = true; vals[x.k] = parseFloat(v.replace(',', '.')); });
+      if (bad) return toast('Un chiffre n’est pas valide', true);
+      api(P.monthly ? { action: 'gas.real', months: vals } : { action: 'gas.real', days: vals }).then(function () {
+        d.remove(); GSHOT = null; toast(Object.keys(vals).length + (P.monthly ? ' mois' : ' jours') + ' de gaz enregistrés'); if (COST) costLoad().catch(function () {});
+      }).catch(function () { toast('Enregistrement impossible, réessaie', true); });
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gasshot' && e.target.files && e.target.files[0]) { gasShot(e.target.files[0]); e.target.value = ''; } });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gasfile' && e.target.files && e.target.files[0]) gasImport(e.target.files[0]); });
   function renderCost() {
     if (!COST) return;
@@ -3618,8 +3701,8 @@
     // électricité : rien à faire, le compteur Linky (Enedis) est lu automatiquement chaque jour
     h += '<div class="lbl">Relevés des compteurs</div><div class="en-card gasimp"><div><b>Électricité · compteur Linky</b><small>' + 'Mise à jour automatique chaque jour (Enedis)' + (D.cfg.linkyLast ? '<br>Dernier jour reçu : <b>' + esc(D.cfg.linkyLast) + '</b>' : '') + (D.cfg.linkySyncAt ? '<br>Dernière lecture le ' + whenAt(D.cfg.linkySyncAt) : '') + '</small></div><span class="pill2 ok">Auto</span></div>';
     h += '<div class="en-card gasimp"><div><b>Relevés de gaz GRDF</b><small>' + (GDl ? 'Dernier jour relevé : <b>' + dFr(GDl) + '</b><br>' : '') + (GPn ? 'Relevés par quinzaine jusqu’au ' + dFr(GPl) + '<br>' : 'Aucun relevé importé<br>') + (D.cfg.gasAt ? 'Mis à jour le ' + whenAt(D.cfg.gasAt) : '') + '</small></div>' +
-      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label></div></div>' +
-      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois : « Ouvrir mon espace GRDF » (l’iPhone propose ton identifiant et ton mot de passe enregistrés), Ma consommation › télécharger « Données facturantes », puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
+      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label><label class="act">' + icon('cam') + 'Lire une capture<input type="file" id="gasshot" accept="image/*" hidden></label></div></div>' +
+      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois : « Ouvrir mon espace GRDF » (l’iPhone propose ton identifiant et ton mot de passe enregistrés), Ma consommation › télécharger « Données facturantes », ou faire une capture de la vue « Tableau » et « Lire une capture ». Puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   // Écran « Autres appareils » : liste réglable, consommation et coût par an

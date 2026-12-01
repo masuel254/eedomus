@@ -1523,3 +1523,13 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 #sheet .acc2.cacc { margin: 18px 0 4px; }
 #sheet .acc2.cacc .pacc-b .lbl { margin-top: 6px; }
 #sheet .acc2.cacc .pacc-b .card2 { margin: 0; }
+
+/* vérification des chiffres lus sur une capture GRDF */
+.gsov .gs-in { background: var(--s1); border: 1px solid var(--ln); border-radius: 18px; padding: 16px; text-align: left; max-height: 86vh; overflow: auto; }
+.gsov .gs-in > small { color: var(--mu); font-size: 13px; }
+.gs-l { display: grid; gap: 6px; margin: 4px 0; }
+.gs-l label { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; border: 1px solid transparent; }
+.gs-l label.doute { border-color: rgba(255,138,91,.6); background: rgba(255,138,91,.08); }
+.gs-l label span { font-size: 14px; }
+.gs-l label em { display: block; font-style: normal; font-size: 11.5px; color: var(--mu); }
+.gs-l input { font: 600 15px var(--f-mono); text-align: right; padding: 8px 10px; border-radius: 9px; background: var(--s2); border: 1px solid var(--ln); color: var(--tx); width: 100%; }
