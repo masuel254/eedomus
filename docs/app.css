@@ -1534,18 +1534,9 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .gs-l label em { display: block; font-style: normal; font-size: 11.5px; color: var(--mu); }
 .gs-l input { font: 600 15px var(--f-mono); text-align: right; padding: 8px 10px; border-radius: 9px; background: var(--s2); border: 1px solid var(--ln); color: var(--tx); width: 100%; }
 
-/* jour d'aujourd'hui dans le planning */
+/* jour d'aujourd'hui dans le planning : entouré, « auj. » dessous */
 .pt-d { position: relative; }
+.pt-d.today { outline: 3px solid var(--tx); outline-offset: 3px; }
 .pt-d .pt-now { display: none; }
-.pt-barw { position: relative; }
-.pt-nowl { display: none; }
-.pt-tag { display: none; }
-/* proposition A : jour entouré + « auj. » */
-body.ptva .pt-d.today { outline: 3px solid var(--tx); outline-offset: 3px; }
-body.ptva .pt-d.today .pt-now { display: block; position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font: 700 10.5px var(--f-ui); font-style: normal; color: var(--tx); }
-/* proposition B : jour en relief + carte du jour mise en avant, trait de l'heure actuelle */
-body.ptvb .pt-d.today { transform: translateY(-4px) scale(1.06); box-shadow: 0 6px 16px rgba(0,0,0,.45), 0 0 0 2px var(--tx); }
-body.ptvb .pt-d:not(.today) { opacity: .72; }
-body.ptvb .pt-type.today { border-color: var(--tx); box-shadow: 0 0 0 1px var(--tx); }
-body.ptvb .pt-tag { display: inline-block; margin-left: 8px; font: 700 11px var(--f-ui); font-style: normal; color: #0C0E11; background: var(--tx); border-radius: 7px; padding: 2px 7px; vertical-align: 2px; }
-body.ptvb .pt-nowl { display: block; position: absolute; top: -4px; height: 22px; width: 2px; background: #fff; border-radius: 1px; box-shadow: 0 0 0 1.5px rgba(0,0,0,.5); transform: translateX(-1px); }
+.pt-d.today .pt-now { display: block; position: absolute; left: 50%; bottom: -21px; transform: translateX(-50%); font: 700 10.5px var(--f-ui); font-style: normal; color: var(--tx); }
+.pt-week .pt-days { padding-bottom: 14px; }
