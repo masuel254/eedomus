@@ -3572,8 +3572,8 @@
   function gasShotShow() {
     var P = GSHOT, d = document.createElement('div'); d.className = 'svov gsov';
     var lab = function (k) { return P.monthly ? new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : new Date(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8)).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }); };
-    d.innerHTML = '<div class="svov-in gs-in"><b>Vérifie les chiffres lus</b><small>' + (P.monthly ? 'Gaz par mois' : 'Gaz par jour') + ', en kWh. Les cases en orange sont à vérifier ; corrige si besoin.</small>' +
-      '<div class="gs-l">' + P.rows.map(function (x, i) { return '<label class="' + (x.doute || x.v == null ? 'doute' : '') + '"><span>' + esc(lab(x.k)) + (x.diff != null ? '<em>déjà enregistré : ' + x.diff + '</em>' : '') + '</span><input inputmode="numeric" data-gsi="' + i + '" value="' + (x.v != null ? x.v : '') + '"></label>'; }).join('') + '</div>' +
+    d.innerHTML = '<div class="svov-in gs-in"><b>' + (P.manual ? 'Saisir les relevés de gaz' : 'Vérifie les chiffres lus') + '</b><small>' + (P.manual ? 'Gaz par jour, en kWh (« Ma conso kWh » sur GRDF). Laisse vide les jours que tu n’as pas.' : (P.monthly ? 'Gaz par mois' : 'Gaz par jour') + ', en kWh. Les cases en orange sont à vérifier ; corrige si besoin.') + '</small>' +
+      '<div class="gs-l">' + P.rows.map(function (x, i) { return '<label class="' + (!P.manual && (x.doute || x.v == null) ? 'doute' : '') + '"><span>' + esc(lab(x.k)) + (x.diff != null ? '<em>déjà enregistré : ' + x.diff + '</em>' : '') + '</span><input inputmode="numeric" data-gsi="' + i + '" value="' + (x.v != null ? x.v : '') + '"></label>'; }).join('') + '</div>' +
       '<div class="pc-btns"><button class="act" data-gsno>Annuler</button><button class="act primary" data-gsok>Enregistrer</button></div></div>';
     document.body.appendChild(d);
     d.addEventListener('click', function (e) {
@@ -3584,7 +3584,7 @@
       if (bad) return toast('Un chiffre n’est pas valide', true);
       var body = P.monthly ? { action: 'gas.real', months: vals } : { action: 'gas.real', days: vals };
       api(body).then(function () {
-        d.remove(); GSHOT = null; toast(Object.keys(vals).length + (P.monthly ? ' mois' : ' jours') + ' de gaz enregistrés'); if (COST) costLoad().catch(function () {});
+        d.remove(); GSHOT = null; var nv = Object.keys(vals).length; toast(nv + (P.monthly ? ' mois' : nv > 1 ? ' jours' : ' jour') + ' de gaz enregistré' + (nv > 1 ? 's' : '')); if (COST) costLoad().catch(function () {});
         gasCheckLater(body, 0);
       }).catch(function () { toast('Enregistrement impossible, réessaie', true); });
     });
@@ -3723,7 +3723,7 @@
     // électricité : rien à faire, le compteur Linky (Enedis) est lu automatiquement chaque jour
     h += '<div class="lbl">Relevés des compteurs</div><div class="en-card gasimp"><div><b>Électricité · compteur Linky</b><small>' + 'Mise à jour automatique chaque jour (Enedis)' + (D.cfg.linkyLast ? '<br>Dernier jour reçu : <b>' + esc(D.cfg.linkyLast) + '</b>' : '') + (D.cfg.linkySyncAt ? '<br>Dernière lecture le ' + whenAt(D.cfg.linkySyncAt) : '') + '</small></div><span class="pill2 ok">Auto</span></div>';
     h += '<div class="en-card gasimp"><div><b>Relevés de gaz GRDF</b><small>' + (GDl ? 'Dernier jour relevé : <b>' + dFr(GDl) + '</b><br>' : '') + (GPn ? 'Relevés par quinzaine jusqu’au ' + dFr(GPl) + '<br>' : 'Aucun relevé importé<br>') + (D.cfg.gasAt ? 'Mis à jour le ' + whenAt(D.cfg.gasAt) : '') + '</small></div>' +
-      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label><label class="act">' + icon('cam') + 'Lire une capture<input type="file" id="gasshot" accept="image/*" hidden></label></div></div>' +
+      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label><label class="act">' + icon('cam') + 'Lire une capture<input type="file" id="gasshot" accept="image/*" hidden></label><button class="act" data-gasman>' + icon('pen') + 'Saisir à la main</button></div></div>' +
       '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois : « Ouvrir mon espace GRDF » (l’iPhone propose ton identifiant et ton mot de passe enregistrés), Ma consommation › télécharger « Données facturantes », ou faire une capture de la vue « Tableau » et « Lire une capture ». Puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
@@ -4625,6 +4625,15 @@
       var vr = document.getElementById('recv'); if (vr) { try { vr.defaultPlaybackRate = REC.rate; vr.playbackRate = REC.rate; } catch (er) {} }
       Array.prototype.forEach.call(sheet.querySelectorAll('[data-rate]'), function (x) { x.classList.toggle('on', +x.dataset.rate === REC.rate); });
       return;
+    }
+    if (e.target.closest('[data-gasman]')) { // saisie à la main : du jour après le dernier relevé jusqu'à hier (14 jours au plus)
+      var gr = (COST && COST.data && COST.data.cfg && COST.data.cfg.gasReal) || {}, ks = Object.keys(gr).sort(), last = ks[ks.length - 1], rows = [];
+      var y = new Date(); y.setDate(y.getDate() - 1);
+      var st = last ? new Date(+last.slice(0, 4), +last.slice(4, 6) - 1, +last.slice(6, 8) + 1) : new Date(y.getFullYear(), y.getMonth(), y.getDate() - 6);
+      if (y - st > 13 * 864e5) st = new Date(y.getFullYear(), y.getMonth(), y.getDate() - 13);
+      if (st > y) st = new Date(y.getFullYear(), y.getMonth(), y.getDate() - 2); // déjà à jour : les 3 derniers jours, pour corriger
+      for (var t = new Date(st); t <= y; t.setDate(t.getDate() + 1)) { var k = ymdK(t); rows.push({ k: k, v: gr[k] != null ? gr[k] : null, doute: false }); }
+      GSHOT = { monthly: false, manual: true, rows: rows }; return gasShotShow();
     }
     if ((b = e.target.closest('[data-save]'))) return saveStart(b.dataset.save);
     if ((b = e.target.closest('[data-rechd]'))) {
