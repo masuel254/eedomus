@@ -1545,3 +1545,8 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .pt-barw { position: relative; padding-top: 16px; }
 .pt-nowl { position: absolute; top: 12px; height: 22px; width: 3px; margin-left: -1.5px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1.5px rgba(0,0,0,.55); z-index: 2; pointer-events: none; }
 .pt-nowl em { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 1px; font: 700 10.5px var(--f-mono); font-style: normal; color: var(--tx); white-space: nowrap; }
+
+/* étiquette réel / estimé : partie réelle en vert */
+.cost-hero .est { white-space: normal; text-align: center; display: inline-block; }
+.cost-hero .est b { font-weight: 600; white-space: nowrap; }
+.cost-hero .est b.okp { color: var(--ok); }

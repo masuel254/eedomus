@@ -3603,8 +3603,9 @@
         // eau : mesurée à l'entrée de la maison par le Water Grip (réelle les jours où il a compté)
         var wk = D.water ? P.days.filter(function (d) { return D.water.days[d] != null; }).length : 0;
         if (P.title.indexOf('projection') > 0) return '<span class="est">≈ projection sur l’année</span>';
-        var part = function (lab, k) { return k === n ? lab + ' réel' : k ? lab + ' réel ' + k + ' j sur ' + n : lab + ' estimé'; };
-        return '<span class="est' + (lk === n && gk === n && (!D.water || wk === n) ? ' real' : '') + '">' + (lk || gk || wk ? part('Électricité', lk).replace('réel', 'réelle') + ' · ' + part('gaz', gk) + (D.water ? ' · ' + part('eau', wk).replace('réel', 'réelle').replace('estimé', 'estimée') : '') : '≈ estimation') + '</span>';
+        // chaque partie en vert quand elle est réelle ; le fond reste orange tant que tout n'est pas réel
+        var part = function (lab, k, fem) { var t = k === n ? lab + (fem ? ' réelle' : ' réel') : k ? lab + (fem ? ' réelle ' : ' réel ') + k + ' j sur ' + n : lab + (fem ? ' estimée' : ' estimé'); return '<b class="' + (k === n ? 'okp' : '') + '">' + t + '</b>'; };
+        return '<span class="est' + (lk === n && gk === n && (!D.water || wk === n) ? ' real' : '') + '">' + (lk || gk || wk ? part('Électricité', lk, true) + '&nbsp;· ' + part('gaz', gk) + (D.water ? '&nbsp;· ' + part('eau', wk, true) : '') : '≈ estimation') + '</span>';
       })() +
       (estE >= 1 ? '<p class="est-note">dont ' + eur(estE, 0) + (P.title.indexOf('projection') > 0 ? ' estimés (jours sans relevé et mois à venir)' : ' estimés (jours sans relevé)') + '</p>' : '') +
       '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
