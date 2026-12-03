@@ -2605,7 +2605,7 @@ try {
     }
     // mémorisé pour les journaux : ils ne relisent que les modules qui ont changé
     SD.lastChange = {}; Object.keys(states).forEach((k) => { SD.lastChange[String(k)] = states[k].changed; }); SD.lastChangeAt = Date.now();
-    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip) });
+    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip), grdfOk: !!(SD.grdf && SD.grdf.user) });
   }
 
   if (body.action === 'set') {

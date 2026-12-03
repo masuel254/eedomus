@@ -88,6 +88,7 @@
     if (refreshing || !token) return; refreshing = true;
     api({ action: 'state' }).then(function (j) {
       if (j.names && JSON.stringify(j.names) !== JSON.stringify(NAMES)) { NAMES = j.names; try { localStorage.setItem('maison-names', JSON.stringify(NAMES)); } catch (e) {} }
+      if (j.grdfOk === false) grdfResend(); // compte GRDF effacé côté serveur : l'iPhone le renvoie
       STATES = j.states; pcSet('state', j.states); lastOk = Date.now(); fails = 0; offline = false; if (!busy()) render();
     }).catch(function (e) {
       if (e.status === 401) { token = null; return setup(); }
@@ -4141,6 +4142,11 @@
     return h + '</div>';
   }
   // ---------- Compteur Linky (Enedis) : clé collée ici, gardée aussi sur l'iPhone et renvoyée si le serveur l'a perdue ----------
+  function grdfResend() {
+    var GL = null; try { GL = JSON.parse(store.get('maison.grdf') || 'null'); } catch (e) {}
+    if (!GL || !GL.user || Date.now() - grdfResent < 60000) return;
+    grdfResent = Date.now(); api({ action: 'gas.account', user: GL.user, pass: GL.pass }).catch(function () {});
+  }
   // lecture GRDF demandée : le serveur la fait dans les 30 s ; on suit le résultat (toutes les 10 s, 2 min au plus)
   function grdfWait(prev, n) {
     n = n || 0; if (!n) toast('Lecture de ton espace GRDF… (moins d’une minute)');

@@ -1,7 +1,16 @@
 {
-  "version": "2.105.1",
+  "version": "2.105.2",
   "date": "2026-12-04",
   "releases": [
+    {
+      "version": "2.105.2",
+      "date": "2026-12-04",
+      "time": "00:15",
+      "title": "Compte GRDF toujours gardé",
+      "changes": [
+        "L'iPhone vérifie à chaque actualisation que le serveur a bien le compte GRDF, et le renvoie s'il l'a perdu."
+      ]
+    },
     {
       "version": "2.105.1",
       "date": "2026-12-04",
@@ -3079,5 +3088,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "00:12"
+  "time": "00:15"
 }
