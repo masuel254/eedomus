@@ -2541,7 +2541,7 @@ try {
       // 1) Une seule question à eedomus : date du dernier changement de chaque module (ou celle que l'appli vient de lire)
       let lc = SD.lastChange && SD.lastChangeAt > Date.now() - 20000 ? SD.lastChange : null;
       if (!lc) { await pause(); const r0 = await ask('action=periph.caract&periph_id=' + list.map((x) => x.id).join(',')); if (r0) { lc = {}; [].concat(r0.body).forEach((p) => { lc[String(p.periph_id)] = p.last_value_change; }); } }
-      const now = Date.now(), from72 = fmtD(new Date(now - 72 * 3600000));
+      const now = Date.now(), from72 = fmtD(new Date(now - (kind === 'doors' ? 7 * 24 : 72) * 3600000)); // portes : 7 jours gardés (historique dans Pièces)
       // 2) On ne relit que les modules qui ont changé, et seulement la partie récente (le reste est déjà en mémoire)
       for (const it of list) {
         const id = String(it.id), old = SD.logHist[id], fresh = old && old.at > now - 6 * 3600000;

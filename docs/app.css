@@ -1550,3 +1550,7 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .cost-hero .est { white-space: normal; text-align: center; display: inline-block; }
 .cost-hero .est b { font-weight: 600; white-space: nowrap; }
 .cost-hero .est b.okp { color: var(--ok); }
+/* historique des portes (fiche pièce) */
+.dh-day{font-size:12px;font-weight:600;color:var(--mu);margin:10px 0 4px 4px;text-transform:none}
+.row .ic.warnc{background:rgba(244,184,96,.18);color:var(--amber)}
+.dh-row .dh-t{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}

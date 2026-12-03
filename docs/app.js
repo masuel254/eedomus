@@ -931,12 +931,13 @@
         '<div class="gc-btns"><button class="act' + (go2 ? ' on' : '') + '" data-garmark="open">Elle est ouverte</button><button class="act' + (GAR && !go2 ? ' on' : '') + '" data-garmark="closed">Elle est fermée</button></div></div>';
     }
     // Journal
-    h += '<div class="lbl" style="margin-left:4px">3 derniers jours</div>';
+    var nDays = kind === 'doors' ? '7' : '3';
+    h += '<div class="lbl" style="margin-left:4px">' + nDays + ' derniers jours</div>';
     if (!d) h += '<p class="muted">Lecture de l\'historique eedomus…</p>';
     else {
       var evs = d.events.filter(function (e) { return !(kind === 'doors' && /en attente/i.test(e.text)); });
       if (d.partial) h += '<p class="muted">eedomus n’a pas tout envoyé, nouvel essai dans quelques secondes…</p>';
-      else if (!evs.length) h += '<p class="muted">Aucun changement sur les 3 derniers jours.</p>';
+      else if (!evs.length) h += '<p class="muted">Aucun changement sur les ' + nDays + ' derniers jours.</p>';
       var cur = '';
       evs.forEach(function (e) {
         var dl = dayLabel(e.date); if (dl !== cur) { if (cur) h += '</div>'; h += '<div class="lday">' + esc(dl) + '</div><div class="card2 flat logs">'; cur = dl; }
@@ -2191,7 +2192,28 @@
     var pools = others.filter(function (it) { return /^iaqua-/.test(it.type); }), rest = others.filter(function (it) { return !/^iaqua-/.test(it.type); });
     h += pools.map(rowHTML).join('');
     if (rest.length) h += '<div class="card2 flat rs-list">' + rest.map(rowHTML).join('') + '</div>';
+    h += doorHistHTML(r);
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
+  }
+  // Historique des ouvertures / fermetures des portes de la pièce (Cellier, Entrée, Garage) : journal « portes » du serveur, 7 jours
+  function doorHistHTML(r) {
+    var ids = r.items.filter(function (it) { return CFG.status.doors.indexOf(it.id) >= 0 || it.id === CFG.dock.garage; }).map(function (it) { return String(it.id); });
+    if (!ids.length) return '';
+    loadLogs('doors', true);
+    var L = LOGS.doors, d = L && L.data, h = '<div class="lbl" style="margin:14px 0 6px 4px">Historique · ouvertures et fermetures</div>';
+    if (!d) return h + '<p class="muted">Lecture de l\'historique eedomus…</p>';
+    var evs = d.events.filter(function (e) { return ids.indexOf(String(e.id)) >= 0 && !/en attente/i.test(e.text); });
+    if (!evs.length) return h + '<p class="muted">Aucune ouverture sur les 7 derniers jours.</p>';
+    var cur = '', out = '';
+    evs.slice(0, 60).forEach(function (e) {
+      var dl = dayLabel(e.date), dt = new Date(e.date.replace(' ', 'T')), isGar = String(e.id) === String(CFG.dock.garage);
+      var open = /ouvert|ouverture/i.test(e.text), stop = /stop|arr[eê]t/i.test(e.text);
+      if (dl !== cur) { if (cur) out += '</div>'; cur = dl; out += '<div class="dh-day">' + esc(dl) + (/^(Aujourd|Hier)/.test(dl) ? ' · ' + dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) : '') + '</div><div class="card2 flat rs-list">'; }
+      var lab = isGar ? (stop ? 'Arrêt demandé' : 'Commande ouvrir / fermer') : (open ? 'Ouverte' : /ferm/i.test(e.text) ? 'Fermée' : e.text);
+      out += '<div class="row dh-row"><span class="ic' + (open ? ' warnc' : '') + '">' + icon(isGar ? 'garage' : 'door') + '</span><span><b>' + esc(lab) + '</b>' + (ids.length > 1 ? '<small>' + esc(e.name) + '</small>' : '') + '</span><span class="dh-t">' + dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + '</span></div>';
+    });
+    return h + out + '</div>' + (ids.some(function (i) { return i === String(CFG.dock.garage); }) ? '<p class="muted" style="margin:6px 4px">La porte de garage n’a pas de capteur : on voit les commandes envoyées.</p>' : '') +
+      (evs.length > 60 ? '<p class="muted" style="margin:6px 4px">' + evs.length + ' changements, les 60 derniers sont affichés.</p>' : '') + '<button class="act" style="margin:8px 0 0;width:100%" data-logs="doors">Journal de toutes les portes ›</button>';
   }
   function roomsHTML() {
     return CFG.groups.map(function (g) {
