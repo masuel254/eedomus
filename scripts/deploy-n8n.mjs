@@ -566,6 +566,8 @@ async function grdfSync(force) {
   const G = SD.grdf; if (!G || !G.user || !G.pass) return;
   SD.gasReal = SD.gasReal || {};
   const P = parisParts(), today = P.year + '-' + P.month + '-' + P.day;
+  // lecture demandée depuis l'appli : faite ici par la minuterie (une requête longue de l'appli pourrait voir sa mémoire écrasée)
+  if (!force && G.due && !(G.syncAt > Date.now() - 60000)) { G.due = false; force = true; }
   if (!force) {
     const y = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - 86400000).toISOString().slice(0, 10).replace(/-/g, '');
     if (G.lastDay && G.lastDay >= y) return; // la veille est déjà là
@@ -2399,13 +2401,13 @@ try {
       if (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(u) || u.length > 120) return reply(400, { ok: false, error: 'bad_user', detail: 'adresse e-mail illisible' });
       if (pw.length < 4 || pw.length > 200) return reply(400, { ok: false, error: 'bad_pass', detail: 'mot de passe vide' });
       const same = SD.grdf.user === u && SD.grdf.pass === pw;
-      if (!same) { SD.grdf = { user: u, pass: pw, at: Date.now(), calls: SD.grdf.calls || [] }; if (!body.quiet) await grdfSync(true); }
+      if (!same) { SD.grdf = { user: u, pass: pw, at: Date.now(), calls: SD.grdf.calls || [], due: !body.quiet }; }
     }
-    if (body.sync && SD.grdf.user && !(SD.grdf.syncAt > Date.now() - 600000)) await grdfSync(true); // « Mettre à jour maintenant » : pas plus d'une fois toutes les 10 min
+    if (body.sync && SD.grdf.user && !(SD.grdf.syncAt > Date.now() - 300000)) SD.grdf.due = true; // « Mettre à jour maintenant » : lu dans les 30 s, pas plus d'une fois toutes les 5 min
     const G = SD.grdf;
     if (!G.user) return reply(200, { ok: true, configured: false });
     const mask = G.user.replace(/^(.)[^@]*(@.*)$/, '$1…$2');
-    return reply(200, { ok: !G.err, configured: true, user: mask, err: G.err || null, last: G.lastDay ? G.lastDay.replace(/^(....)(..)(..)$/, '$3/$2/$1') : null, syncAt: G.syncAt || null, got: G.got || 0, detail: G.err || null });
+    return reply(200, { ok: !G.err, configured: true, user: mask, err: G.err || null, last: G.lastDay ? G.lastDay.replace(/^(....)(..)(..)$/, '$3/$2/$1') : null, syncAt: G.syncAt || null, got: G.got || 0, due: !!G.due, detail: G.err || null });
   }
   if (body.action === 'gas.real') {
     SD.gasReal = SD.gasReal || {};
