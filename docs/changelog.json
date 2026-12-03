@@ -1,7 +1,16 @@
 {
-  "version": "2.102.5",
+  "version": "2.102.6",
   "date": "2026-12-03",
   "releases": [
+    {
+      "version": "2.102.6",
+      "date": "2026-12-03",
+      "time": "20:43",
+      "title": "Relevés de gaz : enregistrement vérifié",
+      "changes": [
+        "Après un enregistrement de relevés de gaz (capture ou fichier), l'appli vérifie 40 s plus tard que le serveur les a bien gardés et les renvoie sinon ; l'écran se met à jour tout seul."
+      ]
+    },
     {
       "version": "2.102.5",
       "date": "2026-12-03",
@@ -3029,5 +3038,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:39"
+  "time": "20:43"
 }

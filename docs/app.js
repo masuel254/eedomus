@@ -3484,7 +3484,9 @@
           else pts.forEach(function (p) { if (p[1] < 2000) days[p[0]] = p[1]; });
         });
         if (!per.length && !Object.keys(days).length) return toast('Fichier GRDF non reconnu', true);
-        return api({ action: 'gas.real', periods: per.length ? per : undefined, days: days }).then(function () {
+        var gb = { action: 'gas.real', periods: per.length ? per : undefined, days: days };
+        return api(gb).then(function () {
+          if (Object.keys(days).length) gasCheckLater({ action: 'gas.real', days: days }, 0);
           toast((per.length ? per.length + ' relevés' : Object.keys(days).length + ' jours') + ' de gaz importés');
           if (COST) costLoad().catch(function () {});
         });
@@ -3538,6 +3540,17 @@
     return { monthly: monthly, rows: out };
   }
   var GSHOT = null;
+  // le serveur peut perdre un enregistrement si deux de ses tâches se chevauchent : on vérifie 40 s après, et on renvoie s'il manque quelque chose
+  function gasCheckLater(body, n) {
+    setTimeout(function () {
+      api({ action: 'cost' }).then(function (j) {
+        var have = (j.cfg && (body.months ? j.cfg.gasMonths : j.cfg.gasReal)) || {}, src = body.months || body.days;
+        var miss = Object.keys(src).filter(function (k) { return have[k] == null || Math.abs(have[k] - src[k]) > 0.5; });
+        if (!miss.length) { if (COST) { COST.data = j; try { localStorage.setItem('maison-cost', JSON.stringify(j)); } catch (e) {} if (sheet.dataset.view === 'cost') renderCost(); } return; }
+        if (n < 2) api(body).then(function () { gasCheckLater(body, n + 1); }).catch(function () {});
+      }).catch(function () {});
+    }, 40000);
+  }
   function gasShot(file) {
     toast('Lecture de la capture… (quelques secondes)');
     Promise.all([ocrLib(), ocrPrep(file)]).then(function (a) {
@@ -3569,8 +3582,10 @@
       var vals = {}, bad = false;
       d.querySelectorAll('[data-gsi]').forEach(function (inp) { var x = P.rows[+inp.dataset.gsi], v = inp.value.trim(); if (v === '') return; if (!/^[0-9]+([.,][0-9]+)?$/.test(v)) bad = true; vals[x.k] = parseFloat(v.replace(',', '.')); });
       if (bad) return toast('Un chiffre n’est pas valide', true);
-      api(P.monthly ? { action: 'gas.real', months: vals } : { action: 'gas.real', days: vals }).then(function () {
+      var body = P.monthly ? { action: 'gas.real', months: vals } : { action: 'gas.real', days: vals };
+      api(body).then(function () {
         d.remove(); GSHOT = null; toast(Object.keys(vals).length + (P.monthly ? ' mois' : ' jours') + ' de gaz enregistrés'); if (COST) costLoad().catch(function () {});
+        gasCheckLater(body, 0);
       }).catch(function () { toast('Enregistrement impossible, réessaie', true); });
     });
   }
