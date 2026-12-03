@@ -1554,3 +1554,17 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .dh-day{font-size:12px;font-weight:600;color:var(--mu);margin:10px 0 4px 4px;text-transform:none}
 .row .ic.warnc{background:rgba(244,184,96,.18);color:var(--amber)}
 .dh-row .dh-t{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}
+/* compte GRDF (mise à jour automatique du gaz) */
+.gr-form{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:10px;padding-top:10px;border-top:1px solid var(--line,rgba(255,255,255,.08))}
+.gr-form small{color:var(--mu);font-size:12.5px;line-height:1.35}
+.gr-form input{width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line,rgba(255,255,255,.12));background:var(--s2);color:inherit;font:inherit;font-size:16px}
+.gi-more{margin:6px 4px 0}
+.gi-more summary{color:var(--mu);font-size:13px;cursor:pointer;padding:6px 0}
+.en-card.gasimp.grc{flex-wrap:wrap;align-items:flex-start}
+.gasimp.grc>div:first-child{flex:1 1 0;min-width:0}
+.gasimp.grc>.gi-b,.gasimp.grc>.gr-form{flex:1 1 100%}
+.gasimp.grc .gi-b{grid-template-columns:1fr 1fr}
+.gasimp.grc .gi-b .act{display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:normal}
+.gasimp.grc .gi-b .act svg.i{width:15px;height:15px;flex:none}
+.gi-more .en-card{margin-top:4px}
+.gasimp.grc .gr-form .gi-b{grid-template-columns:1fr}

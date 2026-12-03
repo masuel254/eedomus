@@ -517,6 +517,82 @@ async function linkySync(force) {
   pts.forEach((p) => { if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p[0]) && isFinite(p[1])) L.days[p[0].slice(0, 10).replace(/-/g, '')] = Math.round(p[1] / (p[2] === 'kWh' ? 1 : 1000) * 1000) / 1000; });
   const ks = Object.keys(L.days).sort(); L.last = ks.length ? ks[ks.length - 1].replace(/^(....)(..)(..)$/, '$3/$2/$1') : null; L.err = null;
 }
+// ---- Gaz (GRDF) : consommation de chaque jour, lue chaque jour sur l'espace client GRDF avec le compte du propriétaire ----
+// Identifiant et mot de passe saisis dans l'appli (Réglages), gardés ici seulement (jamais renvoyés à l'appli, jamais dans le dépôt).
+// Même prudence que le Linky : aucun appel si la veille est déjà connue ; sinon un essai à 10h05, 14h05 et 19h05, 3 au plus par jour.
+async function grdfHttp(jar, method, url, body) {
+  for (let i = 0; i < 12; i++) {
+    const hd = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Cookie: Object.keys(jar).map((k) => k + '=' + jar[k]).join('; ') };
+    if (body) { hd['Content-Type'] = 'application/json'; hd.Accept = 'application/json; okta-version=1.0.0'; }
+    const r = await helpers.httpRequest({ method, url, body: body || undefined, headers: hd, json: false, returnFullResponse: true, ignoreHttpStatusErrors: true, disableFollowRedirect: true, timeout: 30000 });
+    [].concat((r.headers && r.headers['set-cookie']) || []).forEach((c) => { const m = String(c).match(/^([^=;]+)=([^;]*)/); if (m) jar[m[1].trim()] = m[2]; });
+    const loc = r.headers && r.headers.location, st = r.statusCode;
+    if (st >= 300 && st < 400 && loc) {
+      url = /^https?:/.test(loc) ? loc : (url.match(/^https?:[/][/][^/]+/) || [''])[0] + (loc.charAt(0) === '/' ? '' : '/') + loc;
+      method = 'GET'; body = null; continue;
+    }
+    const txt = typeof r.body === 'string' ? r.body : Buffer.isBuffer(r.body) ? r.body.toString('utf8') : JSON.stringify(r.body);
+    return { status: st, text: txt, url, type: String((r.headers && r.headers['content-type']) || '') };
+  }
+  throw new Error('trop de redirections');
+}
+async function grdfLogin(G) {
+  const jar = {};
+  const s = await grdfHttp(jar, 'GET', 'https://monespace.grdf.fr/');
+  const m = s.text.match(/"stateToken"[ ]*:[ ]*"([^"]+)"/);
+  if (!m) throw new Error('page de connexion GRDF illisible (' + s.status + ')');
+  const st = m[1].split(String.fromCharCode(92) + 'x2D').join('-');
+  jar.ln = G.user;
+  const a = await grdfHttp(jar, 'POST', 'https://connexion.grdf.fr/idp/idx/identify', JSON.stringify({ identifier: G.user, stateHandle: st }));
+  if (a.status !== 200) throw new Error('identifiant refusé par GRDF (' + a.status + ')');
+  let ja = {}; try { ja = JSON.parse(a.text); } catch (e) {}
+  const b = await grdfHttp(jar, 'POST', 'https://connexion.grdf.fr/idp/idx/challenge/answer', JSON.stringify({ credentials: { passcode: G.pass }, stateHandle: ja.stateHandle }));
+  let jb = {}; try { jb = JSON.parse(b.text); } catch (e) {}
+  if (b.status !== 200 || !jb.success || !jb.success.href) {
+    const msg = ((jb.messages && jb.messages.value) || []).map((x) => x.message).join(' ');
+    throw new Error(b.status === 401 || /password|mot de passe|authentication failed/i.test(msg) ? 'identifiant ou mot de passe refusé par GRDF' : 'connexion GRDF refusée (' + b.status + (msg ? ' : ' + msg.slice(0, 80) : '') + ')');
+  }
+  const c = await grdfHttp(jar, 'GET', jb.success.href);
+  if (c.status !== 200) throw new Error('connexion GRDF inachevée (' + c.status + ')');
+  return jar;
+}
+async function grdfApi(jar, path) {
+  const r = await grdfHttp(jar, 'GET', 'https://monespace.grdf.fr/api' + path);
+  if (r.status === 429) throw new Error('GRDF limite les demandes, essai suivant plus tard');
+  if (r.status !== 200 || /text[/]html/.test(r.type)) throw new Error('réponse GRDF inattendue (' + r.status + ')');
+  return JSON.parse(r.text);
+}
+async function grdfSync(force) {
+  const G = SD.grdf; if (!G || !G.user || !G.pass) return;
+  SD.gasReal = SD.gasReal || {};
+  const P = parisParts(), today = P.year + '-' + P.month + '-' + P.day;
+  if (!force) {
+    const y = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+    if (G.lastDay && G.lastDay >= y) return; // la veille est déjà là
+    if (!((P.hour === '10' || P.hour === '14' || P.hour === '19') && P.minute === '05' && new Date().getSeconds() < 30)) return;
+    const slot = today + ' ' + P.hour;
+    if (G.trySlot === slot) return;
+    G.trySlot = slot;
+  }
+  G.calls = (G.calls || []).filter((t) => t > Date.now() - 86400000);
+  if (G.calls.length >= 5) { G.err = 'trop d’essais aujourd’hui, attente du lendemain'; return; }
+  G.calls.push(Date.now()); G.syncAt = Date.now();
+  try {
+    const jar = await grdfLogin(G);
+    if (!G.pce) { const L = await grdfApi(jar, '/e-conso/pce?details=false'); const p = [].concat(L || [])[0]; if (!p || !p.idObject) throw new Error('aucun compteur gaz sur ce compte'); G.pce = String(p.idObject); }
+    const back = G.lastDay ? 14 : 60;
+    const from = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - back * 86400000).toISOString().slice(0, 10);
+    const j = await grdfApi(jar, '/e-conso/pce/consommation/informatives?dateDebut=' + from + '&dateFin=' + today + '&pceList%5B%5D=' + encodeURIComponent(G.pce));
+    const rel = ((j && j[G.pce]) || {}).releves || [];
+    let n = 0;
+    rel.forEach((x) => {
+      const d = String(x.journeeGaziere || x.dateFinReleve || '').slice(0, 10), v = Number(x.energieConsomme);
+      if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d) && x.energieConsomme != null && isFinite(v) && v >= 0 && v < 2000) { const k = d.replace(/-/g, ''); SD.gasReal[k] = Math.round(v * 10) / 10; n++; if (!G.lastDay || k > G.lastDay) G.lastDay = k; }
+    });
+    if (n) SD.gasAt = Date.now();
+    G.err = null; G.ok = Date.now(); G.got = n;
+  } catch (e) { G.err = String((e && e.message) || e).slice(0, 140); }
+}
 async function boilerWatch() {
   const W = SD.boilerW = SD.boilerW || {};
   if (W.checkAt && W.checkAt > Date.now() - 120000) return; // toutes les 2 min (Netatmo limite les appels)
@@ -2256,6 +2332,7 @@ try {
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
     try { await linkySync(false); } catch (e) {}
+    try { await grdfSync(false); } catch (e) {}
     let gu = null; try { gu = await garageCamDue(); } catch (e) {}
     return (gu ? [{ json: { garageUrl: gu } }] : []).concat(OUT_PUSH); // aucune réponse HTTP à envoyer
   }
@@ -2313,6 +2390,23 @@ try {
     return reply(200, { ok: true, configured: !!R.key, from: R.from || null, to: R.to || null, last: R.last || null, lastBack: R.lastBack || null, err: R.err || null, cfg: CFG.route });
   }
   // ---- Gaz réel (relevés GRDF Gazpar, saisis ou importés) : kWh par jour ----
+  // ---- Compte GRDF (gaz) : saisi dans l'appli ; le mot de passe n'est jamais renvoyé ----
+  if (body.action === 'gas.account') {
+    SD.grdf = SD.grdf || {};
+    if (body.clear) { SD.grdf = {}; return reply(200, { ok: true, configured: false }); }
+    if (body.user != null || body.pass != null) {
+      const u = String(body.user || '').trim(), pw = String(body.pass || '');
+      if (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(u) || u.length > 120) return reply(400, { ok: false, error: 'bad_user', detail: 'adresse e-mail illisible' });
+      if (pw.length < 4 || pw.length > 200) return reply(400, { ok: false, error: 'bad_pass', detail: 'mot de passe vide' });
+      const same = SD.grdf.user === u && SD.grdf.pass === pw;
+      if (!same) { SD.grdf = { user: u, pass: pw, at: Date.now(), calls: SD.grdf.calls || [] }; if (!body.quiet) await grdfSync(true); }
+    }
+    if (body.sync && SD.grdf.user && !(SD.grdf.syncAt > Date.now() - 600000)) await grdfSync(true); // « Mettre à jour maintenant » : pas plus d'une fois toutes les 10 min
+    const G = SD.grdf;
+    if (!G.user) return reply(200, { ok: true, configured: false });
+    const mask = G.user.replace(/^(.)[^@]*(@.*)$/, '$1…$2');
+    return reply(200, { ok: !G.err, configured: true, user: mask, err: G.err || null, last: G.lastDay ? G.lastDay.replace(/^(....)(..)(..)$/, '$3/$2/$1') : null, syncAt: G.syncAt || null, got: G.got || 0, detail: G.err || null });
+  }
   if (body.action === 'gas.real') {
     SD.gasReal = SD.gasReal || {};
     if (body.days || body.months || body.periods) SD.gasAt = Date.now(); // date de la dernière mise à jour des relevés gaz
@@ -2411,7 +2505,7 @@ try {
     const calib = costCalibrate();
     const elec = {};
     if (CFG.tu) Object.keys(CFG.tu.devices).forEach((k) => { const s = enSeries(k); const o = {}; s.days.forEach((x) => { o[x.k] = x.kwh; }); elec[k] = { days: o, since: s.since }; });
-    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], gasAt: SD.gasAt || null, linkySyncAt: (SD.linky && SD.linky.syncAt) || null, linkyLast: (SD.linky && SD.linky.last) || null, elecContract: C.elecContract || null, prev: C.prev || null },
+    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], gasAt: SD.gasAt || null, linkySyncAt: (SD.linky && SD.linky.syncAt) || null, linkyLast: (SD.linky && SD.linky.last) || null, grdfAuto: !!(SD.grdf && SD.grdf.user), grdfLast: (SD.grdf && SD.grdf.lastDay) || null, grdfErr: (SD.grdf && SD.grdf.err) || null, grdfSyncAt: (SD.grdf && SD.grdf.syncAt) || null, elecContract: C.elecContract || null, prev: C.prev || null },
       water: CFG.qd ? { days: SD.water ? SD.water.d : {}, err: waterErr } : null, calib, gas: { days: SD.gas ? SD.gas.d : {}, err: gasErr }, elec });
   }
   // ---- Notifications ----

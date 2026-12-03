@@ -3744,9 +3744,21 @@
     var whenAt = function (t) { if (!t) return ''; var d = new Date(t); return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' à ' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0'); };
     // électricité : rien à faire, le compteur Linky (Enedis) est lu automatiquement chaque jour
     h += '<div class="lbl">Relevés des compteurs</div><div class="en-card gasimp"><div><b>Électricité · compteur Linky</b><small>' + 'Mise à jour automatique chaque jour (Enedis)' + (D.cfg.linkyLast ? '<br>Dernier jour reçu : <b>' + esc(D.cfg.linkyLast) + '</b>' : '') + (D.cfg.linkySyncAt ? '<br>Dernière lecture le ' + whenAt(D.cfg.linkySyncAt) : '') + '</small></div><span class="pill2 ok">Auto</span></div>';
-    h += '<div class="en-card gasimp"><div><b>Relevés de gaz GRDF</b><small>' + (GDl ? 'Dernier jour relevé : <b>' + dFr(GDl) + '</b><br>' : '') + (GPn ? 'Relevés par quinzaine jusqu’au ' + dFr(GPl) + '<br>' : 'Aucun relevé importé<br>') + (D.cfg.gasAt ? 'Mis à jour le ' + whenAt(D.cfg.gasAt) : '') + '</small></div>' +
-      '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label><label class="act">' + icon('cam') + 'Lire une capture<input type="file" id="gasshot" accept="image/*" hidden></label><button class="act" data-gasman>' + icon('pen') + 'Saisir à la main</button></div></div>' +
-      '<p class="note-q">Gaz : pas de mise à jour automatique possible. Une fois par mois : « Ouvrir mon espace GRDF » (l’iPhone propose ton identifiant et ton mot de passe enregistrés), Ma consommation › télécharger « Données facturantes », ou faire une capture de la vue « Tableau » et « Lire une capture ». Puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
+    var GA = D.cfg.grdfAuto, manBtns = '<div class="gi-b"><a class="act" href="https://monespace.grdf.fr/" target="_blank" rel="noopener">Ouvrir mon espace GRDF</a><label class="act">' + icon('down') + 'Importer le fichier<input type="file" id="gasfile" accept=".xlsx,.xls,.csv" hidden></label><label class="act">' + icon('cam') + 'Lire une capture<input type="file" id="gasshot" accept="image/*" hidden></label><button class="act" data-gasman>' + icon('pen') + 'Saisir à la main</button></div>';
+    try { var GL = JSON.parse(store.get('maison.grdf') || 'null'); if (!GA && GL && GL.user && !grdfResent) { grdfResent = true; api({ action: 'gas.account', user: GL.user, pass: GL.pass, quiet: true }).catch(function () {}); } } catch (e) {} // compte perdu côté serveur : l'iPhone le renvoie
+    if (GA && !grdfEdit) {
+      var gErr = D.cfg.grdfErr;
+      h += '<div class="en-card gasimp grc"><div><b>Gaz · compteur GRDF</b><small>Mise à jour automatique chaque jour (espace GRDF)' + (GDl ? '<br>Dernier jour reçu : <b>' + dFr(GDl) + '</b>' : '') + (D.cfg.grdfSyncAt ? '<br>Dernière lecture le ' + whenAt(D.cfg.grdfSyncAt) : '') + (gErr ? '<br><span class="bad">GRDF répond : ' + esc(gErr) + '</span>' : '') + '</small></div><span class="pill2 ' + (gErr ? 'warn' : 'ok') + '">' + (gErr ? 'À vérifier' : 'Auto') + '</span>' +
+        '<div class="gi-b"><button class="act" data-grdf-sync>' + icon('down') + 'Mettre à jour maintenant</button><button class="act" data-grdf-edit>' + icon('pen') + 'Changer le compte</button></div></div>' +
+        '<details class="gi-more"><summary>Autres façons d’ajouter des relevés</summary><div class="en-card gasimp grc">' + manBtns + '</div></details>';
+    } else {
+      h += '<div class="en-card gasimp grc"><div><b>Relevés de gaz GRDF</b><small>' + (GDl ? 'Dernier jour relevé : <b>' + dFr(GDl) + '</b><br>' : '') + (GPn ? 'Relevés par quinzaine jusqu’au ' + dFr(GPl) + '<br>' : 'Aucun relevé importé<br>') + (D.cfg.gasAt ? 'Mis à jour le ' + whenAt(D.cfg.gasAt) : '') + '</small></div>' +
+        '<form class="gr-form" data-grdf-form onsubmit="return false"><b>Mise à jour automatique</b><small>Indique le compte de ton espace GRDF : le serveur de la maison lira ta consommation chaque jour. Le mot de passe reste sur ton serveur et sur ton iPhone, il n’est jamais affiché ni publié.</small>' +
+        '<input id="gr-user" type="email" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Adresse e-mail du compte GRDF">' +
+        '<input id="gr-pass" type="password" name="password" autocomplete="current-password" placeholder="Mot de passe GRDF">' +
+        '<span class="gi-b"><button class="act on" data-grdf-save>Relier mon compte GRDF</button>' + (GA ? '<button class="act" data-grdf-cancel>Annuler</button>' : '') + '</span></form>' + manBtns + '</div>' +
+        '<p class="note-q">Sans compte relié : une fois par mois, « Ouvrir mon espace GRDF », Ma consommation › télécharger « Données facturantes », ou faire une capture de la vue « Tableau » et « Lire une capture ». Puis revenir ici et « Importer le fichier » (dossier Téléchargements).</p>';
+    }
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   // Écran « Autres appareils » : liste réglable, consommation et coût par an
@@ -4127,7 +4139,7 @@
     return h + '</div>';
   }
   // ---------- Compteur Linky (Enedis) : clé collée ici, gardée aussi sur l'iPhone et renvoyée si le serveur l'a perdue ----------
-  var LINKY = null, linkyAsk = 0, linkyEdit = false;
+  var LINKY = null, linkyAsk = 0, linkyEdit = false, grdfEdit = false, grdfResent = false;
   function linkyHTML() {
     if (!LINKY && Date.now() - linkyAsk > 60000) {
       linkyAsk = Date.now();
@@ -4666,6 +4678,23 @@
       b.textContent = 'Chargement HD…';
       return api({ action: 'im.playback', cam: REC.cam, begin: P.imou.begin, end: P.imou.end }).then(function (j) { if (REC && REC.play === P) go(j.url); })
         .catch(function () { toast('HD indisponible pour le moment', true); renderRec(); });
+    }
+    if (e.target.closest('[data-grdf-edit]')) { grdfEdit = true; return renderCost(); }
+    if (e.target.closest('[data-grdf-cancel]')) { grdfEdit = false; return renderCost(); }
+    if (e.target.closest('[data-grdf-sync]')) {
+      toast('Lecture de ton espace GRDF…');
+      return api({ action: 'gas.account', sync: true }).then(function (j) { toast(j.err ? 'GRDF répond : ' + j.err : 'Gaz à jour' + (j.last ? ' jusqu’au ' + j.last : ''), !!j.err); if (COST) costLoad().catch(function () {}); }).catch(function (er) { toast('GRDF ne répond pas : ' + ((er && er.detail) || 'réessaie plus tard'), true); });
+    }
+    if (e.target.closest('[data-grdf-save]')) {
+      var gu = ((document.getElementById('gr-user') || {}).value || '').trim(), gp = (document.getElementById('gr-pass') || {}).value || '';
+      if (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(gu)) return toast('Indique l’adresse e-mail de ton compte GRDF', true);
+      if (gp.length < 4) return toast('Indique ton mot de passe GRDF', true);
+      toast('Connexion à ton espace GRDF…');
+      return api({ action: 'gas.account', user: gu, pass: gp }).then(function (j) {
+        if (j.err) return toast('GRDF refuse : ' + j.err, true);
+        store.set('maison.grdf', JSON.stringify({ user: gu, pass: gp })); grdfEdit = false; grdfResent = true;
+        toast('Compte GRDF relié' + (j.got ? ', ' + j.got + ' jours de gaz reçus' : '') + ' !'); if (COST) costLoad().catch(function () {});
+      }).catch(function (er) { toast('Refusé : ' + ((er && er.detail) || (er && er.message) || 'vérifie l’adresse et le mot de passe'), true); });
     }
     if (e.target.closest('[data-linky-edit]')) { linkyEdit = true; return renderSettings(); }
     if (e.target.closest('[data-linky-save]')) {
