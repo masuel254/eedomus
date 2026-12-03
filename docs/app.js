@@ -3421,7 +3421,9 @@
     var dk = function (d) { return ymdK(d); };
     if (tab === 'day') {
       var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() + off); days = [dk(d)];
-      title = off === 0 ? "Aujourd'hui" : off === -1 ? 'Hier' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      // « Hier · mercredi 2 décembre » : le jour et la date restent visibles
+      var dl = d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+      title = off === 0 ? "Aujourd'hui · " + dl : off === -1 ? 'Hier · ' + dl : dl;
     } else if (tab === 'week') {
       for (var i = 6; i >= 0; i--) { var w = new Date(t.getFullYear(), t.getMonth(), t.getDate() + off * 7 - i); days.push(dk(w)); groups.push({ label: 'LMMJVSD'.charAt((w.getDay() + 6) % 7), days: [dk(w)] }); }
       var a0 = new Date(+days[0].slice(0, 4), +days[0].slice(4, 6) - 1, +days[0].slice(6, 8));
