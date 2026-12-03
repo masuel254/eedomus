@@ -283,7 +283,8 @@ async function nt(method, path, params, retry) {
     else { opts.url = 'https://api.netatmo.com/api/' + path; opts.body = qs; opts.headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8'; }
     const out = parse(await helpers.httpRequest(opts)); svcMark('netatmo', true); return out;
   } catch (e) {
-    const st = e.httpCode || (e.response && e.response.status) || (e.cause && e.cause.status);
+    // code HTTP : selon la version de n8n il est dans httpCode, response, cause… ou seulement dans le message (« status code 403 »)
+    const st = e.httpCode || (e.response && e.response.status) || (e.cause && e.cause.status) || ((/status code ([0-9]{3})/.exec(String(e.message || '')) || [])[1]);
     // jeton refusé (une autre exécution a pu le renouveler entre-temps, ce qui l'invalide) : nouveau jeton, jusqu'à 2 fois
     if ((retry || 0) < 2 && (String(st) === '403' || String(st) === '401')) { SD.nt.access = null; SD.nt.exp = 0; if (retry) await new Promise((ok) => setTimeout(ok, 1200)); await ntToken(true); return nt(method, path, params, (retry || 0) + 1); }
     svcMark('netatmo', false);

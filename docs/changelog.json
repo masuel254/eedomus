@@ -1,7 +1,16 @@
 {
-  "version": "2.102.3",
+  "version": "2.102.4",
   "date": "2026-12-03",
   "releases": [
+    {
+      "version": "2.102.4",
+      "date": "2026-12-03",
+      "time": "13:42",
+      "title": "Netatmo : reconnexion automatique",
+      "changes": [
+        "Quand Netatmo refuse le jeton d'accès, le serveur en demande un nouveau tout seul (le refus n'était pas toujours reconnu)."
+      ]
+    },
     {
       "version": "2.102.3",
       "date": "2026-12-03",
@@ -3011,5 +3020,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:37"
+  "time": "13:42"
 }
