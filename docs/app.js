@@ -3346,7 +3346,7 @@
   }
   function openCost() {
     var cached = null; try { cached = JSON.parse(localStorage.getItem('maison-cost') || 'null'); } catch (e) {}
-    COST = { tab: 'month', off: 0, data: cached, loading: true };
+    COST = { tab: 'day', off: 0, data: cached, loading: true };
     sheet.scrollTop = 0; openSheet('cost'); costLoad().catch(function () {});
   }
   // Valeurs par jour (AAAAMMJJ) pour chaque poste, en kWh et en €
