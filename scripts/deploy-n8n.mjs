@@ -2190,7 +2190,7 @@ async function netatmo(b) {
     catch (e) { types = ['temperature']; rows = await read('temperature'); }
     // Pièce du thermostat : % de chauffe = temps de marche de la chaudière (sum_boiler_on, en secondes par intervalle)
     const th = (H.heat.therm || []).find((t) => String(t.room) === String(room.id));
-    let heatSrc = 'room';
+    let heatSrc = 'room', heatMissing = !!(th && th.bridge);
     if (th && th.bridge) {
       try {
         const g = await nt('GET', 'getmeasure', { device_id: th.bridge, module_id: th.id, scale: R[1], type: 'sum_boiler_on', date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
@@ -2200,7 +2200,7 @@ async function netatmo(b) {
         else if (bd && typeof bd === 'object') Object.keys(bd).forEach((ts) => { on[Number(ts)] = bd[ts][0]; });
         const keys = Object.keys(on).map(Number);
         if (keys.length) {
-          heatSrc = 'boiler';
+          heatSrc = 'boiler'; heatMissing = false;
           rows.forEach((r) => {
             // valeur la plus proche dans le temps (les horodatages des deux mesures ne tombent pas exactement pareil)
             let best = null, bd2 = Infinity; keys.forEach((k) => { const d = Math.abs(k - r[0]); if (d < bd2) { bd2 = d; best = k; } });
@@ -2209,8 +2209,9 @@ async function netatmo(b) {
         }
       } catch (e) { /* mesure chaudière indisponible */ }
     }
-    const data = { ok: true, room: room.id, range: b.range, begin, end, types, heatSrc, rows };
-    SD.ntGraph[key] = { at: Date.now(), data };
+    // chaudière illisible (Netatmo a refusé cette demande) : courbe sans barres de chauffe, gardée 30 s seulement pour réessayer vite
+    const data = { ok: true, room: room.id, range: b.range, begin, end, types, heatSrc, heatMissing, rows };
+    SD.ntGraph[key] = { at: heatMissing ? Date.now() - 270000 : Date.now(), data };
     Object.keys(SD.ntGraph).forEach((k) => { if (SD.ntGraph[k].at < Date.now() - 1800000) delete SD.ntGraph[k]; });
     return graphLive(data, room.id, b);
   }

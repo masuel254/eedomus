@@ -1,7 +1,17 @@
 {
-  "version": "2.105.2",
+  "version": "2.105.3",
   "date": "2026-12-04",
   "releases": [
+    {
+      "version": "2.105.3",
+      "date": "2026-12-04",
+      "time": "10:49",
+      "title": "Barres de chauffe sur 1 jour",
+      "changes": [
+        "Courbe d'une pièce : les barres de chauffe ne disparaissent plus sur 1 jour quand Netatmo tarde à donner le temps de marche de la chaudière.",
+        "L'appli garde les barres déjà connues et redemande toute seule quelques secondes plus tard."
+      ]
+    },
     {
       "version": "2.105.2",
       "date": "2026-12-04",
@@ -3088,5 +3098,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "00:15"
+  "time": "10:49"
 }

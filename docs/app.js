@@ -1161,6 +1161,17 @@
     ks.slice(40).forEach(function (x) { delete GRC[x]; });
     try { localStorage.setItem('maison-gr', JSON.stringify(GRC)); } catch (e) {}
   }
+  // Netatmo n'a pas donné le temps de marche de la chaudière : on garde les barres de chauffe déjà connues (même heure à 15 min près)
+  function grKeepHeat(prev, j) {
+    if (!j || !j.heatMissing || !prev || !prev.rows) return j;
+    var old = prev.rows.filter(function (r) { return r[3] != null; });
+    if (!old.length) return j;
+    (j.rows || []).forEach(function (r) {
+      var best = null, bd = 901; old.forEach(function (o) { var dd = Math.abs(o[0] - r[0]); if (dd < bd) { bd = dd; best = o; } });
+      if (best) r[3] = best[3];
+    });
+    return j;
+  }
   function loadGraph() {
     if (!GR) return; var g = GR, want = g.room + '|' + g.range + '|' + g.end, ck = g.end ? null : g.room + '|' + g.range;
     var c = ck && GRC[ck];
@@ -1173,6 +1184,8 @@
     g.loading = !(c && Date.now() - c.at < 120000); renderGraph();
     if (!g.loading) return grPrefetch(g.room); // vue il y a moins de 2 min : rien à redemander
     api({ action: 'nt.roomgraph', room: g.room, range: g.range, end: g.end || undefined }).then(function (j) {
+      j = grKeepHeat(c && c.data, j);
+      if (j.heatMissing && (GR.hr = (GR.hr || 0) + 1) <= 3) setTimeout(function () { if (GR && GR.room + '|' + GR.range + '|' + GR.end === want && !sheet.hidden) { if (ck && GRC[ck]) GRC[ck].at = 0; loadGraph(); } }, 35000); // nouvel essai dans 35 s
       if (ck) grSave(ck, j);
       grPrefetch(g.room);
       if (!GR || GR.room + '|' + GR.range + '|' + GR.end !== want) return;
@@ -1187,7 +1200,7 @@
     (function next() {
       var r = todo.shift(); if (!r || !GR || GR.room !== room) { grPf = false; return; }
       if (GR.range === r) return next();
-      api({ action: 'nt.roomgraph', room: room, range: r }).then(function (j) { grSave(room + '|' + r, j); }).catch(function () {}).then(function () { setTimeout(next, 300); });
+      api({ action: 'nt.roomgraph', room: room, range: r }).then(function (j) { var pc = GRC[room + '|' + r]; grSave(room + '|' + r, grKeepHeat(pc && pc.data, j)); }).catch(function () {}).then(function () { setTimeout(next, 300); });
     })();
   }
   // Préchargement discret des courbes du jour de toutes les pièces (une à la fois)
@@ -1197,7 +1210,7 @@
     var ids = NT.rooms.map(function (x) { return String(x.id); }).filter(function (id) { var c = GRC[id + '|1d']; return !c || Date.now() - c.at > 600000; });
     (function next() {
       var id = ids.shift(); if (!id) { grPre = false; return hlPreload(); }
-      api({ action: 'nt.roomgraph', room: id, range: '1d' }).then(function (j) { grSave(id + '|1d', j); var cr = ntCurrentRoom(); if (cr && String(cr.id) === id && !busy() && sheet.hidden) render(); }).catch(function () {}).then(function () { setTimeout(next, 300); });
+      api({ action: 'nt.roomgraph', room: id, range: '1d' }).then(function (j) { var pc = GRC[id + '|1d']; grSave(id + '|1d', grKeepHeat(pc && pc.data, j)); var cr = ntCurrentRoom(); if (cr && String(cr.id) === id && !busy() && sheet.hidden) render(); }).catch(function () {}).then(function () { setTimeout(next, 300); });
     })();
   }
   // Courbe du moment : on ajoute la valeur en direct (celle de l'accueil) au bout de l'historique Netatmo, qui a souvent 30 à 60 min de retard
