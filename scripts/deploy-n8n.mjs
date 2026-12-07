@@ -704,13 +704,14 @@ async function returnWatch() {
     await pushNotify({ tag: 'heatret', title: 'Retour en mode Absent', body: 'Personne n’est rentré 3 h après la relance du chauffage : la maison repasse en Absent.' });
   }
 }
-// ---------------- Règles eedomus (site secure.eedomus.com, lecture seule) ----------------
+// ---------------- Règles eedomus (site secure.eedomus.com) ----------------
 // Compte saisi dans l'appli : l'iPhone n'envoie que l'identifiant et l'empreinte MD5 du mot de passe (ce qu'attend le site) ; jamais renvoyés.
 // Seules deux pages sont lues : la liste des règles et le détail d'une règle.
 async function ewHttp(jar, method, path, form) {
   const hd = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'X-Requested-With': 'XMLHttpRequest', Cookie: Object.keys(jar).map((k) => k + '=' + jar[k]).join('; ') };
   if (form) hd['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
-  const r = await helpers.httpRequest({ method, url: 'https://secure.eedomus.com/' + path, body: form || undefined, headers: hd, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, disableFollowRedirect: true, timeout: 30000 });
+  const go = () => helpers.httpRequest({ method, url: 'https://secure.eedomus.com/' + path, body: form || undefined, headers: hd, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, disableFollowRedirect: true, timeout: 30000 });
+  let r; try { r = await go(); } catch (e) { if (!/EAI_AGAIN|ECONNRESET|ETIMEDOUT/.test(String(e.message || e))) throw e; await new Promise((ok) => setTimeout(ok, 1500)); r = await go(); } // coupure réseau passagère du VPS
   [].concat((r.headers && r.headers['set-cookie']) || []).forEach((c) => { const m = String(c).match(/^([^=;]+)=([^;]*)/); if (m) jar[m[1].trim()] = m[2]; });
   return { status: r.statusCode, text: Buffer.from(r.body || '').toString('latin1') };
 }
@@ -731,10 +732,73 @@ async function ewGet(path) {
   for (let i = 0; i < 2; i++) {
     const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
     const r = await ewHttp(jar, 'GET', path);
-    if (r.status === 200 && !/show_win_login|is_connected *= *0|"not_connected"/.test(r.text.slice(0, 3000))) return r.text;
+    if (r.status === 200 && !/show_win_login|is_connected *= *0|not.connected/.test(r.text.slice(0, 3000))) return r.text;
     E.jar = null;
   }
   throw new Error('page eedomus illisible');
+}
+// liste des règles (cache 3 min), détail lisible d'une règle, interrupteur actif / inactif
+function ewArr(t, k) {
+  const i = t.indexOf('"' + k + '"'); if (i < 0) return [];
+  const j = t.indexOf('[', i); let d = 0, e = j;
+  for (; e < t.length; e++) { const ch = t.charAt(e); if (ch === '[') d++; else if (ch === ']') { d--; if (!d) break; } }
+  try { return JSON.parse(t.slice(j, e + 1)); } catch (x) { return []; }
+}
+function ewStr(t, k) { const m = t.match(new RegExp('"' + k + '"[ ]*:[ ]*"([^"]*)"')); return m ? m[1] : ''; }
+async function ewList(force) {
+  const E = SD.eedweb;
+  if (!force && E && E.list && E.listAt > Date.now() - 180000) return E.list;
+  const j = JSON.parse(await ewGet('rule_list.php?v=2&controller_module_id=-1&controller_wizard_id=0&start=0&limit=1000'));
+  const list = (j.data || []).map((x) => ({ id: x.rule_id, n: x.nom, g: x.groupe, a: x.active == 1 ? 1 : 0, l: x.last_exec || '', c: Number(x.exec_count) || 0, d: String(x.date_creation || '').slice(0, 10) }));
+  SD.eedweb.list = list; SD.eedweb.listAt = Date.now();
+  return list;
+}
+// noms des appareils (API eedomus, 1 h) et listes de valeurs (gardées)
+async function ewNames() {
+  const E = SD.eedweb;
+  if (E.names && E.namesAt > Date.now() - 3600000) return E.names;
+  const r = await eedomus('get', 'action=periph.list');
+  const n = {}; [].concat(r.body || []).forEach((p) => { n[p.periph_id] = String(p.name || '').replace(/[ ]+/g, ' ').trim(); });
+  E.names = n; E.namesAt = Date.now();
+  return n;
+}
+async function ewValues(ids) {
+  const V = SD.eedVL = SD.eedVL || {};
+  for (const id of ids) {
+    if (V[id] || !(Number(id) > 0)) continue;
+    try { const r = await eedomus('get', 'action=periph.value_list&periph_id=' + id); const m = {}; ((r.body && r.body.values) || []).forEach((v) => { m[v.value] = v.description; }); V[id] = m; } catch (e) { V[id] = {}; }
+  }
+  return V;
+}
+async function ewRule(id) {
+  const t = await ewGet('rules_select.php?rule_id=' + id);
+  const names = await ewNames();
+  const crit = ewArr(t, 'criteria_list'), act = ewArr(t, 'action_list'), cron = ewArr(t, 'cron_list');
+  const ids = crit.map((c) => String(c.controller_module_id)).concat(act.map((a) => String(a.controller_module_id)));
+  const V = await ewValues(ids.filter((x, i) => ids.indexOf(x) === i));
+  const vt = (pid, v) => { const m = V[pid] || {}; return m[v] !== undefined ? m[v] : null; };
+  return {
+    id: Number(id), name: ewStr(t, 'name'), active: ewStr(t, 'active') === '1', retrigger: Number(ewStr(t, 'retrigger_delay')) || 0, last: ewStr(t, 'last_exec'),
+    notif: !!(ewStr(t, 'push_to') || ewStr(t, 'sms_to') || ewStr(t, 'mail_to')),
+    cron: cron.filter((c) => !(String(c.hour) === '-1' && String(c.minute) === '-1' && String(c.day_of_week) === '-1')).map((c) => ({ d: Number(c.day_of_week), h: Number(c.hour), m: Number(c.minute) })),
+    crit: crit.map((c) => ({ p: Number(c.controller_module_id), pn: names[c.controller_module_id] || ('appareil ' + c.controller_module_id), op: c.criteria, t: c.target, tt: vt(String(c.controller_module_id), c.target), k: c.type || 'e', o: c.operation || 'AND' })),
+    act: act.map((a) => ({ p: Number(a.controller_module_id), pn: names[a.controller_module_id] || ('appareil ' + a.controller_module_id), v: a.action, vt: /^macro/.test(String(a.action)) ? null : vt(String(a.controller_module_id), a.action), macro: /^macro/.test(String(a.action)) })),
+  };
+}
+async function ewToggle(ids, want) {
+  const list = await ewList(true), todo = [];
+  ids.forEach((id) => { const x = list.find((y) => String(y.id) === String(id)); if (x && !!x.a !== !!want) todo.push(x.id); });
+  if (todo.length) await ewGet('json/rule_toggle.php?rule_list=' + todo.join(',') + ',');
+  const after = await ewList(true);
+  return { changed: todo, list: after };
+}
+// suppression définitive : seulement des règles déjà désactivées (sécurité), comme le bouton Supprimer du site
+async function ewDelete(ids) {
+  const list = await ewList(true), todo = [];
+  ids.forEach((id) => { const x = list.find((y) => String(y.id) === String(id)); if (x && !x.a) todo.push(x.id); });
+  for (const id of todo) await ewGet('rule_save.php?do=delete&rule_id=' + id);
+  const after = await ewList(true);
+  return { deleted: todo.filter((id) => !after.find((y) => y.id === id)), list: after };
 }
 // ---------------- Agenda (journées eedomus : travail / maison / absence) ----------------
 // eedomus garde sa semaine type et toutes ses règles. Maison ajoute des exceptions (un jour, une période),
@@ -2570,6 +2634,19 @@ try {
     }
     const E = SD.eedweb;
     return reply(200, { ok: true, configured: !!(E && E.user), user: E && E.user ? E.user.slice(0, 2) + '…' : null, err: (E && E.err) || null });
+  }
+  if (body.action === 'eedweb.rules') { const list = await ewList(!!body.fresh); return reply(200, { ok: true, list, at: SD.eedweb.listAt }); }
+  if (body.action === 'eedweb.rule') { return reply(200, { ok: true, rule: await ewRule(Math.round(Number(body.id) || 0)) }); }
+  if (body.action === 'eedweb.toggle') {
+    // active ou désactive des règles (seulement celles qui ne sont pas déjà dans l'état voulu)
+    const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 100);
+    const r = await ewToggle(ids, !!body.active);
+    return reply(200, { ok: true, changed: r.changed, list: r.list, at: SD.eedweb.listAt });
+  }
+  if (body.action === 'eedweb.delete') {
+    const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 100);
+    const r = await ewDelete(ids);
+    return reply(200, { ok: true, deleted: r.deleted, list: r.list, at: SD.eedweb.listAt });
   }
   if (body.action === 'eedweb.get') {
     // lecture seule : liste des règles, ou détail d'une règle

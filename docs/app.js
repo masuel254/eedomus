@@ -2248,7 +2248,7 @@
     var pis = findRoom('piscine'), sdb = findRoom('sdb'), h = '';
     // raccourcis en haut de la page vers chaque partie
     var wh = waterHTML();
-    h += '<div class="seg3 jump">' + [['m-meteo', 'Météo'], wh ? ['m-eau', 'Eau'] : null, ['m-energie', 'Énergie'], ['m-piscine', 'Piscine']].filter(Boolean).map(function (x) { return '<button data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="seg3 jump">' + [['m-meteo', 'Météo'], wh ? ['m-eau', 'Eau'] : null, ['m-energie', 'Énergie'], ['m-piscine', 'Piscine'], ['m-regles', 'Règles']].filter(Boolean).map(function (x) { return '<button data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="lbl" id="m-meteo">Météo</div>' + meteoHTML() + outTempHTML();
     if (wh) h += '<div class="lbl" id="m-eau">Eau</div>' + wh;
     h += '<div class="lbl" id="m-energie">Énergie</div><div class="card2 flat">' +
@@ -2274,6 +2274,8 @@
       rowHTML(hp));
     h += acc('temp', 'thermo', 'Températures', 'Eau ' + fmt(num(3557562), 1) + '° · Dôme ' + fmt(num(2999498), 1) + '°', null,
       '<div class="card2 flat">' + [3557562, 2999498].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
+    h += '<div class="lbl" id="m-regles">Automatismes</div><div class="card2 flat"><button class="row" data-eedr><span class="ic" style="color:var(--cool)">' + icon('gear') + '</span><span><b>Règles eedomus</b><small>' +
+      (EDR && EDR.list ? EDR.list.filter(function (x) { return x.a; }).length + ' actives sur ' + EDR.list.length + ' · voir, activer, désactiver' : 'Voir, activer, désactiver les règles de la box') + '</small></span><span class="val">›</span></button></div>';
     return h;
   }
 
@@ -2445,6 +2447,7 @@
     });
   }
   try { new MutationObserver(function () { infoize(sheet); fbApply(); }).observe(sheet, { childList: true }); } catch (e) {}
+  sheet.addEventListener('input', function (e) { if (e.target && e.target.id === 'er-q') { ER.q = e.target.value; var el = document.getElementById('er-list'); if (el) el.innerHTML = erListHTML(); } });
   function render() {
     if (!CFG || !token) return;
     var y = app.scrollTop, body;
@@ -2489,6 +2492,7 @@
     else if (view === 'costappl') renderCostAppl();
     else if (view === 'timers') renderTimers();
     else if (view === 'agenda') { loadAgenda(true); renderAgenda(); }
+    else if (view === 'eedr') { edrLoad(false); renderEedr(); }
     else if (view === 'plans') renderPlans();
     else if (view === 'logs') renderLogs();
     else if (view === 'notifs') renderNotifs();
@@ -2788,6 +2792,133 @@
   var TGROUPS = [['Timers 1', ['sch5', 'sch1']], ['Timers 2', ['sch6', 'sch2']], ['Timers 3', ['sch7']], ['Timers 4', ['sch8']], ['Timer Aux 1', ['sch9']], ['Timer Aux 2', ['sch10']]];
   var TNAME = { sch5: 'Filtration 1', sch6: 'Filtration 2', sch7: 'Filtration 3', sch8: 'Filtration 4', sch1: 'Électrolyseur 1', sch2: 'Électrolyseur 2', sch9: 'Aux 1', sch10: 'Aux 2' };
   function tByKey() { var m = {}; ((IQ && IQ.exo && IQ.exo.schedules) || []).forEach(function (s) { m[s.key] = s; }); return m; }
+  // ---------- Règles eedomus : liste, lecture en français, activer / désactiver ----------
+  var EDR = (pcGet('eedr') || {}).v || null, edrBusy = false, ER = { view: 'list', f: 'sum', q: '', id: null, g: null }, ERULE = {}, erTog = {};
+  try { ERULE = JSON.parse(localStorage.getItem('maison-eedrule') || '{}'); } catch (e) {}
+  function edrLoad(fresh) {
+    if (edrBusy) return; edrBusy = true;
+    api({ action: 'eedweb.rules', fresh: !!fresh }).then(function (j) { edrBusy = false; EDR = { list: j.list, at: Date.now() }; pcSet('eedr', EDR); if (sheet.dataset.view === 'eedr') renderEedr(); })
+      .catch(function (e) { edrBusy = false; EDR = EDR || { err: e.message }; if (EDR) EDR.err = e.message; if (sheet.dataset.view === 'eedr') renderEedr(); });
+  }
+  function erDays(l) {
+    if (!l || /jamais/i.test(l)) return null;
+    if (/^[0-9]{4}-/.test(l)) return Math.floor((Date.now() - new Date(l.replace(' ', 'T')).getTime()) / 86400000);
+    var m = l.match(/([0-9]+) j/); return m ? Number(m[1]) : 0;
+  }
+  function erWhen(l) {
+    var d = erDays(l); if (d === null) return 'jamais lancée';
+    if (/^[0-9]{4}-/.test(l)) { var t = new Date(l.replace(' ', 'T')); if (d < 1) return 'lancée à ' + hhmm(t); if (d < 7) return 'lancée il y a ' + d + ' j'; if (d < 365) return 'lancée le ' + t.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }); return 'lancée en ' + t.getFullYear(); }
+    return 'lancée ' + l.toLowerCase().replace(/ [0-9]+ min$/, '');
+  }
+  function erNorm(t) { t = String(t || '').toLowerCase(); try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} return t.trim(); }
+  function erGroup(g) { return String(g || 'Sans groupe').replace(/^\[(.*)\]$/, 'Menu · $1').replace(/ \[Invisible\]/, ''); }
+  function erRowHTML(x) {
+    var d = erDays(x.l), bd = d === null ? '<span class="erb n">jamais</span>' : d > 365 ? '<span class="erb w">' + Math.floor(d / 365) + ' an' + (d >= 730 ? 's' : '') + '</span>' : '';
+    return '<div class="er-row"><button class="er-open" data-er-open="' + x.id + '"><b>' + esc(x.n) + '</b><small>' + esc(erWhen(x.l)) + bd + '</small></button>' +
+      '<button class="er-tg' + (x.a ? ' on' : '') + (erTog[x.id] ? ' busy' : '') + '" data-er-tog="' + x.id + '" aria-label="' + (x.a ? 'Désactiver' : 'Activer') + '"></button></div>';
+  }
+  function erListHTML() {
+    var L = (EDR && EDR.list) || [], q = erNorm(ER.q);
+    var F = { on: function (x) { return x.a; }, off: function (x) { return !x.a; }, never: function (x) { return erDays(x.l) === null; }, old: function (x) { var d = erDays(x.l); return d !== null && d > 365; }, all: function () { return true; } };
+    if (ER.f === 'sum' && !q) return erSumHTML(L);
+    var sel = L.filter(F[ER.f] || F.all).filter(function (x) { return (!ER.g || erGroup(x.g) === ER.g) && (!q || erNorm(x.n + ' ' + x.g).indexOf(q) >= 0); });
+    var gh = ER.g ? '<button class="er-gx" data-er-g="">' + esc(ER.g) + ' ×</button>' : '';
+    if (!sel.length) return gh + '<p class="muted">Aucune règle.</p>';
+    var G = {}, order = [];
+    sel.forEach(function (x) { var g = erGroup(x.g); if (!G[g]) { G[g] = []; order.push(g); } G[g].push(x); });
+    order.sort(function (a, b) { return (a.indexOf('Menu') === 0) - (b.indexOf('Menu') === 0) || a.localeCompare(b); });
+    return gh + order.map(function (g) { return '<div class="er-g">' + esc(g) + ' · ' + G[g].length + '</div><div class="er-card">' + G[g].sort(function (a, b) { return a.n.localeCompare(b.n); }).map(erRowHTML).join('') + '</div>'; }).join('');
+  }
+  // tableau de synthèse : une ligne par groupe
+  function erSumHTML(L) {
+    var G = {}, T = { n: 0, a: 0, j: 0, o: 0 };
+    L.forEach(function (x) {
+      var g = erGroup(x.g), d = erDays(x.l), r = G[g] = G[g] || { n: 0, a: 0, j: 0, o: 0 };
+      [r, T].forEach(function (z) { z.n++; if (x.a) z.a++; if (d === null) z.j++; else if (d > 365) z.o++; });
+    });
+    var order = Object.keys(G).sort(function (a, b) { return (a.indexOf('Menu') === 0) - (b.indexOf('Menu') === 0) || G[b].n - G[a].n; });
+    var c = function (v, cl) { return '<td' + (v ? (cl ? ' class="' + cl + '"' : '') : ' class="z"') + '>' + (v || '·') + '</td>'; };
+    return '<table class="er-sum"><thead><tr><th>Groupe</th><th>Règles</th><th>Actives</th><th>Jamais</th><th>+1 an</th></tr></thead><tbody>' +
+      order.map(function (g) { var r = G[g]; return '<tr data-er-g="' + esc(g) + '"><td>' + esc(g) + '</td>' + c(r.n) + c(r.a, 'ok') + c(r.j, 'n') + c(r.o, 'w') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><td>Total</td>' + c(T.n) + c(T.a, 'ok') + c(T.j, 'n') + c(T.o, 'w') + '</tr></tfoot></table>' +
+      '<p class="er-sub">Touche un groupe pour voir ses règles. « Jamais » : jamais lancée ; « +1 an » : pas lancée depuis plus d\'un an.</p>';
+  }
+  // une condition, une action, l'heure : en français
+  function erHm(v) { v = String(v); if (!/^[0-9]{3,4}$/.test(v)) return v; v = ('0' + v).slice(-4); return Number(v.slice(0, 2)) + 'h' + v.slice(2); }
+  function erVal(c) { return /horloge/i.test(c.pn) ? erHm(c.t) : (c.tt != null ? c.tt : c.t); }
+  function erPn(n) { return String(n).replace(/ Ephemeride$/, '').replace(/^(.+) (\S+) \2$/, '$1 $2'); }
+  var ER_TRIG = { u: 'vient de passer à', d: 'devient', c: 'vient de changer', i: 'était' };
+  function erCritTxt(c) {
+    var clock = /horloge/i.test(c.pn), v = esc(erVal(c));
+    if (ER_TRIG[c.k] && c.op === '==') return esc(erPn(c.pn)) + ' <b>' + ER_TRIG[c.k] + '</b> ' + v;
+    var op = { '==': 'est', '!=': 'n\'est pas', '>': clock ? 'est après' : 'est supérieur à', '<': clock ? 'est avant' : 'est inférieur à', '>=': clock ? 'est à partir de' : 'est au moins', '<=': clock ? 'est jusqu\'à' : 'est au plus' }[c.op] || c.op;
+    return esc(erPn(c.pn)) + ' <b>' + op + '</b> ' + v + (c.k !== 'e' && ER_TRIG[c.k] ? ' <i>(' + ER_TRIG[c.k] + ')</i>' : '');
+  }
+  function erActTxt(a) { return esc(erPn(a.pn)) + ' → <b>' + esc(a.vt != null ? a.vt : a.macro ? 'macro eedomus' : a.v) + '</b>'; }
+  var ER_J = { '-1': 'tous les jours', 0: 'le dimanche', 1: 'le lundi', 2: 'le mardi', 3: 'le mercredi', 4: 'le jeudi', 5: 'le vendredi', 6: 'le samedi', 7: 'le dimanche' };
+  function erCronTxt(c) { return (ER_J[c.d] || 'jour ' + c.d) + (c.h < 0 ? ', toutes les heures' : ' à ' + c.h + 'h' + (c.m < 0 ? '' : ('0' + c.m).slice(-2))); }
+  function erPhrase(R) {
+    var trig = R.crit.filter(function (c) { return ER_TRIG[c.k] && c.k !== 'i'; }), cond = R.crit.filter(function (c) { return trig.indexOf(c) < 0; });
+    var q = R.cron.length ? R.cron.map(erCronTxt).join(', ') : trig.length ? 'quand ' + trig.map(function (c) { return erCritTxt(c).replace(/<[^>]+>/g, ''); }).join(' ou ') : 'dès qu\'une condition change';
+    var hasOr = R.crit.some(function (c, i) { return i && c.o === 'OR'; });
+    var si = cond.length ? ', si ' + cond.map(function (c) { return erCritTxt(c).replace(/<[^>]+>/g, ''); }).join(hasOr ? ' / ' : ' et ') : '';
+    var al = R.act.length ? R.act.map(function (a) { return erActTxt(a).replace(/<[^>]+>/g, ''); }).join(', ') : (R.notif ? 'envoie une notification' : 'ne fait rien');
+    return '<b>' + q.charAt(0).toUpperCase() + q.slice(1) + '</b>' + si + ', alors <b>' + al + '</b>.';
+  }
+  function erRuleLoad(id, again) {
+    api({ action: 'eedweb.rule', id: id }).then(function (j) {
+      ERULE[id] = j.rule; try { var keep = {}; Object.keys(ERULE).slice(-40).forEach(function (k) { keep[k] = ERULE[k]; }); localStorage.setItem('maison-eedrule', JSON.stringify(keep)); } catch (e) {}
+      if (sheet.dataset.view === 'eedr' && ER.view === 'rule' && ER.id === id) renderEedr();
+    }).catch(function () { if (!again) return setTimeout(function () { erRuleLoad(id, true); }, 1500); if (ER.id === id) { ER.err = true; renderEedr(); } });
+  }
+  function erRuleHTML() {
+    var x = ((EDR && EDR.list) || []).filter(function (y) { return y.id === ER.id; })[0] || {}, R = ERULE[ER.id];
+    var h = '<div class="sh-hd"><button class="er-back" data-er-back>‹ Règles</button><button class="close" data-close aria-label="Fermer">×</button></div>' +
+      '<div class="er-title"><h2>' + esc(x.n || (R && R.name) || 'Règle') + '</h2>' + (x.id ? '<button class="er-tg' + (x.a ? ' on' : '') + (erTog[x.id] ? ' busy' : '') + '" data-er-tog="' + x.id + '"></button>' : '') + '</div>' +
+      '<p class="er-sub">' + esc(erGroup(x.g)) + ' · ' + esc(erWhen(x.l)) + (x.c ? ' · ' + x.c + ' fois' : '') + (x.a ? '' : ' · <b class="er-offt">désactivée</b>') + '</p>';
+    if (!R) return h + '<p class="muted">' + (ER.err ? 'Lecture impossible pour l\'instant.' : 'Lecture de la règle dans eedomus…') + '</p>';
+    h += '<div class="er-phrase">' + erPhrase(R) + '</div>';
+    h += '<p class="note-q">Une règle eedomus se lit en trois parties. <b>QUAND</b> : le moment où la box la regarde (une heure fixe, ou dès qu\'un appareil change). <b>SI</b> : les conditions, qui doivent toutes être vraies (sauf « ou »). <b>ALORS</b> : ce que la box fait. ' +
+      'Une condition marquée « vient de passer à » ou « devient » est un <b>déclencheur</b> : c\'est elle qui lance la règle au moment où elle change.</p>';
+    var trig = R.crit.filter(function (c) { return ER_TRIG[c.k] && c.k !== 'i'; });
+    h += '<div class="er-blk q"><div class="er-h"><i>' + icon('clock') + '</i>QUAND</div>' +
+      (R.cron.length ? R.cron.map(function (c) { return '<div class="er-it">' + esc(erCronTxt(c).replace(/^./, function (m) { return m.toUpperCase(); })) + '</div>'; }).join('') :
+        trig.length ? trig.map(function (c) { return '<div class="er-it">' + erCritTxt(c) + '<em>déclencheur</em></div>'; }).join('') : '<div class="er-it">Dès qu\'un appareil des conditions change<em>pas d\'heure fixe</em></div>') + '</div>';
+    var cond = R.crit.filter(function (c) { return trig.indexOf(c) < 0; });
+    h += '<div class="er-blk s"><div class="er-h"><i>?</i>SI' + (cond.length ? '' : ' · aucune condition') + '</div>' + cond.map(function (c) {
+      var i = R.crit.indexOf(c), j = i ? '<div class="er-and">' + (c.o === 'OR' ? 'OU' : 'ET') + '</div>' : '';
+      return (R.crit.indexOf(c) === R.crit.indexOf(cond[0]) ? '' : j) + '<div class="er-it">' + erCritTxt(c) + '</div>';
+    }).join('') + '</div>';
+    h += '<div class="er-blk a"><div class="er-h"><i>' + icon('play') + '</i>ALORS</div>' + (R.act.length ? R.act.map(function (a) { return '<div class="er-it">' + erActTxt(a) + (a.macro ? '<em>macro : une suite d\'ordres réglée dans eedomus (ex. « ouvrir 2 min »)</em>' : '') + '</div>'; }).join('') : '<div class="er-it">' + (R.notif ? 'Envoie une notification' : 'Aucune action') + '</div>') + '</div>';
+    h += '<p class="er-sub">' + (R.retrigger ? 'Ne se relance pas avant ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : Math.round(R.retrigger / 60) + ' min') + ' après une exécution.' : 'Peut se relancer à chaque fois que les conditions sont réunies.') + '</p>';
+    return h;
+  }
+  function renderEedr() {
+    if (sheet.dataset.view !== 'eedr') return;
+    var h;
+    if (ER.view === 'rule') h = erRuleHTML();
+    else {
+      var L = (EDR && EDR.list) || [];
+      h = '<div class="sh-hd"><h2>Règles eedomus</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
+      if (!L.length) { sheet.innerHTML = '<div class="sh-in">' + h + '<p class="muted">' + (EDR && EDR.err ? (/no_account/.test(EDR.err) ? 'Relie d\'abord ton compte eedomus : Accueil → Journée → Changer → i.' : 'eedomus ne répond pas pour l\'instant.') : 'Lecture des règles dans eedomus…') + '</p></div>'; return; }
+      var n = function (f) { return L.filter(f).length; };
+      h += '<p class="note-q">Les règles sont les automatismes de la box eedomus (volets, alarme, lumières…). Elles tournent dans la box, même si Maison est fermée. ' +
+        'Touche une règle pour la lire en français ; l\'interrupteur l\'active ou la désactive tout de suite dans eedomus (rien n\'est effacé).</p>' +
+        '<input id="er-q" class="er-q" type="search" placeholder="Chercher une règle…" value="' + esc(ER.q) + '">' +
+        '<div class="er-chips">' + [['sum', 'Tableau', ''], ['on', 'Actives', n(function (x) { return x.a; })], ['off', 'Désactivées', n(function (x) { return !x.a; })], ['never', 'Jamais lancées', n(function (x) { return erDays(x.l) === null; })], ['old', 'Plus d\'un an', n(function (x) { var d = erDays(x.l); return d !== null && d > 365; })], ['all', 'Toutes', L.length]]
+          .map(function (c) { return '<button class="' + (ER.f === c[0] ? 'on' : '') + '" data-er-f="' + c[0] + '">' + c[1] + (c[2] === '' ? '' : ' ' + c[2]) + '</button>'; }).join('') + '</div>' +
+        '<div id="er-list">' + erListHTML() + '</div>';
+    }
+    var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
+  }
+  function erToggle(id) {
+    var x = ((EDR && EDR.list) || []).filter(function (y) { return y.id === id; })[0]; if (!x || erTog[id]) return;
+    var want = !x.a; erTog[id] = 1; renderEedr();
+    api({ action: 'eedweb.toggle', ids: [id], active: want }).then(function (j) {
+      delete erTog[id]; EDR = { list: j.list, at: Date.now() }; pcSet('eedr', EDR);
+      if (ERULE[id]) ERULE[id].active = want; renderEedr(); toast('« ' + x.n + ' » ' + (want ? 'activée' : 'désactivée'));
+    }).catch(function () { delete erTog[id]; renderEedr(); toast('eedomus ne répond pas, réessaie', true); });
+  }
   // ---------- Agenda : journées eedomus (travail / maison / absence) ----------
   // eedomus garde sa semaine type et ses règles ; Maison y ajoute des jours et des périodes (gardés aussi sur l'iPhone, renvoyés si le serveur les perd)
   var AG = (pcGet('agenda') || {}).v || null, agBusy = false, agAt = 0, AGM = 0, AGE = null, agResent = 0;
@@ -4814,6 +4945,12 @@
       api({ action: 'agenda.notes', notes: nn, at: nat }).then(function (j) { agKeep(j); renderAgenda(); toast('Textes enregistrés'); }).catch(function () { toast('Pas enregistré sur le serveur, nouvel essai plus tard', true); });
       return;
     }
+    if (e.target.closest('[data-eedr]')) { ER = { view: 'list', f: 'sum', q: '', id: null, g: null }; sheet.scrollTop = 0; openSheet('eedr'); return; }
+    if ((b = e.target.closest('[data-er-tog]'))) { erToggle(Number(b.dataset.erTog)); return; }
+    if ((b = e.target.closest('[data-er-open]'))) { ER.view = 'rule'; ER.id = Number(b.dataset.erOpen); ER.err = false; ER.y = sheet.scrollTop; sheet.scrollTop = 0; renderEedr(); erRuleLoad(ER.id); return; }
+    if (e.target.closest('[data-er-back]')) { ER.view = 'list'; renderEedr(); sheet.scrollTop = ER.y || 0; return; }
+    if ((b = e.target.closest('[data-er-f]'))) { ER.f = b.dataset.erF; ER.g = null; return renderEedr(); }
+    if ((b = e.target.closest('[data-er-g]'))) { ER.g = b.dataset.erG || null; if (ER.g && ER.f === 'sum') ER.f = 'all'; if (!ER.g) ER.f = 'sum'; return renderEedr(); }
     if (e.target.closest('[data-agenda]')) { AGE = null; AGM = 0; sheet.scrollTop = 0; openSheet('agenda'); return; }
     if ((b = e.target.closest('[data-ag-day]'))) {
       var aoff = Number(b.dataset.agDay), at2 = Number(b.dataset.agT), acur = AG && AG.cur && (aoff ? AG.cur.tomorrow : AG.cur.today);
@@ -4878,7 +5015,7 @@
   sheet.addEventListener('click', function (e) {
     var b;
     if (e.target.closest('[data-close]')) return closeSheet();
-    if (sheet.dataset.view === 'room' || sheet.dataset.view === 'logs' || sheet.dataset.view === 'notifs' || sheet.dataset.view === 'locday' || sheet.dataset.view === 'agenda') return appClick(e); // panneaux : mêmes commandes que l'appli
+    if (sheet.dataset.view === 'room' || sheet.dataset.view === 'logs' || sheet.dataset.view === 'notifs' || sheet.dataset.view === 'locday' || sheet.dataset.view === 'agenda' || sheet.dataset.view === 'eedr') return appClick(e); // panneaux : mêmes commandes que l'appli
     if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; return renderCams(); }
     if (e.target.closest('[data-hd]')) { liveHd = !liveHd; return renderCams(); }
     if ((b = e.target.closest('[data-rec]'))) return openRec(b.dataset.rec);
