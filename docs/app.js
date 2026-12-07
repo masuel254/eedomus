@@ -4532,8 +4532,7 @@
       'Vérifié toutes les 10 min ; rappel toutes les 3 h tant que l’eau reste froide.',
       'Message de fin quand l’eau remonte à 3,5° ou plus.'] },
     { k: 'poolchem', ic: 'drop', t: 'Qualité de l’eau de la piscine', w: '9h à 21h', s: 'pH hors 6,8 – 7,8 ou eau à 32° et plus', c: [
-      'pH : mesuré en continu par la sonde flottante Ico (Ondilo). Si elle ne répond plus, Maison prend celui de l’électrolyseur, seulement quand la filtration tourne depuis 20 min.',
-      'Température : électrolyseur, filtration en marche depuis 20 min (eau qui circule).',
+      'Mesures de l’électrolyseur iAquaLink (pas la sonde Ico), prises seulement quand la filtration tourne depuis 20 min (eau qui circule).',
       'pH sous 6,8 (trop bas) ou au-dessus de 7,8 (trop haut), ou eau à 32° ou plus : alerte après 2 relevés de suite (10 min d’écart).',
       'Rappel une fois par jour tant que ça dure ; message quand ça revient dans la normale (pH entre 7,0 et 7,6, eau à 30° ou moins).',
       'Notifications seulement entre 9h et 21h. Le risque de gel a sa propre alerte, juste au-dessus.'] },
