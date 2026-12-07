@@ -1248,22 +1248,32 @@ async function poolFrostWatch() {
     F.on = false;
   }
 }
-// Qualité de l'eau (électrolyseur iAquaLink) : pH trop bas / trop haut, eau trop chaude. Les mesures ne valent que pompe en marche
-// depuis 20 min (eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
+// Qualité de l'eau : pH trop bas / trop haut (sonde Ico, sinon électrolyseur), eau trop chaude (électrolyseur, pompe en marche
+// depuis 20 min : eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
 // rappel une fois par jour tant que ça dure, message quand ça revient dans la normale (avec une marge pour éviter les allers-retours).
 async function poolChemWatch() {
   const C = SD.poolChem = SD.poolChem || {};
   if (C.at && C.at > Date.now() - 10 * 60000) return;
   C.at = Date.now();
-  if (!CFG.iq || !CFG.iq.exo) return;
-  const d = await iqState(false), x = d && d.exo;
-  if (!x || !x.online) return;
-  if (x.pump !== 1) { C.pumpSince = 0; return; }
-  if (!C.pumpSince) C.pumpSince = Date.now();
-  if (Date.now() - C.pumpSince < 20 * 60000) return;
+  // pH : d'abord la sonde flottante Ico (mesure en continu, toutes les heures) ; sinon l'électrolyseur, pompe en marche depuis 20 min
+  let ico = null;
+  try {
+    const r = await eedomus('get', 'action=periph.caract&periph_id=3557564');
+    const b = [].concat(r.body || [])[0] || {}, v = Number(b.last_value);
+    const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(String(b.last_value_change).replace(' ', 'T') + 'Z');
+    if (String(b.last_value) !== '' && isFinite(v) && v > 3 && age < 12 * 3600000) ico = v;
+  } catch (e) {}
+  let d = null, x = null;
+  if (CFG.iq && CFG.iq.exo) { try { d = await iqState(false); x = d && d.exo; } catch (e) {} }
+  if (!x || !x.online) x = null;
+  if (x && x.pump === 1) { if (!C.pumpSince) C.pumpSince = Date.now(); } else C.pumpSince = 0;
+  const flowing = !!(x && C.pumpSince && Date.now() - C.pumpSince >= 20 * 60000);
+  if (ico === null && !flowing) return;
+  x = Object.assign({}, x || {}, { ph: ico !== null ? ico : x.ph });
+  if (!flowing) x.water = null;
   const h = Number(localNow().slice(11, 13)), day = h >= 9 && h < 21;
   const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-  const sp = x.phSp || 7.4, water = x.water != null ? x.water : (d.hp && d.hp.water);
+  const sp = x.phSp || 7.4, water = x.water != null ? x.water : (flowing && d && d.hp ? d.hp.water : null);
   const checks = [
     { k: 'phlow', bad: x.ph != null && x.ph < 6.8, good: x.ph != null && x.ph >= 7.0, title: () => '🧪 pH de la piscine trop bas : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · eau acide : vérifier le bidon de pH et la sonde', end: () => 'pH revenu à ' + fr(x.ph) },
     { k: 'phhigh', bad: x.ph != null && x.ph > 7.8, good: x.ph != null && x.ph <= 7.6, title: () => '🧪 pH de la piscine trop haut : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · le chlore agit mal : vérifier le bidon de pH moins', end: () => 'pH revenu à ' + fr(x.ph) },
