@@ -2500,7 +2500,7 @@
   }
   function closeSheet() {
     if (PFS) { PFS = false; document.body.classList.remove('pfs'); }
-    sheet.hidden = true; sheet.innerHTML = ''; liveCam = null; liveHd = true; REC = null; ENG = null; TED = null; AGE = null; PE = null; GR = null; roomSheet = null; logsView = null; HL = null; document.body.classList.remove('noscroll');
+    sheet.hidden = true; sheet.innerHTML = ''; liveCam = null; liveHd = true; REC = null; ENG = null; TED = null; AGE = null; AGN = false; PE = null; GR = null; roomSheet = null; logsView = null; HL = null; document.body.classList.remove('noscroll');
   }
 
   // ---------- Plannings Netatmo : liste, création, modification (comme l'appli Netatmo) ----------
@@ -2793,7 +2793,14 @@
   var AG = (pcGet('agenda') || {}).v || null, agBusy = false, agAt = 0, AGM = 0, AGE = null, agResent = 0;
   var AGT = { 1: 'Travail', 2: 'Maison', 3: 'Absence' }, AGC = { 1: 'agw', 2: 'agm', 3: 'aga' };
   function agLocal() { try { return JSON.parse(localStorage.getItem('maison-agenda') || 'null'); } catch (e) { return null; } }
-  function agKeep(j) { AG = j; agAt = Date.now(); pcSet('agenda', j); try { localStorage.setItem('maison-agenda', JSON.stringify({ per: j.per || [], at: j.at || 0 })); } catch (e) {} }
+  function agKeep(j) {
+    AG = j; agAt = Date.now(); pcSet('agenda', j);
+    try { localStorage.setItem('maison-agenda', JSON.stringify({ per: j.per || [], at: j.at || 0 })); } catch (e) {}
+    var N = null; try { N = JSON.parse(localStorage.getItem('maison-agnotes') || 'null'); } catch (e) {}
+    if (j.notes && (!N || (j.notesAt || 0) >= N.at)) { try { localStorage.setItem('maison-agnotes', JSON.stringify({ notes: j.notes, at: j.notesAt || 0 })); } catch (e) {} }
+    else if (N && N.at > (j.notesAt || 0) && Date.now() - agResent > 60000) { agResent = Date.now(); api({ action: 'agenda.notes', notes: N.notes, at: N.at }).then(function (k) { AG = k; pcSet('agenda', k); }).catch(function () {}); }
+  }
+  var AGN = false; // édition du texte « ce qui change »
   function loadAgenda(force) {
     if (agBusy || (!force && AG && Date.now() - agAt < 60000)) return;
     agBusy = true;
@@ -2820,6 +2827,18 @@
   function agSeg(off, cur) {
     return '<div class="seg3" role="group">' + [1, 2, 3].map(function (t) { return '<button class="' + (cur === t ? 'on ' + AGC[t] : '') + '" data-ag-day="' + off + '" data-ag-t="' + t + '">' + AGT[t] + '</button>'; }).join('') + '</div>';
   }
+  function agInfoHTML() {
+    var N = (AG && AG.notes) || {}, any = N[1] || N[2] || N[3];
+    if (AGN) {
+      return '<div class="ag-ed ag-notes"><b>Ce qui change selon la journée</b>' + [3, 2, 1].map(function (t) {
+        return '<label><span class="ag-lab"><em class="' + AGC[t] + '"></em>' + AGT[t] + '</span><textarea id="ag-n' + t + '" rows="3" maxlength="600" placeholder="Ex. : alarme activée à 8h30, volets fermés toute la journée…">' + esc(N[t] || '') + '</textarea></label>';
+      }).join('') + '<div class="ag-btns"><button class="act" data-ag-ncancel>Annuler</button><button class="act primary" data-ag-nsave>Enregistrer</button></div></div>';
+    }
+    var txt = 'Le type de journée est lu par tes règles eedomus (Programmation → Règles) : ce sont elles qui décident quoi faire. ' +
+      'Maison ne pilote rien lui-même, il change seulement la journée dans eedomus.';
+    var rows = [3, 2, 1].map(function (t) { return '<span class="ag-nrow"><em class="' + AGC[t] + '"></em><b>' + AGT[t] + ' :</b> ' + (N[t] ? esc(N[t]) : '<i>pas encore décrit</i>') + '</span>'; }).join('');
+    return '<p class="note-q">' + esc(txt) + rows + '<button class="ag-nedit" data-ag-notes>' + icon('pen') + (any ? 'Modifier ces textes' : 'Décrire ce qui change') + '</button></p>';
+  }
   function renderAgenda() {
     if (sheet.dataset.view !== 'agenda') return;
     var h = '<div class="sh-hd"><h2>Agenda</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
@@ -2828,7 +2847,7 @@
     h += '<div class="agcard"><div class="ag-t">Journée <span>dans eedomus</span></div>' +
       '<div class="ag-day"><b>Aujourd\'hui<small>' + J[agDow(d0)] + ' ' + agShort(d0) + '</small></b>' + agSeg(0, c.today) + '</div>' +
       '<div class="ag-day"><b>Demain<small>' + J[agDow(d1)] + ' ' + agShort(d1) + '</small></b>' + agSeg(1, c.tomorrow) + '</div>' +
-      '<p class="ag-hint">Un choix est envoyé tout de suite à eedomus, qui applique ses règles.</p></div>';
+      '<p class="ag-hint">Un choix est envoyé tout de suite à eedomus, qui applique ses règles.</p>' + agInfoHTML() + '</div>';
     // semaine type (réglée dans eedomus)
     var W = AG.week || [];
     h += '<div class="agcard"><div class="ag-t">Semaine type <span>réglée dans eedomus</span></div><div class="ag-week">' +
@@ -4724,6 +4743,15 @@
         if (rm.id === openRoom && rm.items.some(function (it) { return /^iaqua-/.test(it.type); })) refreshIq(true);
       }); });
       return render();
+    }
+    if (e.target.closest('[data-ag-notes]')) { AGN = true; renderAgenda(); var en = sheet.querySelector('.ag-notes'); if (en) en.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (e.target.closest('[data-ag-ncancel]')) { AGN = false; return renderAgenda(); }
+    if (e.target.closest('[data-ag-nsave]')) {
+      var nn = {}; [1, 2, 3].forEach(function (t) { var x = document.getElementById('ag-n' + t); nn[t] = x ? x.value.trim() : ''; });
+      var nat = Date.now(); try { localStorage.setItem('maison-agnotes', JSON.stringify({ notes: nn, at: nat })); } catch (er) {}
+      AG.notes = nn; AG.notesAt = nat; AGN = false; renderAgenda();
+      api({ action: 'agenda.notes', notes: nn, at: nat }).then(function (j) { agKeep(j); renderAgenda(); toast('Textes enregistrés'); }).catch(function () { toast('Pas enregistré sur le serveur, nouvel essai plus tard', true); });
+      return;
     }
     if (e.target.closest('[data-agenda]')) { AGE = null; AGM = 0; sheet.scrollTop = 0; openSheet('agenda'); return; }
     if ((b = e.target.closest('[data-ag-day]'))) {

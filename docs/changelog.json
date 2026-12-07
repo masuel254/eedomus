@@ -1,7 +1,17 @@
 {
-  "version": "2.109.0",
+  "version": "2.109.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.109.1",
+      "date": "2026-12-07",
+      "time": "13:05",
+      "title": "Agenda : ce qui change selon la journée",
+      "changes": [
+        "Un « i » dans l'Agenda explique comment eedomus utilise le type de journée.",
+        "Tu peux y écrire ce qui change en absence, à la maison ou au travail : le texte est gardé sur le serveur et sur l'iPhone."
+      ]
+    },
     {
       "version": "2.109.0",
       "date": "2026-12-07",
@@ -3198,5 +3208,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:02"
+  "time": "13:05"
 }

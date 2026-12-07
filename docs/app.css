@@ -1680,3 +1680,9 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .ag-del.armed-confirm { background: var(--warn); color: #1A0606; border-radius: 11px; }
 .ag-cal button, .seg3 button, .ag-week span, .ag-mh button { text-align: center; }
 .seg3 button, .ag-cal button { border: 0 !important; }
+.ag-nrow { display: block; margin-top: 8px; } .ag-nrow i { color: var(--mu); }
+.ag-nrow em, .ag-lab em { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; background: var(--agc); }
+.ag-nedit { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--cool); font-weight: 700; font-size: 13px; }
+.ag-nedit svg.i { width: 14px; height: 14px; }
+.ag-notes textarea { background: var(--s2); border: 1px solid var(--ln); border-radius: 11px; color: var(--tx); padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
+.ag-lab { color: var(--tx); font-size: 13px; font-weight: 700; }

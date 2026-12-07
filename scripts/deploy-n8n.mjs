@@ -769,7 +769,7 @@ async function agReply() {
   let cur = null, week = null;
   try { cur = await agCur(false); } catch (e) {}
   try { week = await agWeek(false); } catch (e) {}
-  return reply(200, { ok: true, today: agDate(0), cur, week, per: A.per || [], at: A.setAt || 0, log: (A.log || []).slice(0, 10) });
+  return reply(200, { ok: true, today: agDate(0), cur, week, per: A.per || [], at: A.setAt || 0, notes: A.notes || null, notesAt: A.notesAt || 0, log: (A.log || []).slice(0, 10) });
 }
 // ---------------- Météo (Open-Meteo, modèles Météo-France) ----------------
 // Position : celle de la maison dans Netatmo, arrondie à ~1 km. Cache 10 min ; la minuterie rafraîchit toutes les 15 min.
@@ -2529,6 +2529,16 @@ try {
   }
   // ---- Agenda : journées eedomus (travail / maison / absence) ----
   if (body.action === 'agenda') return agReply();
+  if (body.action === 'agenda.notes') {
+    // ce que change chaque type de journée (décrit par le propriétaire, d'après ses règles eedomus)
+    const A = SD.agenda = SD.agenda || { per: [] }, at = Number(body.at) || Date.now();
+    if (at >= (A.notesAt || 0)) {
+      const n = body.notes || {}, o = {};
+      [1, 2, 3].forEach((k) => { o[k] = String(n[k] || '').slice(0, 600); });
+      A.notes = o; A.notesAt = Math.min(at, Date.now());
+    }
+    return agReply();
+  }
   if (body.action === 'agenda.day') {
     // aujourd'hui (off 0) ou demain (off 1) : écrit tout de suite dans eedomus et gardé comme exception
     const off = body.off === 1 ? 1 : 0, type = Number(body.type);
