@@ -1621,3 +1621,11 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .rc-mode button.on{background:var(--tx);color:#0C0E11}
 .hero .rc-est small+small{margin-top:4px}
 .hero .rc-mode button{display:block;width:100%;text-align:center}
+/* caméras en direct : toucher pour agrandir */
+.camtap{position:relative;cursor:pointer}
+.camtap video{pointer-events:none}
+.cexp{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.45);color:#fff;z-index:2}
+.cexp svg.i{width:15px;height:15px}
+.camcard>.cexp.on{top:8px;right:8px}
+.hdbtn.cred{display:grid;place-items:center;padding:0;width:34px}.hdbtn.cred svg.i{width:14px;height:14px}
+.hdbtn.cred{height:30px;min-width:34px;flex:none}

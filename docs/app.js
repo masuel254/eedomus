@@ -70,7 +70,11 @@
     if (s < 10) return "à l'instant"; if (s < 60) return 'il y a ' + s + ' s';
     return 'il y a ' + Math.round(s / 60) + ' min';
   }
-  function busy() { var ae = document.activeElement; if (ae && ae.type === 'time') return true; return document.querySelector('.confirming, .armed-confirm, .slide.dragging') || (TAB === 'cams' && document.querySelector('#app video') && allCams().map(function (c) { return c.id; }).join(',') === camsSig); }
+  var vidFs = false;
+  document.addEventListener('webkitbeginfullscreen', function () { vidFs = true; }, true);
+  document.addEventListener('webkitendfullscreen', function () { vidFs = false; setTimeout(render, 300); }, true);
+  document.addEventListener('fullscreenchange', function () { vidFs = !!document.fullscreenElement; if (!vidFs) setTimeout(render, 300); });
+  function busy() { if (vidFs) return true; var ae = document.activeElement; if (ae && ae.type === 'time') return true; return document.querySelector('.confirming, .armed-confirm, .slide.dragging') || (TAB === 'cams' && document.querySelector('#app video') && allCams().map(function (c) { return c.id; }).join(',') === camsSig); }
 
   // ---------- API (n8n) ----------
   function api(body) {
@@ -2882,10 +2886,12 @@
     }
     // pleine largeur seulement pour la caméra touchée (en « Tout en direct », la grille reste sur deux colonnes)
     return '<div class="camcard' + (live && liveCam === c.id ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
-      (live ? '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : '') + ' autoplay muted playsinline controls></video>'
+      (live ? (liveCam === c.id ? '' : '<div class="camtap" data-camwide="' + esc(c.id) + '" role="button" aria-label="Agrandir ' + esc(c.name) + '">') +
+          '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : '') + ' autoplay muted playsinline' + (liveCam === c.id ? ' controls' : '') + '></video>' +
+          (liveCam === c.id ? '' : '<span class="cexp">' + icon('expand') + '</span></div>')
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
-      '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' +
+      '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' + (live && liveCam === c.id && autoLive ? '<button class="hdbtn cred" data-camwide="" aria-label="Réduire">' + icon('x') + '</button>' : '') +
       (live && c.src === 'imou' && c.liveHd ? '<button class="hdbtn' + (hd ? ' on' : '') + '" data-hd="' + esc(c.id) + '">' + (hd ? 'HD' : viaFb ? 'Passer en HD' : 'SD') + '</button>' : '') +
       '<button class="recbtn" data-rec="' + esc(c.id) + '" aria-label="Enregistrements">' + icon('rec') + '<span class="rt">Enregistrements</span></button>' +
       '<span class="' + (c.on ? 'ok' : 'bad') + '">' + (c.on ? 'En ligne' : 'Hors ligne') + '</span></span></div></div>';
@@ -4545,6 +4551,11 @@
     }
     // Caméras (onglet)
     if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; delete camHdOn[liveCam]; return render(); }
+    if ((b = e.target.closest('[data-camwide]'))) { // toucher une caméra en direct : agrandie (pleine largeur, image rapide) ; la croix la réduit
+      liveCam = b.dataset.camwide || null; liveHd = true; if (liveCam) delete camHdOn[liveCam]; render();
+      var cc = liveCam && document.getElementById('cc-' + liveCam); if (cc) cc.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      return;
+    }
     if ((b = e.target.closest('[data-hd]'))) { var hid = b.dataset.hd; camHd[hid] = camHd[hid] === true ? false : true; return render(); }
     if (e.target.closest('[data-autolive]')) { autoLive = !autoLive; store.set('maison.autolive', autoLive ? '1' : '0'); liveCam = null; return render(); }
     if (e.target.closest('[data-summary]')) return openSummary();

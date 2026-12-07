@@ -1,7 +1,17 @@
 {
-  "version": "2.108.2",
+  "version": "2.108.3",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.108.3",
+      "date": "2026-12-07",
+      "time": "12:36",
+      "title": "Caméras : toucher pour agrandir",
+      "changes": [
+        "En « Tout en direct », toucher une caméra l'agrandit sur toute la largeur (image rapide) ; la petite croix la réduit.",
+        "Le plein écran de l'iPhone n'est plus interrompu par l'actualisation de l'appli."
+      ]
+    },
     {
       "version": "2.108.2",
       "date": "2026-12-07",
@@ -3158,5 +3168,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:06"
+  "time": "12:36"
 }
