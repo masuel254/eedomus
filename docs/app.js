@@ -4767,12 +4767,12 @@
   var ALR_OPEN = {}; // alertes dépliées (gardées quand les Réglages se redessinent)
   sheet.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.alr) ALR_OPEN[t.dataset.alr] = t.open; }, true);
   var ALR_GROUPS = [
-    { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'guest', 'batt', 'health'] },
+    { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'depart', 'bell', 'guest', 'batt', 'health'] },
     { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost', 'poolchem'] },
     { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['wind', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -4838,6 +4838,12 @@
       'Relais caméras de la Freebox : alerte s’il n’a pas donné de nouvelles depuis plus d’une heure.',
       'Caméra Imou dont l’enregistrement est arrêté depuis plus d’une heure : une seule alerte (pas de rappel).',
       'Rappel toutes les 6 h tant que la panne dure, puis message « répond à nouveau ».'] },
+    { k: 'bell', ic: 'bell', t: 'Sonnette pendant l’absence', w: 'Quand tout le monde est parti', s: 'Alerte immédiate', c: [
+      'Quelqu’un sonne à la porte alors que la présence de la famille est « Aucune » : notification (vérifié toutes les 30 s).',
+      'Une seule notification par minute, même si on sonne plusieurs fois.'] },
+    { k: 'depart', ic: 'door', t: 'Porte ouverte au départ', w: 'Quand tout le monde est parti', s: 'À l’armement de l’alarme', c: [
+      'L’alarme vient de s’armer toute seule parce que tout le monde est parti, mais la porte d’entrée ou du cellier est restée ouverte : notification.',
+      'Vérifié toutes les 30 s ; la porte de garage a sa propre alerte.'] },
     { k: 'guest', ic: 'home', t: 'Chambre d’amis', w: '10h à 21h', s: 'Bouton sur Oui depuis plus de 2 jours', c: [
       'Le bouton « Quelqu’un dort dans la chambre d’amis » (onglet Alarme) est sur Oui depuis plus de 2 jours.',
       'Tant qu’il est sur Oui, le détecteur du couloir ne déclenche pas l’alarme : la notification demande s’il y a toujours quelqu’un.',

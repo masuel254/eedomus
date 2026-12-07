@@ -1497,6 +1497,43 @@ async function poolOffSeason() {
   }
   return S.v === 'Hiver' || S.v === 'Printemps';
 }
+// Sonnette et départ (vérifiés toutes les 30 s, une seule lecture eedomus) :
+// - on sonne pendant que la famille est absente (présence « Aucune ») → notification ;
+// - l'alarme vient de s'armer toute seule au départ de tous (présence « Aucune ») et une porte est ouverte → notification.
+const BELL_P = '2991609', FAM_P = '920351';
+async function homeWatch() {
+  const H = SD.homeW = SD.homeW || {};
+  // portes à capteur (entrée, cellier) : sans le portail (commande) ni le garage (il a sa propre alerte)
+  const doors = (CFG.logs.doors || []).filter((d) => d.name !== 'Portail' && String(d.id) !== String(CFG.logs.garage));
+  const ids = [BELL_P, FAM_P, String(CFG.logs.alarm[0].id)].concat(doors.map((d) => String(d.id)));
+  const r = await eedomus('get', 'action=periph.caract&periph_id=' + ids.join(','));
+  if (r.success !== 1) return;
+  const by = {}; [].concat(r.body).forEach((b) => { by[String(b.periph_id)] = b; });
+  const fam = by[FAM_P], bell = by[BELL_P], al = by[String(CFG.logs.alarm[0].id)];
+  const away = fam && String(fam.last_value) === '0';
+  const hm = (s) => String(s || '').slice(11, 16).replace(':', 'h');
+  // sonnette : chaque appui change la valeur (puis retour à « Stop » 3 s après)
+  if (bell) {
+    const chg = String(bell.last_value_change || ''), v = String(bell.last_value);
+    if (H.bellChg && chg > H.bellChg) {
+      const ring = v !== '0' || H.bellVal === '0'; // retour à « Stop » d'un appui déjà vu : on ne compte pas deux fois
+      if (ring && away && (!H.bellSent || Date.now() - H.bellSent > 60000)) {
+        H.bellSent = Date.now();
+        await pushNotify({ tag: 'bell', title: '🔔 On a sonné à la porte', body: 'À ' + hm(chg) + ', pendant que vous êtes absents' });
+      }
+    }
+    H.bellChg = chg; H.bellVal = v;
+  }
+  // départ : alarme qui passe à « Activée » alors que tout le monde est parti
+  if (al) {
+    const chg = String(al.last_value_change || ''), armed = String(al.last_value) === '12';
+    if (armed && away && chg && chg !== H.armChg) {
+      const open = doors.filter((d) => by[String(d.id)] && String(by[String(d.id)].last_value) !== '0');
+      if (H.armChg && open.length) await pushNotify({ tag: 'depart', title: '🚪 ' + open.map((d) => d.name).join(' et ') + (open.length > 1 ? ' restées ouvertes' : ' restée ouverte'), body: 'L’alarme s’est armée à ' + hm(chg) + ' au départ de tout le monde, mais ' + (open.length > 1 ? 'ces portes ne sont pas fermées' : 'cette porte n’est pas fermée') });
+    }
+    H.armChg = chg;
+  }
+}
 // Redox de la piscine (sonde Ico, dans eedomus) : sous 550 mV (pas assez désinfectée) ou au-dessus de 740 mV.
 // Vérifié toutes les 10 min, 2 relevés de suite hors limites, notifications entre 9h et 21h, rappel une fois par jour,
 // message quand ça revient entre 570 et 720 mV. Remplace les messages Telegram d'eedomus.
@@ -2189,7 +2226,7 @@ async function pushNotify(item, onlyKey) {
       // si l'appli ne répond pas). Sans clé (ancienne inscription) : notification vide, l'iPhone vient chercher le texte.
       let hd = { TTL: '3600', Urgency: 'high', Authorization: 'vapid t=' + vapidJwt(s.endpoint, CFG.push) + ', k=' + CFG.push.pub };
       if (s.keys && s.keys.p256dh && s.keys.auth) {
-        const tg = it.tag || 'maison', path = tg === 'garage' ? '#logs=doors' : /^water/.test(tg) ? '#water' : tg === 'meteo' ? '#meteo' : tg === 'smoke' ? '#smoke' : '#notifs';
+        const tg = it.tag || 'maison', path = tg === 'garage' || tg === 'depart' ? '#logs=doors' : /^water/.test(tg) ? '#water' : tg === 'meteo' ? '#meteo' : tg === 'smoke' ? '#smoke' : '#notifs';
         const n = { title: it.title || 'Maison', body: it.body || '', navigate: (s.app || 'https://localhost/') + path, tag: tg, silent: false };
         if (it.badge != null) n.app_badge = String(it.badge);
         // format classique (iOS 16.4+) : un JSON simple, lu et affiché par l'appli ; le format « déclaratif » d'Apple était ignoré
@@ -2996,6 +3033,7 @@ try {
     try { await poolChemWatch(); } catch (e) {}
     try { await poolRedoxWatch(); } catch (e) {}
     try { await towelSeason(); } catch (e) {}
+    try { await homeWatch(); } catch (e) {}
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
     try { await linkySync(false); } catch (e) {}
