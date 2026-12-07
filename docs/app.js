@@ -5133,6 +5133,7 @@
   // ---------- Interactions ----------
   function appClick(e) {
     var b;
+    if ((b = e.target.closest('[data-camat]'))) { var ca = b.dataset.camat.split('|'); return camAt(ca[0], ca[1], ca.slice(2).join('|')); }
     if ((b = e.target.closest('[data-settings]'))) return openSheet('settings');
     if (e.target.closest('[data-notifs]')) return openNotifs();
     if ((b = e.target.closest('[data-nfdel]'))) return notifDelete(b.dataset.nfdel);
@@ -5667,7 +5668,6 @@
       return api({ action: 'relay.pair' }).then(function (j) { RELAY_PAIR = { code: j.code, exp: j.exp }; renderSettings(); })
         .catch(function () { toast('Serveur injoignable, réessaie', true); });
     }
-    if ((b = e.target.closest('[data-camat]'))) { var ca = b.dataset.camat.split('|'); return camAt(ca[0], ca[1], ca.slice(2).join('|')); }
     if ((b = e.target.closest('[data-recplay]'))) {
       var r = REC && (REC.all ? REC.segs : REC.list); r = r && r[+b.dataset.recplay]; if (!r) return;
       var label = (recTypes(r) ? recTypes(r) + ' · ' : '') + r.begin.slice(11, 16) + ' → ' + r.end.slice(11, 16) + ' · ' + new Date(r.begin.replace(' ', 'T')).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
