@@ -3226,8 +3226,12 @@
   var AGT = { 1: 'Travail', 2: 'Maison', 3: 'Absence' }, AGC = { 1: 'agw', 2: 'agm', 3: 'aga' };
   function agLocal() { try { return JSON.parse(localStorage.getItem('maison-agenda') || 'null'); } catch (e) { return null; } }
   function agKeep(j) {
+    // le serveur peut perdre une période juste enregistrée (deux tâches qui se chevauchent) : si l'iPhone a une version
+    // plus récente, on la garde (affichée et conservée) et agGuard la renvoie, au lieu de l'effacer avec l'ancienne
+    var L = agLocal();
+    if (L && L.at && L.at > (j.at || 0) && JSON.stringify(L.per || []) !== JSON.stringify(j.per || [])) { j.per = L.per || []; agPending(); }
+    else { try { localStorage.setItem('maison-agenda', JSON.stringify({ per: j.per || [], at: j.at || 0 })); } catch (e) {} }
     AG = j; agAt = Date.now(); pcSet('agenda', j);
-    try { localStorage.setItem('maison-agenda', JSON.stringify({ per: j.per || [], at: j.at || 0 })); } catch (e) {}
     var N = null; try { N = JSON.parse(localStorage.getItem('maison-agnotes') || 'null'); } catch (e) {}
     if (j.notes && (!N || (j.notesAt || 0) >= N.at)) { try { localStorage.setItem('maison-agnotes', JSON.stringify({ notes: j.notes, at: j.notesAt || 0 })); } catch (e) {} }
     else if (N && N.at > (j.notesAt || 0) && Date.now() - agResent > 60000) { agResent = Date.now(); api({ action: 'agenda.notes', notes: N.notes, at: N.at }).then(function (k) { AG = k; pcSet('agenda', k); }).catch(function () {}); }
@@ -3239,8 +3243,15 @@
     api({ action: 'agenda' }).then(function (j) { agBusy = false; agKeep(j); agGuard(j.at); if (!busy()) { render(); if (sheet.dataset.view === 'agenda') renderAgenda(); } }).catch(function () { agBusy = false; });
   }
   // le serveur a perdu ou a une version plus ancienne : l'iPhone renvoie la sienne
+  // après un enregistrement : on revérifie le serveur 3 fois (45 s, 2 min, 5 min) et on renvoie si la période a disparu
+  var agChk = [];
+  function agPending() {
+    if (agChk.length) return;
+    [45, 120, 300].forEach(function (s) { agChk.push(setTimeout(function () { agResent = 0; loadAgenda(true); }, s * 1000)); });
+    setTimeout(function () { agChk = []; }, 301000);
+  }
   function agGuard(srvAt) {
-    var L = agLocal(); if (!L || !L.at || (srvAt || 0) >= L.at || Date.now() - agResent < 60000) return;
+    var L = agLocal(); if (!L || !L.at || (srvAt || 0) >= L.at || Date.now() - agResent < 20000) return;
     agResent = Date.now();
     api({ action: 'agenda.save', per: L.per, at: L.at }).then(function (j) { agKeep(j); }).catch(function () {});
   }
@@ -3369,6 +3380,7 @@
     var at = Date.now();
     try { localStorage.setItem('maison-agenda', JSON.stringify({ per: per, at: at })); } catch (e) {}
     AG.per = per; AGE = null; renderAgenda();
+    agPending();
     api({ action: 'agenda.save', per: per, at: at }).then(function (j) { agKeep(j); renderAgenda(); render(); toast(msg); }).catch(function () { toast('Agenda non enregistré, nouvel essai plus tard', true); });
   }
   function renderTimers() {
