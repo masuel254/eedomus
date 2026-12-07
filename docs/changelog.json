@@ -1,7 +1,18 @@
 {
-  "version": "2.113.0",
+  "version": "2.114.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.114.0",
+      "date": "2026-12-07",
+      "time": "15:21",
+      "title": "Règles de menu et alarme simplifiée",
+      "changes": [
+        "Règles eedomus : les règles de menu (scènes, états de l'alarme, détection wifi) peuvent maintenant être modifiées dans Maison.",
+        "Alarme : 35 règles de présence et d'alarme remplacées par 5 règles plus simples, qui font la même chose.",
+        "Règles : explication plus juste des mots « devient » et « change de valeur »."
+      ]
+    },
     {
       "version": "2.113.0",
       "date": "2026-12-07",
@@ -3291,5 +3302,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "14:53"
+  "time": "15:21"
 }

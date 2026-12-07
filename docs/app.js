@@ -2860,7 +2860,7 @@
   function erHm(v) { v = String(v); if (!/^[0-9]{3,4}$/.test(v)) return v; v = ('0' + v).slice(-4); return Number(v.slice(0, 2)) + 'h' + v.slice(2); }
   function erVal(c) { return /horloge/i.test(c.pn) ? erHm(c.t) : (c.tt != null ? c.tt : c.t); }
   function erPn(n) { return String(n).replace(/ Ephemeride$/, '').replace(/^(.+) (\S+) \2$/, '$1 $2').replace(/^(\S+) \1$/, '$1'); }
-  var ER_TRIG = { u: 'vient de passer à', d: 'devient', c: 'vient de changer', i: 'était' };
+  var ER_TRIG = { u: 'devient', d: 'devient à l\'instant', c: 'change de valeur', i: 'était' };
   function erCritTxt(c) {
     var clock = /horloge/i.test(c.pn), v = esc(erVal(c));
     if (ER_TRIG[c.k] && c.op === '==') return esc(erPn(c.pn)) + ' <b>' + ER_TRIG[c.k] + '</b> ' + v;
@@ -2909,7 +2909,7 @@
     if (!R) return h + '<p class="muted">' + (ER.err ? 'Lecture impossible pour l\'instant.' : 'Lecture de la règle dans eedomus…') + '</p>';
     h += '<div class="er-phrase">' + erPhrase(R) + '</div>';
     h += '<p class="note-q">Une règle eedomus se lit en trois parties. <b>QUAND</b> : le moment où la box la regarde (une heure fixe, ou dès qu\'un appareil change). <b>SI</b> : les conditions, qui doivent toutes être vraies (sauf « ou »). <b>ALORS</b> : ce que la box fait. ' +
-      'Une condition marquée « vient de passer à » ou « devient » est un <b>déclencheur</b> : c\'est elle qui lance la règle au moment où elle change.</p>';
+      'Une condition marquée « devient » ou « change de valeur » est un <b>déclencheur</b> : c\'est elle qui lance la règle au moment où elle change. eedomus lit les ET / OU de haut en bas : (A OU B) ET C.</p>';
     var trig = R.crit.filter(function (c) { return ER_TRIG[c.k] && c.k !== 'i'; });
     h += '<div class="er-blk bq"><div class="er-h"><i>' + icon('clock') + '</i>QUAND</div>' +
       (R.cron.length ? R.cron.map(function (c) { return '<div class="er-it">' + esc(erCronTxt(c).replace(/^./, function (m) { return m.toUpperCase(); })) + '</div>'; }).join('') :
@@ -2920,7 +2920,7 @@
       return (R.crit.indexOf(c) === R.crit.indexOf(cond[0]) ? '' : j) + '<div class="er-it">' + erCritTxt(c) + '</div>';
     }).join('') + '</div>';
     h += '<div class="er-blk ba"><div class="er-h"><i>' + icon('play') + '</i>ALORS</div>' + (R.act.length ? R.act.map(function (a) { return '<div class="er-it">' + erActTxt(a) + (a.macro ? '<em>macro : une suite d\'ordres réglée dans eedomus (ex. « ouvrir 2 min »)</em>' : '') + '</div>'; }).join('') : '<div class="er-it">' + (R.notif ? 'Envoie une notification' : 'Aucune action') + '</div>') + '</div>';
-    h += '<div class="ed-acts">' + (R.type === '1' || !R.type ? '<button class="ed-save" data-ed-edit>Modifier cette règle</button>' : '<p class="ed-hint">Règle de menu d\'un appareil eedomus (scène, temporisation…) : elle se modifie dans eedomus.</p>') +
+    h += '<div class="ed-acts">' + (R.type === '1' || !R.type ? '<button class="ed-save" data-ed-edit>Modifier cette règle</button>' : (R.type === '5' && R.crit[0] ? '<button class="ed-save" data-ed-menu>Modifier ce qu\'elle fait</button><p class="ed-hint">Règle de menu : elle part quand « ' + esc(erPn(R.crit[0].pn)) + ' » prend la valeur « ' + esc(erVal(R.crit[0])) + ' ». On peut changer ses actions ; le déclencheur, lui, ne change pas.</p>' : '<p class="ed-hint">Règle automatique d\'eedomus (planning, programmation…) : elle se modifie dans eedomus.</p>')) +
       (!x.a && (R.type === '1' || !R.type) ? '<button class="ed-del' + (ER.delArm ? ' armed-confirm' : '') + '" data-er-del="' + x.id + '">' + (ER.delArm ? 'Oui, supprimer définitivement' : 'Supprimer cette règle') + '</button>' : '') + '</div>';
     h += '<p class="er-sub">' + (R.retrigger ? 'Ne se relance pas avant ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : Math.round(R.retrigger / 60) + ' min') + ' après une exécution.' : 'Peut se relancer à chaque fois que les conditions sont réunies.') + '</p>';
     return h;
@@ -2981,7 +2981,7 @@
   }
   function edOpts(list, cur) { return list.map(function (o) { return '<option value="' + esc(String(o[0])) + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
   var ED_DAYS = [[-1, 'Tous les jours'], [1, 'Le lundi'], [2, 'Le mardi'], [3, 'Le mercredi'], [4, 'Le jeudi'], [5, 'Le vendredi'], [6, 'Le samedi'], [0, 'Le dimanche']];
-  var ED_ROLE = [['e', 'est (condition)'], ['u', 'vient de passer à (déclencheur)'], ['d', 'devient (déclencheur)'], ['c', 'vient de changer (déclencheur)'], ['i', 'était (juste avant)']];
+  var ED_ROLE = [['e', 'est (condition)'], ['d', 'devient à l\'instant (déclencheur)'], ['u', 'devient (déclencheur)'], ['c', 'change de valeur (déclencheur)'], ['i', 'était (juste avant)']];
   var ED_OPS = [['==', 'égal à'], ['!=', 'différent de'], ['>', 'plus que / après'], ['<', 'moins que / avant'], ['>=', 'au moins'], ['<=', 'au plus']];
   var ED_RT = [['0', 'Oui, à chaque fois'], ['5', 'Après 5 s'], ['30', 'Après 30 s'], ['60', 'Après 1 min'], ['300', 'Après 5 min'], ['600', 'Après 10 min'], ['1800', 'Après 30 min'], ['3600', 'Après 1 h'], ['7200', 'Après 2 h'], ['43200', 'Après 12 h'], ['86400', 'Après 24 h'], ['604800', 'Après 1 semaine'], ['-1', 'Jamais (une seule fois)']];
   function edValHTML(kind, id, v, key) {
@@ -2996,6 +2996,7 @@
   function edHTML() {
     var D = ED, h = '<div class="sh-hd"><button class="er-back" data-ed-cancel>‹ Annuler</button><button class="close" data-close aria-label="Fermer">×</button></div>';
     if (EDP) return h + edPickerHTML();
+    if (D.menu) return h + edMenuHTML(D);
     h += '<h2 class="ed-t">' + (D.id ? 'Modifier la règle' : 'Nouvelle règle') + '</h2>';
     h += '<p class="note-q">Une règle se construit en 3 parties. <b>QUAND</b> : à une heure fixe, ou au moment où un appareil change (un <b>déclencheur</b>). <b>SI</b> : des conditions qui doivent être vraies à ce moment-là. <b>ALORS</b> : ce que la box fait. ' +
       'Rien n\'est écrit dans la box avant que tu aies relu la phrase en bas et confirmé.</p>';
@@ -3022,14 +3023,7 @@
     }).join('');
     h += '<button class="ed-add" data-ed-add="crit">+ Ajouter un déclencheur ou une condition</button>' +
       '<p class="ed-hint"><b>Déclencheur</b> (« vient de passer à », « devient ») : lance la règle au moment du changement. <b>Condition</b> (« est ») : doit être vraie à ce moment-là, mais ne lance rien seule. ET : tout doit être vrai ; OU : l\'un ou l\'autre.</p></div>';
-    // ALORS
-    h += '<div class="er-blk ba"><div class="er-h"><i>' + icon('play') + '</i>ALORS · ce que fait la box</div>';
-    h += D.act.map(function (a, i) {
-      var key = 'act:' + i;
-      return '<div class="ed-row col"><div class="ed-line">' + (a.macro ? '<div class="ed-pick ro"><b>' + esc(erPn(edPn(a.p, a.pn))) + '</b></div>' : edPickBtn(key, a.p, a.pn)) + '<button class="ed-x" data-ed-del="' + key + '" aria-label="Enlever">×</button></div>' +
-        (a.macro ? '<p class="ed-hint">Macro : suite d\'ordres réglée dans eedomus. Elle est gardée telle quelle (tu peux l\'enlever, pas la changer ici).</p>' : a.p ? '<div class="ed-line"><span class="ed-arrow">passe à</span>' + edValHTML(edKind(a.p), a.p, a.v, key + ':v') + '</div>' : '') + '</div>';
-    }).join('');
-    h += '<button class="ed-add" data-ed-add="act">+ Ajouter une action</button></div>';
+    h += edActHTML(D);
     h += '<label class="ed-l">Peut-elle se relancer juste après ?</label><select class="ed-in wide" data-ed-c="retrigger">' + edOpts(ED_RT, D.retrigger) + '</select>';
     h += '<label class="ed-chk"><input type="checkbox" data-ed-c="active"' + (D.active ? ' checked' : '') + '> Règle active</label>';
     if (D.notif) h += '<p class="ed-hint">Les notifications (mail, SMS, appel) réglées dans eedomus sont gardées.</p>';
@@ -3037,6 +3031,47 @@
       (edErr ? '<p class="ed-err">' + esc(edErr) + '</p>' : '') +
       '<button class="ed-save' + (edArm ? ' armed-confirm' : '') + '" data-ed-save' + (edBusy ? ' disabled' : '') + '>' + (edBusy ? 'Enregistrement…' : edArm ? 'Oui, enregistrer dans la box' : 'Enregistrer') + '</button>' +
       (edArm ? '<p class="ed-hint c">Touche encore pour confirmer. La règle sera écrite dans eedomus tout de suite.</p>' : '') + '</div>';
+    return h;
+  }
+  // règle de menu : seules les actions se changent (eedomus les range dans la valeur de l'appareil)
+  function edMenuHTML(D) {
+    var M = D.menu, h = '<h2 class="ed-t">Modifier ce que fait la règle</h2>';
+    h += '<div class="er-blk bq"><div class="er-h"><i>' + icon('clock') + '</i>QUAND (ne change pas)</div><div class="er-it">' + esc(erPn(M.pn)) + ' <b>devient</b> ' + esc(M.s) + '</div></div>';
+    if (M.loading) return h + '<p class="muted">Lecture du menu dans eedomus…</p>';
+    h += edActHTML(D);
+    if (M.dead) h += '<p class="ed-hint">' + M.dead + ' action' + (M.dead > 1 ? 's' : '') + ' vers un appareil supprimé ser' + (M.dead > 1 ? 'ont' : 'a') + ' retirée' + (M.dead > 1 ? 's' : '') + '.</p>';
+    h += '<p class="ed-hint">Les autres valeurs de « ' + esc(erPn(M.pn)) + ' » sont renvoyées à l\'identique. Si tu enlèves toutes les actions, la règle disparaît.</p>';
+    var acts = D.act.filter(function (a) { return a.p; });
+    h += '<div class="ed-sum"><div class="ed-l">Vérifie avant d\'enregistrer</div><div class="er-phrase">' + (acts.length ? erPhrase({ cron: [], crit: [{ p: M.p, pn: M.pn, op: '==', t: M.v, tt: M.s, k: 'd', o: 'AND' }], act: edAsRule().act }) : '<i>Aucune action : la règle sera supprimée.</i>') + '</div>' +
+      (edErr ? '<p class="ed-err">' + esc(edErr) + '</p>' : '') +
+      '<button class="ed-save' + (edArm ? ' armed-confirm' : '') + '" data-ed-save' + (edBusy ? ' disabled' : '') + '>' + (edBusy ? 'Enregistrement…' : edArm ? 'Oui, enregistrer dans la box' : 'Enregistrer') + '</button>' +
+      (edArm ? '<p class="ed-hint c">Touche encore pour confirmer. eedomus renumérote alors les règles de ce menu.</p>' : '') + '</div>';
+    return h;
+  }
+  function edMenuStart(R) {
+    var c = R.crit[0];
+    ED = { id: R.id, menu: { p: c.p, v: String(c.t), pn: c.pn, s: c.tt || R.name, loading: true, dead: 0 }, act: [], crit: [], cron: [], name: R.name };
+    EDP = null; edArm = false; edErr = ''; ER.view = 'edit'; sheet.scrollTop = 0; edLoadP(); renderEedr();
+    api({ action: 'eedweb.menu', p: c.p }).then(function (j) {
+      if (!ED || !ED.menu) return;
+      var row = (j.menu.values || []).filter(function (x) { return x.v === String(c.t); })[0];
+      if (!row) { edErr = 'Valeur introuvable dans le menu eedomus.'; ED.menu.loading = false; return renderEedr(); }
+      ED.menu.s = row.s; ED.menu.loading = false;
+      ED.menu.dead = row.act.filter(function (a) { return a.dead; }).length;
+      ED.act = row.act.filter(function (a) { return !a.dead; }).map(function (a) { return { p: a.p, pn: a.pn, v: a.v, macro: a.macro }; });
+      ED.act.forEach(function (x) { if (edKind(x.p) === 'list') edVals(x.p); });
+      renderEedr();
+    }).catch(function () { if (ED && ED.menu) { edErr = 'eedomus ne répond pas, réessaie.'; ED.menu.loading = false; renderEedr(); } });
+  }
+  function edActHTML(D) {
+    var h = '';
+    h += '<div class="er-blk ba"><div class="er-h"><i>' + icon('play') + '</i>ALORS · ce que fait la box</div>';
+    h += D.act.map(function (a, i) {
+      var key = 'act:' + i;
+      return '<div class="ed-row col"><div class="ed-line">' + (a.macro ? '<div class="ed-pick ro"><b>' + esc(erPn(edPn(a.p, a.pn))) + '</b></div>' : edPickBtn(key, a.p, a.pn)) + '<button class="ed-x" data-ed-del="' + key + '" aria-label="Enlever">×</button></div>' +
+        (a.macro ? '<p class="ed-hint">Macro : suite d\'ordres réglée dans eedomus. Elle est gardée telle quelle (tu peux l\'enlever, pas la changer ici).</p>' : a.p ? '<div class="ed-line"><span class="ed-arrow">passe à</span>' + edValHTML(edKind(a.p), a.p, a.v, key + ':v') + '</div>' : '') + '</div>';
+    }).join('');
+    h += '<button class="ed-add" data-ed-add="act">+ Ajouter une action</button></div>';
     return h;
   }
   function edPickerHTML() {
@@ -3073,17 +3108,25 @@
   }
   function edCheck() {
     var D = ED;
+    if (D.menu) { if (D.menu.loading) return 'Lecture du menu en cours…'; for (var a = 0; a < D.act.length; a++) { if (!D.act[a].p) return 'Choisis l\'appareil de l\'action n° ' + (a + 1) + '.'; if (D.act[a].v === '' || D.act[a].v == null) return 'Choisis ce que fait l\'action n° ' + (a + 1) + '.'; } return ''; }
     if (!String(D.name).trim()) return 'Donne un nom à la règle.';
     if (!D.act.length) return 'Ajoute au moins une action (ALORS).';
     for (var i = 0; i < D.crit.length; i++) { if (!D.crit[i].p) return 'Choisis l\'appareil de la condition n° ' + (i + 1) + '.'; if (D.crit[i].t === '' || D.crit[i].t == null) return 'Choisis la valeur de la condition n° ' + (i + 1) + '.'; }
     for (var j = 0; j < D.act.length; j++) { if (!D.act[j].p) return 'Choisis l\'appareil de l\'action n° ' + (j + 1) + '.'; if (D.act[j].v === '' || D.act[j].v == null) return 'Choisis ce que fait l\'action n° ' + (j + 1) + '.'; }
     return '';
   }
-  var ED_ERR = { no_account: 'Compte eedomus non relié.', rule_menu: 'C\'est une règle de menu d\'appareil : elle se modifie dans eedomus.', bad_periph: 'Un appareil n\'existe plus dans eedomus.', bad_macro: 'Une macro ne peut pas être ajoutée ici.', no_action: 'Ajoute au moins une action.', save_refused: 'eedomus a refusé la règle', bad_name: 'Donne un nom à la règle.' };
+  var ED_ERR = { no_account: 'Compte eedomus non relié.', menu_locked: 'Ce menu ne se modifie pas ici.', save_not_applied: 'eedomus n\'a pas gardé le changement', value_not_found: 'Cette valeur n\'existe plus', too_many: 'Trop d\'actions pour ce menu', bad_value: 'Choisis ce que fait chaque action', rule_menu: 'C\'est une règle de menu d\'appareil : elle se modifie dans eedomus.', bad_periph: 'Un appareil n\'existe plus dans eedomus.', bad_macro: 'Une macro ne peut pas être ajoutée ici.', no_action: 'Ajoute au moins une action.', save_refused: 'eedomus a refusé la règle', bad_name: 'Donne un nom à la règle.' };
   function edSave() {
     var e = edCheck(); if (e) { edErr = e; edArm = false; return renderEedr(); }
     if (!edArm) { edArm = true; return renderEedr(); }
     var D = ED; edBusy = true; renderEedr();
+    if (D.menu) return api({ action: 'eedweb.menusave', p: D.menu.p, v: D.menu.v, act: D.act.map(function (a) { return { p: a.p, v: a.v }; }) })
+      .then(function (j) {
+        edBusy = false; edArm = false; if (j.list) { EDR = { list: j.list, at: Date.now() }; pcSet('eedr', EDR); }
+        ED = null; ER.err = false; sheet.scrollTop = 0;
+        if (j.rid) { ER.view = 'rule'; ER.id = j.rid; delete ERULE[j.rid]; erRuleLoad(j.rid); } else ER.view = 'list';
+        renderEedr(); toast(j.rid ? 'Actions enregistrées dans la box' : 'Règle de menu supprimée');
+      }).catch(function (err) { edBusy = false; edArm = false; var m = String((err && err.message) || ''); edErr = (ED_ERR[m.split(':')[0]] || 'eedomus ne répond pas, réessaie') + '.'; renderEedr(); });
     api({ action: 'eedweb.save', rule: { id: D.id, name: String(D.name).trim(), active: D.active, retrigger: D.retrigger, group: D.group, cron: D.cron,
       crit: D.crit.map(function (c) { return { p: c.p, op: c.op, k: c.k, o: c.o, t: c.t }; }), act: D.act.map(function (a) { return { p: a.p, v: a.v }; }) } })
       .then(function (j) {
@@ -5134,6 +5177,7 @@
     if (e.target.closest('[data-eedr]')) { ER = { view: 'list', f: 'sum', q: '', id: null, g: null, op: {} }; sheet.scrollTop = 0; openSheet('eedr'); return; }
     if (e.target.closest('[data-ed-new]')) { ER.gid = 0; var gg = ER.g && EP && (EP.groups || []).filter(function (g) { return erGroup(g.n) === ER.g; })[0]; if (gg) ER.gid = gg.id; edStart(null); return; }
     if (e.target.closest('[data-ed-edit]')) { if (ERULE[ER.id]) edStart(ERULE[ER.id]); return; }
+    if (e.target.closest('[data-ed-menu]')) { if (ERULE[ER.id]) edMenuStart(ERULE[ER.id]); return; }
     if (e.target.closest('[data-ed-cancel]')) { if (EDP) { EDP = null; return renderEedr(); } var wasId = ED && ED.id; ED = null; ER.view = wasId ? 'rule' : 'list'; renderEedr(); return; }
     if (e.target.closest('[data-ed-unpick]')) { EDP = null; renderEedr(); sheet.scrollTop = EDP_Y || 0; return; }
     if ((b = e.target.closest('[data-ed-pick]'))) { var pk = b.dataset.edPick.split(':'); EDP = { kind: pk[0], i: Number(pk[1]), q: '' }; EDP_Y = sheet.scrollTop; edLoadP(); renderEedr(); sheet.scrollTop = 0; return; }

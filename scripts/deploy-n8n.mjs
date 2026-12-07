@@ -863,7 +863,7 @@ async function ewSave(b) {
   const act = [].concat(b.act || []).slice(0, 30).map((a) => {
     const p = okP(a.p), v = str(a.v, 60);
     // une macro ne peut être que gardée telle quelle (elle se règle dans eedomus)
-    if (/^macro/.test(v) && !old.act.some((x) => String(x.controller_module_id) === String(p) && String(x.action) === v)) throw fail(400, 'bad_macro');
+    if (/^macro/.test(v) && !/^macro[|][0-9]+$/.test(v)) throw fail(400, 'bad_macro');
     return { p, v };
   });
   if (!act.length) throw fail(400, 'no_action');
@@ -881,6 +881,81 @@ async function ewSave(b) {
   if (!m) throw fail(502, 'save_failed');
   E.listAt = 0;
   return Number(m[1]);
+}
+// règles de menu : ce sont les « actions associées » de chaque valeur d'un appareil (onglet Valeurs du site).
+// eedomus enregistre toute la liste des valeurs d'un coup : on renvoie tout à l'identique sauf les actions de la valeur choisie.
+function ewDec(t) { const u = Buffer.from(t, 'latin1').toString('utf8'); return u.indexOf(String.fromCharCode(65533)) >= 0 ? t : u; }
+function ewHp(h) { try { const a = JSON.parse(String(h || '') || '[]'); return Array.isArray(a) ? a.filter((x) => Array.isArray(x) && x.length >= 2) : []; } catch (e) { return []; } }
+async function ewMenuRaw(pid) {
+  const j = JSON.parse(ewDec(await ewGet('json/icon_periph_show.php?controller_module_id=' + pid)));
+  if (!j || !Array.isArray(j.value)) throw fail(502, 'menu_unreadable');
+  return j;
+}
+// une valeur dont la règle de menu a été supprimée garde ses actions dans eedomus, mais elles ne tournent plus
+function ewMenuLive(list, pn) {
+  const sp = (t) => String(t || '').replace(/[ ]+/g, ' ').trim(), g = '[' + sp(pn) + ']';
+  const mine = list.filter((x) => sp(x.g) === g);
+  return (state) => mine.some((x) => sp(x.n) === sp(state));
+}
+async function ewMenu(pid) {
+  const j = await ewMenuRaw(pid), names = await ewNames();
+  const ids = []; j.value.forEach((r) => ewHp(r.http_params).forEach((a) => { const k = String(a[0]); if (Number(k) > 0 && ids.indexOf(k) < 0) ids.push(k); }));
+  const V = await ewValues(ids);
+  const vt = (p, v) => { const m = V[p] || {}; return m[v] !== undefined ? m[v] : null; };
+  const live = ewMenuLive(await ewList(true), names[pid]);
+  return { p: Number(pid), pn: names[pid] || ('appareil ' + pid), canAct: j.allow_action == 1, http: j.has_http == 1,
+    values: j.value.map((r) => ({ v: String(r.value), s: String(r.state || ''), live: live(r.state), act: ewHp(r.http_params).map((a) => {
+      const p = Number(a[0]), v = String(a[1]), mac = /^macro/.test(v);
+      return { p, pn: p > 0 ? (names[p] || ('appareil ' + p)) : 'appareil supprimé', v, vt: mac ? null : vt(String(p), v), macro: mac, dead: !(p > 0 && names[p]) };
+    }) })) };
+}
+async function ewMenuSave(b) {
+  const E = SD.eedweb; if (!E || !E.user) throw fail(400, 'no_account');
+  const pid = Math.round(Number(b.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+  await ewNames();
+  const P = {}; (E.periphs || []).forEach((p) => { P[p.id] = p; });
+  const j = await ewMenuRaw(pid);
+  if (j.has_http == 1 || j.allow_action != 1) throw fail(403, 'menu_locked', 'cet appareil ne se modifie pas ici');
+  const row = j.value.find((r) => String(r.value) === String(b.v));
+  if (!row) throw fail(404, 'value_not_found');
+  // une macro ne peut qu'être gardée telle quelle : elle doit déjà exister dans ce menu pour le même appareil
+  const had = []; j.value.forEach((r) => ewHp(r.http_params).forEach((a) => had.push(String(a[0]) + '|' + String(a[1]))));
+  const act = [].concat(b.act || []).slice(0, 30).map((a) => {
+    const p = Math.round(Number(a.p) || 0), v = String(a.v == null ? '' : a.v).replace(/[ ]+/g, ' ').trim().slice(0, 120);
+    if (!P[p]) throw fail(400, 'bad_periph', String(p));
+    if (!v) throw fail(400, 'bad_value');
+    if (/^macro/.test(v) && had.indexOf(p + '|' + v) < 0) throw fail(400, 'bad_macro');
+    return [p, v];
+  });
+  const hp = JSON.stringify(act);
+  if (hp.length > 1024) throw fail(400, 'too_many');
+  const bs = String.fromCharCode(92), nl = String.fromCharCode(10), cr = String.fromCharCode(13);
+  const clean = (h) => String(h || '').replace(bs, '%5C').split(cr + nl).join('<br>').split(nl).join('<br>');
+  // les valeurs dont la règle a été supprimée sont vidées : sinon eedomus pourrait recréer ces anciennes règles
+  const live = ewMenuLive(await ewList(true), (await ewNames())[pid]);
+  const F = [], add = (k, v) => F.push(encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : String(v)));
+  j.value.forEach((r, i) => {
+    add('value[' + i + ']', String(r.value).split("'").join('_'));
+    add('mobile_action[' + i + ']', r.mobile_action == 1 || r.mobile_action === true ? 1 : 0);
+    add('state_img[' + i + ']', r.state_img || 'default.png');
+    add('state[' + i + ']', r.state || '');
+    add('http_url[' + i + ']', r.http_url == null ? '' : r.http_url);
+    add('http_type[' + i + ']', r.http_type || 'GET');
+    add('http_params[' + i + ']', r === row ? hp : live(r.state) ? clean(r.http_params) : '[]');
+  });
+  const path = 'json/icon_value_update.php?controller_module_id=' + pid + '&show_hidden_value=false';
+  let ok = false;
+  for (let i = 0; i < 2 && !ok; i++) {
+    const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
+    const r = await ewHttp(jar, 'POST', path, F.join('&'));
+    if (r.status === 200) { try { JSON.parse(ewDec(r.text)); ok = true; } catch (e) { E.jar = null; } } else E.jar = null;
+  }
+  if (!ok) throw fail(502, 'save_failed');
+  // relecture : on vérifie que eedomus a bien gardé les nouvelles actions
+  const after = await ewMenuRaw(pid), row2 = after.value.find((r) => String(r.value) === String(b.v));
+  if (!row2 || JSON.stringify(ewHp(row2.http_params).map((a) => [Number(a[0]), String(a[1])])) !== hp) throw fail(502, 'save_not_applied');
+  E.listAt = 0;
+  return pid;
 }
 async function ewToggle(ids, want) {
   const list = await ewList(true), todo = [];
@@ -2793,6 +2868,19 @@ try {
     const id = await ewSave(body.rule || {});
     let list = null; try { list = await ewList(true); } catch (e) {}
     return reply(200, { ok: true, id, rule: await ewRule(id), list, at: SD.eedweb.listAt });
+  }
+  if (body.action === 'eedweb.menu') {
+    const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+    return reply(200, { ok: true, menu: await ewMenu(pid) });
+  }
+  if (body.action === 'eedweb.menusave') {
+    const pid = await ewMenuSave(body);
+    let list = null; try { list = await ewList(true); } catch (e) {}
+    const menu = await ewMenu(pid), row = menu.values.find((x) => x.v === String(body.v));
+    // eedomus renumérote les règles de menu de cet appareil à chaque enregistrement
+    const sp = (t) => String(t || '').replace(/[ ]+/g, ' ').trim();
+    const hit = row && list && list.find((x) => sp(x.g) === '[' + sp(menu.pn) + ']' && sp(x.n) === sp(row.s));
+    return reply(200, { ok: true, menu, rid: hit ? hit.id : null, list, at: SD.eedweb.listAt });
   }
   if (body.action === 'eedweb.delete') {
     const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 100);
