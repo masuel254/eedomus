@@ -765,6 +765,8 @@ async function ewNames() {
     const nm = String(p.name || '').replace(/[ ]+/g, ' ').trim(); n[p.periph_id] = nm;
     all.push({ id: Number(p.periph_id), n: nm, r: String(p.room_name || ''), u: String(p.usage_name || ''), vt: String(p.value_type || ''), un: String(p.unit || '') });
   });
+  // interrupteur virtuel recyclé : tenu par le serveur (oui d'octobre à avril) pour le sèche-serviettes
+  n[TOWEL_P] = TOWEL_N; all.forEach((x) => { if (String(x.id) === TOWEL_P) x.n = TOWEL_N; });
   E.names = n; E.periphs = all; E.namesAt = Date.now();
   return n;
 }
@@ -1472,6 +1474,19 @@ async function poolFrostWatch() {
     await pushNotify({ tag: 'poolfrost', title: 'Piscine : fin du risque de gel', body: 'L’eau est remontée à ' + fr(t) + '°' });
     F.on = false;
   }
+}
+// Sèche-serviettes : eedomus ne connaît pas les mois. Le serveur tient un interrupteur virtuel (ancien « LEVER LES VOLETS LE MATIN
+// SUR MVT », inutilisé) sur OUI d'octobre à avril et NON de mai à septembre ; la règle du sèche-serviettes s'en sert.
+const TOWEL_P = '3082639', TOWEL_N = 'Période sèche-serviettes (octobre à avril)';
+async function towelSeason() {
+  const T = SD.towel = SD.towel || {};
+  if (T.at && T.at > Date.now() - 3600000) return;
+  T.at = Date.now();
+  const m = Number(localNow().slice(5, 7)), want = m >= 10 || m <= 4 ? '1' : '0';
+  const r = await eedomus('get', 'action=periph.caract&periph_id=' + TOWEL_P);
+  if (r.success !== 1) { T.at = 0; return; }
+  const b = [].concat(r.body)[0] || {};
+  if (String(b.last_value) !== want) await eedomus('set', 'action=periph.value&periph_id=' + TOWEL_P + '&value=' + want);
 }
 // Redox de la piscine (sonde Ico, dans eedomus) : sous 550 mV (pas assez désinfectée) ou au-dessus de 740 mV.
 // Vérifié toutes les 10 min, 2 relevés de suite hors limites, notifications entre 9h et 21h, rappel une fois par jour,
@@ -2969,6 +2984,7 @@ try {
     try { await poolFrostWatch(); } catch (e) {}
     try { await poolChemWatch(); } catch (e) {}
     try { await poolRedoxWatch(); } catch (e) {}
+    try { await towelSeason(); } catch (e) {}
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
     try { await linkySync(false); } catch (e) {}
