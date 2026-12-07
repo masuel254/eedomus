@@ -293,6 +293,10 @@ function serve() {
         const r = imouDay(cam, date);
         return json(res, 200, { ok: true, cam, date, records: r.records, recording: r.recording });
       }
+      if (u.pathname === '/api/gate') {
+        const days = Math.min(14, Math.max(1, +u.searchParams.get('days') || 7)), from = local(new Date(Date.now() - days * 86400000));
+        return json(res, 200, { ok: true, events: gateList().filter((x) => x.date >= from) });
+      }
       if (u.pathname === '/api/presence') {
         const date = u.searchParams.get('date') || '';
         const all = presList();
@@ -731,6 +735,49 @@ function cleanSummaries() {
   ns.forEach((n) => { const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})\./.exec(n); if (m && new Date(+m[1], +m[2] - 1, +m[3]).getTime() < lim) { try { fs.rmSync(path.join(SUMDIR(), n), { recursive: true, force: true }); } catch (e) {} } });
 }
 
+// ---------- Feu du portail : repéré dans l'enregistrement continu de la Présence ----------
+// Le portail n'a pas de capteur : quand il s'ouvre ou se ferme, son feu clignote (1 fois par seconde).
+// gate.py cherche ce clignotement tranche par tranche ; le résultat est gardé dans _portail.json.
+const GATE_F = () => path.join(REC(), '_portail.json');
+const GATE_V = 1; // à changer si la détection change : tout sera refait
+function gateRead() { try { const j = JSON.parse(fs.readFileSync(GATE_F(), 'utf8')); return j.v === GATE_V ? j : { v: GATE_V, segs: {} }; } catch (e) { return { v: GATE_V, segs: {} }; } }
+async function gateScan() {
+  const PY = '/opt/relais/gate.py', dir = path.join(REC(), 'presence-live');
+  if (!fs.existsSync(PY)) return;
+  const G = gateRead(), t0 = Date.now(), lim = local(new Date(Date.now() - 8 * 86400000)).slice(0, 10).replace(/-/g, '');
+  let names = []; try { names = fs.readdirSync(dir).filter((n) => /^[0-9]{8}-[0-9]{6}\.mp4$/.test(n)).sort(); } catch (e) { return; }
+  Object.keys(G.segs).forEach((n) => { if (n.slice(0, 8) < lim) delete G.segs[n]; });
+  // les plus récentes d'abord ; la tranche en cours d'écriture attend la fin de ses 10 min
+  for (const n of names.slice().reverse()) {
+    if (Date.now() - t0 > 11 * 60000) break;
+    if (G.segs[n] || n.slice(0, 8) < lim) continue;
+    const f = path.join(dir, n); let st; try { st = fs.statSync(f); } catch (e) { continue; }
+    if (st.size < 20000 || !complete(f, st)) continue;
+    const r = spawnSync('nice', ['-n', '19', 'python3', PY, f], { encoding: 'utf8', timeout: 9 * 60000 });
+    let o = null; try { o = JSON.parse(r.stdout); } catch (e) {}
+    if (!o) { console.error('Feu du portail : analyse impossible de ' + n); continue; }
+    G.segs[n] = { b: o.blinks || [], fr: o.frames || 0 };
+    try { fs.writeFileSync(GATE_F() + '.tmp', JSON.stringify(G)); fs.renameSync(GATE_F() + '.tmp', GATE_F()); } catch (e) {}
+  }
+}
+// clignotements des derniers jours : [{ date: 'AAAA-MM-JJ HH:MM:SS', dur, url, off }], les plus récents d'abord
+let gateCache = { m: 0, list: [] };
+function gateList() {
+  let m = 0; try { m = fs.statSync(GATE_F()).mtimeMs; } catch (e) { return []; }
+  if (m === gateCache.m) return gateCache.list;
+  const G = gateRead(), list = [];
+  Object.keys(G.segs).forEach((n) => {
+    const b = new Date(+n.slice(0, 4), +n.slice(4, 6) - 1, +n.slice(6, 8), +n.slice(9, 11), +n.slice(11, 13), +n.slice(13, 15));
+    const len = (G.segs[n].fr || 4800) / 8;
+    // un vrai clignotement dure 20 à 40 s ; un morceau court n'est gardé que s'il touche le début ou la fin de la tranche (suite dans la voisine)
+    G.segs[n].b.filter((x) => x[1] - x[0] >= 14 || x[0] <= 2 || x[1] >= len - 2).forEach((x) => list.push({ date: local(new Date(b.getTime() + x[0] * 1000)), dur: Math.round(x[1] - x[0]), off: x[0], url: '/v/imou/presence-live/' + n }));
+  });
+  list.sort((x, y) => (x.date < y.date ? 1 : -1));
+  // une ouverture suivie d'une fermeture à cheval sur deux tranches : on garde les deux, l'appli les affiche telles quelles
+  gateCache = { m, list };
+  return list;
+}
+
 const cmd = process.argv[2] || 'serve';
 if (cmd === 'serve') serve();
 else if (cmd === 'clean') clean();
@@ -738,6 +785,7 @@ else if (cmd === 'clean') clean();
 else if (cmd === 'preslive') hello(true).catch((e) => { console.error('Serveur injoignable : ' + e.message); process.exit(1); });
 else if (cmd === 'hello') hello().catch((e) => { console.error('Serveur injoignable : ' + e.message); process.exit(1); });
 else if (cmd === 'pair') pair(process.argv[3] || '').catch((e) => { console.error('Jumelage impossible : ' + e.message); process.exit(1); });
+else if (cmd === 'gate') gateScan().catch((e) => { console.error('Feu du portail : ' + (e && e.message || e)); });
 else if (cmd === 'status') console.log(JSON.stringify(status(), null, 1));
 else if (cmd === 'summary') {
   const date = process.argv[3] || '';
@@ -746,4 +794,4 @@ else if (cmd === 'summary') {
     try { fs.writeFileSync(sumPaths(date).json, JSON.stringify({ date, builtAt: Date.now(), error: String(e.message || e) })); } catch (x) {}
   }).finally(() => { try { fs.unlinkSync(sumPaths(date).lock); } catch (e) {} });
 }
-else { console.error('Usage : node relais.js [serve|clean|hello|pair CODE|status]'); process.exit(2); }
+else { console.error('Usage : node relais.js [serve|clean|hello|gate|pair CODE|status]'); process.exit(2); }

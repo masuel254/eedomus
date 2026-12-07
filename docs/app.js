@@ -920,7 +920,7 @@
   }
 
   // ---------- Journaux des 3 derniers jours (présence, alarme, portes) ----------
-  var LOGS = {}, GAR = null, logsView = null;
+  var LOGS = {}, GAR = null, logsView = null, GATE_SHOWN = [];
   function loadLogs(kind, quiet) {
     var ttl = kind === 'doors' && GAR && GAR.state === 'unknown' ? 12000 : 120000; // garage à vérifier : on redemande souvent
     if (!LOGS[kind]) { try { var sv = JSON.parse(localStorage.getItem('maison-logs-' + kind) || 'null'); if (sv && sv.events) LOGS[kind] = { at: 0, data: sv }; } catch (e) {} } // dernier journal connu, affiché tout de suite
@@ -934,7 +934,31 @@
       if (!busy()) render(); if (logsView === kind && !sheet.hidden && sheet.dataset.view === 'logs') renderLogs(); // pas si une autre fiche a été ouverte entre-temps
     }).catch(function () { LOGS[kind] = { at: Date.now() - 90000, data: c ? c.data : null }; if (!quiet) toast('eedomus ne répond pas, réessaie', true); });
   }
-  function openLogs(kind) { logsView = kind; sheet.scrollTop = 0; openSheet('logs'); LOGS[kind] && (LOGS[kind].at = 0); loadLogs(kind); if (kind === 'doors') loadImou(false); }
+  function openLogs(kind) { logsView = kind; sheet.scrollTop = 0; openSheet('logs'); LOGS[kind] && (LOGS[kind].at = 0); loadLogs(kind); if (kind === 'doors') { loadImou(false); loadGate(); } }
+  // Portail sans capteur : le relais de la Freebox repère le feu clignotant sur la caméra Présence.
+  // Le feu clignote à l'ouverture puis à la fermeture : on regroupe les clignotements proches, puis on les alterne.
+  var GATEV = null, gateAt = 0;
+  try { GATEV = JSON.parse(localStorage.getItem('maison-gate') || 'null'); } catch (e) {}
+  function loadGate() {
+    if (Date.now() - gateAt < 60000) return; gateAt = Date.now();
+    relayJson('/api/gate?days=7').then(function (j) {
+      GATEV = j.events || []; try { localStorage.setItem('maison-gate', JSON.stringify(GATEV)); } catch (e) {}
+      if (logsView === 'doors' && !sheet.hidden && sheet.dataset.view === 'logs') renderLogs();
+    }).catch(function () { gateAt = Date.now() - 45000; });
+  }
+  function gateEvents() {
+    var l = (GATEV || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), out = [];
+    var tm = function (d) { return new Date(d.replace(' ', 'T')).getTime(); };
+    l.forEach(function (g) {
+      var t = tm(g.date), last = out[out.length - 1];
+      if (last && t - last.end <= 20000) { last.end = Math.max(last.end, t + g.dur * 1000); return; } // même clignotement, à cheval sur deux tranches
+      out.push({ date: g.date, t: t, end: t + g.dur * 1000, url: g.url, off: g.off });
+    });
+    out = out.filter(function (g) { return g.end - g.t >= 14000; }); // trop court : reflet ou phare de voiture, pas le feu
+    var prev = null;
+    out.forEach(function (g) { g.close = !!(prev && !prev.close && g.t - prev.end < 15 * 60000); prev = g; });
+    return out.reverse();
+  }
   function dayLabel(d) {
     var dt = new Date(d.replace(' ', 'T')), t0 = new Date(); t0.setHours(0, 0, 0, 0);
     var diff = Math.round((t0 - new Date(dt.getFullYear(), dt.getMonth(), dt.getDate())) / 86400000);
@@ -1170,16 +1194,24 @@
         '<div class="gc-btns"><button class="act' + (go2 ? ' on' : '') + '" data-garmark="open">Elle est ouverte</button><button class="act' + (GAR && !go2 ? ' on' : '') + '" data-garmark="closed">Elle est fermée</button></div></div>';
     }
     // Journal
-    var nDays = kind === 'doors' ? '7' : '3';
+    var nDays = kind === 'doors' || kind === 'people' ? '7' : '3';
     h += '<div class="lbl" style="margin-left:4px">' + nDays + ' derniers jours</div>';
     if (!d) h += '<p class="muted">Lecture de l\'historique eedomus…</p>';
     else {
       var evs = d.events.filter(function (e) { return !(kind === 'doors' && /en attente/i.test(e.text)); });
+      var gev = kind === 'doors' ? gateEvents() : [];
+      if (gev.length) {
+        evs = evs.concat(gev.map(function (g, i) { return { date: g.date, gate: g, gi: i }; }))
+          .sort(function (x, y) { return x.date < y.date ? 1 : -1; });
+        h += '<p class="note-q">Portail : pas de capteur, les ouvertures et fermetures sont repérées par le feu clignotant sur la caméra Présence (quelques oublis ou erreurs possibles). Touche une ligne pour voir la vidéo.</p>';
+      }
+      GATE_SHOWN = gev;
       if (d.partial) h += '<p class="muted">eedomus n’a pas tout envoyé, nouvel essai dans quelques secondes…</p>';
       else if (!evs.length) h += '<p class="muted">Aucun changement sur les ' + nDays + ' derniers jours.</p>';
       var cur = '';
       evs.forEach(function (e) {
         var dl = dayLabel(e.date); if (dl !== cur) { if (cur) h += '</div>'; h += '<div class="lday">' + esc(dl) + '</div><div class="card2 flat logs">'; cur = dl; }
+        if (e.gate) { h += '<button class="lg gatel ' + (e.gate.close ? 'mu' : 'warnc') + '" data-gateplay="' + e.gi + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon('gate') + '</span><span>' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + ' <small>(feu vu par la caméra) ▶</small></span></button>'; return; }
         var l = logLine(kind, e);
         h += '<div class="lg ' + l.cls + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + '</span></div>';
       });
@@ -5618,6 +5650,18 @@
       toast('Demande du code…');
       return api({ action: 'relay.pair' }).then(function (j) { RELAY_PAIR = { code: j.code, exp: j.exp }; renderSettings(); })
         .catch(function () { toast('Serveur injoignable, réessaie', true); });
+    }
+    if ((b = e.target.closest('[data-gateplay]'))) {
+      var gg = GATE_SHOWN[+b.dataset.gateplay], pc = allCams().filter(function (c) { return c.src !== 'imou'; });
+      pc = pc.filter(function (c) { return /pr[ée]sence|ext/i.test(c.name); })[0] || pc[0];
+      if (!gg || !pc) return toast('Caméra Présence introuvable', true);
+      return relayGet().then(function (R) {
+        if (!R) return toast('Freebox injoignable pour le moment', true);
+        var off = Math.max(0, gg.off - 5), sb = new Date(gg.t - gg.off * 1000);
+        openRec(pc.id, { url: relayUrl(gg.url) + (off ? '#t=' + off : ''), vpath: gg.url, seek: off, relay: true, seg: ymd(sb) + ' ' + sb.toTimeString().slice(0, 8), key: gg.date,
+          label: (gg.close ? 'Portail refermé' : 'Portail ouvert') + ' · ' + gg.date.slice(11, 16) + ' · ' + new Date(gg.t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }), hd: false, hdOk: false });
+        if (REC) { REC.date = gg.date.slice(0, 10); loadRec(); }
+      });
     }
     if ((b = e.target.closest('[data-recplay]'))) {
       var r = REC && (REC.all ? REC.segs : REC.list); r = r && r[+b.dataset.recplay]; if (!r) return;

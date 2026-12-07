@@ -1,7 +1,18 @@
 {
-  "version": "2.123.3",
+  "version": "2.124.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.124.0",
+      "date": "2026-12-07",
+      "time": "20:49",
+      "title": "Historique du portail grâce au feu",
+      "changes": [
+        "Portes : les ouvertures et fermetures du portail apparaissent, repérées par le feu clignotant sur la caméra Présence (de jour comme de nuit)",
+        "Touche une ligne du portail pour voir la vidéo du moment",
+        "Présences : l'historique garde maintenant 7 jours"
+      ]
+    },
     {
       "version": "2.123.3",
       "date": "2026-12-07",
@@ -3544,5 +3555,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:43"
+  "time": "20:49"
 }

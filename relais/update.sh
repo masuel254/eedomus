@@ -4,7 +4,7 @@
 SRC=https://raw.githubusercontent.com/masuel254/eedomus/main/relais
 OPT=/opt/relais
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-for f in relais.js record.sh update.sh detect.py transcribe.sh; do curl -fsSL --max-time 30 "$SRC/$f" -o "$T/$f" && [ -s "$T/$f" ] || exit 0; done
+for f in relais.js record.sh update.sh detect.py gate.py transcribe.sh; do curl -fsSL --max-time 30 "$SRC/$f" -o "$T/$f" && [ -s "$T/$f" ] || exit 0; done
 node --check "$T/relais.js" && bash -n "$T/record.sh" && bash -n "$T/update.sh" || { echo "Mise à jour ignorée : fichier invalide"; exit 0; }
 # police pour légender le résumé vidéo (caméra, heure)
 [ -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf ] || DEBIAN_FRONTEND=noninteractive timeout 600 apt-get install -y -qq fonts-dejavu-core >/dev/null 2>&1
@@ -17,11 +17,12 @@ done
 # tâche des 15 min : chaque étape a un temps maximum, et le signal au serveur part même si le nettoyage échoue
 D=/etc/systemd/system/relais-clean.service.d; F=$D/limites.conf
 W="[Service]
-TimeoutStartSec=25min
+TimeoutStartSec=40min
 ExecStart=
 ExecStart=-/usr/bin/timeout 600 /usr/bin/node $OPT/relais.js clean
 ExecStart=-/usr/bin/timeout 120 /usr/bin/node $OPT/relais.js hello
-ExecStart=-/usr/bin/timeout 900 $OPT/update.sh"
+ExecStart=-/usr/bin/timeout 900 $OPT/update.sh
+ExecStart=-/usr/bin/timeout 780 /usr/bin/node $OPT/relais.js gate"
 if [ "$(cat $F 2>/dev/null)" != "$W" ]; then mkdir -p $D; printf '%s\n' "$W" > $F; systemctl daemon-reload; fi
 # journal gardé après un redémarrage (pour comprendre un blocage)
 [ -d /var/log/journal ] || { mkdir -p /var/log/journal; systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1; systemctl restart systemd-journald; }
@@ -44,6 +45,7 @@ if [ ! -x $WH/whisper-cli ] && ! systemctl is-active --quiet relais-whisper-buil
 fi
 [ -s $WH/ggml-small-q5_1.bin ] || { mkdir -p $WH; curl -fsSL --max-time 900 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin -o $WH/m.tmp && mv -f $WH/m.tmp $WH/ggml-small-q5_1.bin; }
 cmp -s "$T/detect.py" $OPT/detect.py || install -m 755 "$T/detect.py" $OPT/detect.py
+cmp -s "$T/gate.py" $OPT/gate.py || install -m 755 "$T/gate.py" $OPT/gate.py
 WEB=0; CAM=0
 cmp -s "$T/relais.js" $OPT/relais.js || { install -m 644 "$T/relais.js" $OPT/relais.js; WEB=1; }
 cmp -s "$T/record.sh" $OPT/record.sh || { install -m 755 "$T/record.sh" $OPT/record.sh; CAM=1; }

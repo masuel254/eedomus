@@ -3506,10 +3506,10 @@ try {
       // 1) Une seule question à eedomus : date du dernier changement de chaque module (ou celle que l'appli vient de lire)
       let lc = SD.lastChange && SD.lastChangeAt > Date.now() - 20000 ? SD.lastChange : null;
       if (!lc) { await pause(); const r0 = await ask('action=periph.caract&periph_id=' + list.map((x) => x.id).join(',')); if (r0) { lc = {}; [].concat(r0.body).forEach((p) => { lc[String(p.periph_id)] = p.last_value_change; }); } }
-      const now = Date.now(), from72 = fmtD(new Date(now - (kind === 'doors' ? 7 * 24 : 72) * 3600000)); // portes : 7 jours gardés (historique dans Pièces)
+      const now = Date.now(), LDAYS = kind === 'doors' || kind === 'people' ? 7 : 3, from72 = fmtD(new Date(now - LDAYS * 24 * 3600000)); // portes et présences : 7 jours gardés
       // 2) On ne relit que les modules qui ont changé, et seulement la partie récente (le reste est déjà en mémoire)
       for (const it of list) {
-        const id = String(it.id), old = SD.logHist[id], fresh = old && old.at > now - 6 * 3600000;
+        const id = String(it.id), old = SD.logHist[id], fresh = old && old.at > now - 6 * 3600000 && (old.days || 3) >= LDAYS;
         if (fresh && lc && lc[id] && lc[id] <= old.upTo) continue; // rien de nouveau depuis la dernière lecture
         const from = fresh ? fmtD(new Date(old.at - 120000)) : from72;
         await pause();
@@ -3517,7 +3517,7 @@ try {
         if (!r) { failed++; continue; }
         const seen = {}, ev = [];
         ((r.body && r.body.history) || []).map((x) => [String(x[0]), x[1]]).concat(fresh ? old.ev : []).forEach((x) => { const k = x[1] + '|' + x[0]; if (!seen[k] && x[1] >= from72) { seen[k] = 1; ev.push(x); } });
-        SD.logHist[id] = { at: now, upTo: fmtD(new Date(now)), ev };
+        SD.logHist[id] = { at: now, upTo: fmtD(new Date(now)), ev, days: LDAYS };
       }
       events = [];
       list.forEach((it) => { const H = SD.logHist[String(it.id)]; (H ? H.ev : []).forEach((x) => { if (x[1] >= from72) events.push({ id: it.id, name: it.name, text: x[0], date: x[1] }); }); });
