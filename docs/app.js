@@ -89,21 +89,40 @@
   }
   // alertes d'intrusion (avec leur origine), gardées aussi sur l'iPhone : le serveur peut perdre sa liste
   var INTR = []; try { INTR = JSON.parse(localStorage.getItem('maison-intr') || '[]'); } catch (e) {}
-  function intrMerge(list) {
-    var by = {}; INTR.concat(list || []).forEach(function (x) { if (x && x.at && !(by[x.at] && (by[x.at].src || []).length > (x.src || []).length)) by[x.at] = x; });
+  // fresh = liste recalculée par le serveur (elle remplace) ; sinon on n'ajoute que les nouvelles alertes
+  function intrMerge(list, fresh) {
+    var by = {}; INTR.forEach(function (x) { if (x && x.at) by[x.at] = x; });
+    (list || []).forEach(function (x) { if (x && x.at && (fresh || !by[x.at])) by[x.at] = x; });
     var all = Object.keys(by).sort().map(function (k) { return by[k]; }).slice(-15);
     if (JSON.stringify(all) === JSON.stringify(INTR)) return;
     INTR = all; try { localStorage.setItem('maison-intr', JSON.stringify(INTR)); } catch (e) {}
   }
-  var intrAsk = 0;
+  var intrAsk = 0, AHIST = []; try { AHIST = JSON.parse(localStorage.getItem('maison-ahist') || '[]'); } catch (e) {}
+  // d'où vient un changement de l'alarme (source notée par eedomus)
+  function srcTxt(src, det) {
+    if (src === 'Maison') return 'depuis l’appli Maison';
+    if (/r.gle/i.test(src)) return det ? 'règle « ' + det + ' »' : 'une règle automatique';
+    if (/macro/i.test(src)) return det ? 'macro « ' + det + ' »' : 'une macro eedomus';
+    if (/api/i.test(src)) return 'raccourci iPhone ou appli (API)';
+    if (/web|site|portail/i.test(src)) return 'à la main sur le site eedomus';
+    return src ? src + (det ? ' : ' + det : '') : 'source inconnue';
+  }
+  function ahistHTML() {
+    if (!AHIST.length) return '';
+    return '<div class="lbl">Qui a changé l’alarme</div><div class="card2 flat">' + AHIST.slice(0, 8).map(function (x) {
+      var on = /activ.e$/i.test(x.v) && !/desactiv|désactiv/i.test(x.v), off = /desactiv|désactiv/i.test(x.v);
+      return '<div class="row"><span class="ic">' + icon(off ? 'shieldoff' : on ? 'shieldok' : 'shield') + '</span><span><b>' + esc(x.v) + '</b><small>' + esc(x.at.slice(8, 10) + '/' + x.at.slice(5, 7) + ' à ' + x.at.slice(11, 16).replace(':', 'h') + ' · ' + srcTxt(x.src, x.det)) + '</small></span></div>';
+    }).join('') + '</div>';
+  }
   function intrHTML() {
-    if (Date.now() - intrAsk > 600000) { intrAsk = Date.now(); api({ action: 'alarm.recent' }).then(function (j) { var n = JSON.stringify(INTR); intrMerge(j.log); if (JSON.stringify(INTR) !== n && TAB === 'alarm' && !busy()) render(); }).catch(function () { intrAsk = 0; }); }
+    if (Date.now() - intrAsk > 600000) { intrAsk = Date.now(); api({ action: 'alarm.recent' }).then(function (j) { var n = JSON.stringify(INTR) + JSON.stringify(AHIST); intrMerge(j.log, true); if (j.hist) { AHIST = j.hist; try { localStorage.setItem('maison-ahist', JSON.stringify(AHIST)); } catch (e) {} } else intrAsk = Date.now() - 540000; if (JSON.stringify(INTR) + JSON.stringify(AHIST) !== n && TAB === 'alarm' && !busy()) render(); }).catch(function () { intrAsk = 0; }); }
     var lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), L = INTR.filter(function (x) { return x.at.slice(0, 10) >= lim; }).slice(-5).reverse();
     if (!L.length) return '';
     var MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
     return '<div class="lbl">Dernières alertes d’intrusion</div><div class="card2 flat">' + L.map(function (x) {
       var d = Number(x.at.slice(8, 10)) + ' ' + MO[Number(x.at.slice(5, 7)) - 1] + ' à ' + x.at.slice(11, 16).replace(':', 'h');
-      var src = (x.src || []).map(function (s) { return (s.kind === 'door' ? s.name + ' ouverte' : 'Mouvement ' + s.name) + (s.at ? ' (' + s.at.slice(11, 19) + ')' : ''); }).join(' · ') || 'Origine inconnue';
+      var man = x.how && x.how.src && !/r.gle|macro/i.test(x.how.src);
+      var src = man ? 'Déclenchée à la main : ' + srcTxt(x.how.src, x.how.det) : (x.src || []).map(function (s) { return (s.kind === 'door' ? s.name + ' ouverte' : 'Mouvement ' + s.name) + (s.arm ? ' (déjà là à l’armement)' : '') + (s.at ? ' (' + s.at.slice(11, 19) + ')' : ''); }).join(' · ') || 'Origine inconnue';
       return '<div class="row"><span class="ic">' + icon(x.siren ? 'shield' : 'walk') + '</span><span><b>' + esc(src) + '</b><small>' + esc(d) + (x.siren ? ' · la sirène a été déclenchée' : ' · pré-alerte, sans sirène') + '</small></span></div>';
     }).join('') + '</div>';
   }
@@ -1987,7 +2006,7 @@
       return '<div class="lbl">' + title + '</div><div class="card2 flat">' + items.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + more + '</div>';
     };
     // mode Manuel / Automatique juste sous « Activer l'alarme »
-    h += intrHTML() + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
+    h += intrHTML() + ahistHTML() + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }

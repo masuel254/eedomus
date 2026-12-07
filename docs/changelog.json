@@ -1,7 +1,17 @@
 {
-  "version": "2.115.0",
+  "version": "2.116.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.116.0",
+      "date": "2026-12-07",
+      "time": "15:44",
+      "title": "Qui a déclenché l'alarme",
+      "changes": [
+        "Alarme : chaque alerte dit si elle vient d'un détecteur, d'une porte, d'un mouvement déjà en cours au moment de l'armement, ou d'un déclenchement à la main (test sur le site, raccourci iPhone…).",
+        "Alarme : nouvelle liste « Qui a changé l'alarme » : pour chaque armement ou désarmement, la règle, la macro, l'appli Maison ou le raccourci qui l'a fait."
+      ]
+    },
     {
       "version": "2.115.0",
       "date": "2026-12-07",
@@ -3312,5 +3322,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:36"
+  "time": "15:44"
 }

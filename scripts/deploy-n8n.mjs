@@ -127,6 +127,7 @@ const CODE_CFG = {
   // alarme qui sonne : état de l'alarme (14 = sirène), sirènes (100 = alarme) et détecteurs de mouvement (pour dire où)
   alarmW: cfg.alarm ? { status: String(cfg.alarm.status), sirens: ['930339', '961108'],
     motion: (cfg.alarm.items || []).filter((t) => t.type === 'motion').map((t) => ({ id: String(t.id), name: t.name })),
+    zones: (cfg.alarm.items || []).filter((t) => t.group === 'zones' || t.group === 'mode').map((t) => String(t.id)),
     doors: cfg.groups.flatMap((g) => g.rooms.flatMap((r) => r.items)).filter((t) => t.type === 'door').map((t) => ({ id: String(t.id), name: t.name })) } : null,
   names: Object.fromEntries(String(env.PEOPLE_NAMES || '').split(',').map((x) => x.split('=').map((s) => s.trim())).filter((x) => x[0] && x[1])),
   qd: env.QUANDIFY_EMAIL ? { email: env.QUANDIFY_EMAIL, password: env.QUANDIFY_PASSWORD } : null,
@@ -1514,6 +1515,16 @@ async function healthWatch() {
   }
 }
 // Alarme de la maison : notification dès qu'elle sonne (sirène), rappel toutes les 3 min, puis message de fin
+// historique du site eedomus : chaque changement avec sa source (Règle, Macro, Web…), et les lancements d'une règle avec leur déclencheur
+function ewJsonp(t) { const a = t.indexOf('('), b = t.lastIndexOf(')'); return JSON.parse(a >= 0 && b > a ? t.slice(a + 1, b) : t); }
+async function ewHisto(pid, n) {
+  const j = ewJsonp(ewDec(await ewGet('json/periph_histo.php?controller_module_id=' + pid + '&start=0&limit=' + n + '&sort=value_time&dir=DESC&callback=cb')));
+  return (j.lines || []).map((x) => ({ v: String(x.value || ''), at: String(x.value_time || ''), src: String(x.source_name || ''), det: String(x.source_detail || '') }));
+}
+async function ewRuleHisto(id, n) {
+  const j = ewJsonp(ewDec(await ewGet('json/rule_histo.php?rule_id=' + id + '&start=0&limit=' + n + '&callback=cb')));
+  return (j.lines || []).map((x) => ({ at: String(x.exec_time || ''), p: String(x.exec_controller_module_id || ''), pn: String(x.exec_controller_module || '') }));
+}
 // ---------------- Origine d'une intrusion ----------------
 // Dès que l'état de l'alarme change, on relit son historique : « Tempo Intrusion » ou « Sirène » = alerte.
 // On cherche alors ce qui l'a lancée : la règle d'intrusion eedomus qui vient de tourner (porte ou détecteur précis),
@@ -1528,32 +1539,57 @@ function intrName(pid, pn) {
 }
 async function intrusionOrigin(t) {
   const W = CFG.alarmW, t0 = tLoc(t), out = [], seen = {};
-  const add = (pid, pn, at) => { const k = String(pid); if (seen[k]) return; seen[k] = 1; const x = intrName(pid, pn); out.push({ id: k, kind: x.kind, name: x.name, at: String(at || '').slice(0, 19) }); };
+  const add = (pid, pn, at, arm) => { const k = String(pid); if (seen[k]) return; seen[k] = 1; const x = intrName(pid, pn); out.push({ id: k, kind: x.kind, name: x.name, at: String(at || '').slice(0, 19), arm: !!arm }); };
+  // 1) comment l'alarme a changé d'état (source notée par eedomus : macro, règle, web…)
+  let how = null;
+  try {
+    const h = await ewHisto(W.status, 30);
+    const e = h.filter((x) => /intrusion|sir/i.test(x.v) && Math.abs(tLoc(x.at) - t0) <= 5000).sort((a, b) => (a.at < b.at ? -1 : 1))[0];
+    if (e) how = { src: e.src, det: e.det };
+  } catch (e) {}
+  // déclenchée à la main (site web, appli, Google…) : c'est un test ou une commande, pas un détecteur
+  if (how && how.src && !/r.gle|macro/i.test(how.src)) { out.how = how; return out; }
+  // 2) la règle d'intrusion qui a tourné juste avant, avec l'appareil qui l'a déclenchée
   for (let k = 0; k < 2 && !out.length; k++) try {
     const list = await ewList(true);
-    const hits = list.filter((x) => /intrusion|mvt haut/i.test(x.n) && !/^tempo intrusion/i.test(x.n) && x.l && Math.abs(tLoc(x.l) - t0) <= 120000)
-      .sort((a, b) => (a.l < b.l ? -1 : 1));
-    for (const x of hits.slice(0, 4)) {
-      const R = await ewRule(x.id);
-      const c = R.crit.find((y) => y.k !== 'e' && y.k !== 'i' && String(y.p) !== String(W.status)); if (c) add(c.p, c.pn, x.l);
+    const rules = list.filter((x) => /intrusion|mvt haut/i.test(x.n) && !/^tempo intrusion/i.test(x.n) && x.l && tLoc(x.l) >= t0 - 120000);
+    for (const x of rules.slice(0, 10)) {
+      const rh = await ewRuleHisto(x.id, 10);
+      const hits = rh.filter((y) => { const d = t0 - tLoc(y.at); return d >= -5000 && d <= 120000; });
+      for (const y of hits) {
+        // règle relancée par l'armement (état de l'alarme ou zone) : c'est le détecteur de la règle, encore en mouvement, qui compte
+        if (y.p === String(W.status) || (W.zones || []).includes(y.p)) {
+          const R = await ewRule(x.id), c = R.crit.find((z) => z.k !== 'e' && z.k !== 'i' && String(z.p) !== String(W.status) && !(W.zones || []).includes(String(z.p)));
+          if (c) add(c.p, c.pn, y.at, true);
+        } else add(y.p, y.pn, y.at);
+      }
     }
   } catch (e) {}
   // sinon : les portes et détecteurs qui se sont déclenchés dans les 2 minutes avant (historique eedomus)
   if (!out.length) {
     const fmt = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
-    for (const x of W.motion.concat(W.doors)) {
+    for (const x of W.motion.concat(W.doors)) for (let k = 0; k < 2; k++) {
       try {
         const h = await eedomus('get', 'action=periph.history&periph_id=' + x.id + '&start_date=' + encodeURIComponent(fmt(t0 - 120000)) + '&end_date=' + encodeURIComponent(fmt(t0 + 30000)));
         const on = (((h && h.body && h.body.history) || [])).filter((e) => /^(mouvement|ouvert)/i.test(String(e[0]))).map((e) => String(e[1])).sort();
         if (on.length) add(x.id, x.name, on[on.length - 1] <= t ? on[on.length - 1] : on[0]);
-      } catch (e) {}
+        break;
+      } catch (e) { await new Promise((ok) => setTimeout(ok, 1000)); }
     }
   }
-  return out.sort((a, b) => (a.at < b.at ? -1 : 1));
+  out.sort((a, b) => (a.at < b.at ? -1 : 1));
+  out.how = how;
+  return out;
+}
+function intrHow(h) {
+  if (!h || !h.src) return '';
+  if (/r.gle|macro/i.test(h.src)) return '';
+  return 'déclenchée à la main (' + h.src + (h.det ? ' : ' + h.det : '') + ')';
 }
 function intrText(src) {
+  if (src.how && intrHow(src.how)) return intrHow(src.how);
   if (!src.length) return 'origine inconnue';
-  return src.map((x) => (x.kind === 'door' ? x.name + ' ouverte' : 'mouvement ' + x.name) + (x.at ? ' à ' + x.at.slice(11, 16).replace(':', 'h') : '')).join(', ');
+  return src.map((x) => (x.kind === 'door' ? x.name + ' ouverte' : 'mouvement ' + x.name) + (x.arm ? ' déjà en cours au moment de l’armement' : '') + (x.at ? ' à ' + x.at.slice(11, 16).replace(':', 'h') : '')).join(', ');
 }
 async function intrusionWatch(sb) {
   const W = CFG.alarmW, I = SD.intr = SD.intr || {};
@@ -1569,24 +1605,25 @@ async function intrusionWatch(sb) {
   const siren = ev.some((x) => /sir/i.test(x.v)), t = ev[0].at;
   const src = await intrusionOrigin(t), txt = intrText(src);
   const ringing = String(sb.last_value) === '14';
-  await pushNotify({ tag: 'alarm', title: (siren ? '🚨 Alarme : ' : '⚠️ Intrusion détectée : ') + (src.length ? src.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ') : 'origine inconnue'),
+  const manual = intrHow(src.how);
+  await pushNotify({ tag: 'alarm', title: (siren ? '🚨 Alarme : ' : '⚠️ Intrusion détectée : ') + (manual ? 'déclenchée à la main' : src.length ? src.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ') : 'origine inconnue'),
     body: txt.charAt(0).toUpperCase() + txt.slice(1) + (siren ? (ringing ? ' · la sirène sonne' : ' · sirène déclenchée') : ' · la sirène part si l’alarme n’est pas coupée') + ' · regarde les caméras', badge: 1 });
   if (ringing) SD.alarmRing = { on: true, at: t.slice(11, 16).replace(':', 'h'), remind: Date.now(), src: txt };
-  SD.intrLog = (SD.intrLog || []).concat([{ at: t, siren, src }]).slice(-20);
+  SD.intrLog = (SD.intrLog || []).concat([{ at: t, siren, src, how: src.how || null }]).slice(-20);
 }
 // alertes des 30 derniers jours, retrouvées dans l'historique (à la demande de l'appli, gardé 15 min)
 async function intrRecent() {
-  if (SD.intrRecent && SD.intrRecent.at > Date.now() - 900000) return SD.intrRecent.log;
+  if (SD.intrRec4 && SD.intrRec4.at > Date.now() - 900000) return SD.intrRec4.log;
   const W = CFG.alarmW, from = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) + ' 00:00:00';
   const h = await eedomus('get', 'action=periph.history&periph_id=' + W.status + '&start_date=' + encodeURIComponent(from));
   const ev = (((h && h.body && h.body.history) || [])).filter((x) => /intrusion|sir/i.test(String(x[0]))).map((x) => ({ v: String(x[0]), at: String(x[1]) })).sort((a, b) => (a.at < b.at ? -1 : 1));
   const eps = [];
   ev.forEach((x) => { const e = eps[eps.length - 1]; if (e && tLoc(x.at) - tLoc(e.end) <= 180000) { e.end = x.at; if (/sir/i.test(x.v)) e.siren = true; } else eps.push({ at: x.at, end: x.at, siren: /sir/i.test(x.v) }); });
   const log = [];
-  for (const e of eps.slice(-6)) log.push({ at: e.at, siren: !!e.siren, src: await intrusionOrigin(e.at) });
+  for (const e of eps.slice(-6)) { let src = await intrusionOrigin(e.at); if (!src.length && !src.how) src = await intrusionOrigin(e.at); log.push({ at: e.at, siren: !!e.siren, src, how: src.how || null }); }
   const known = {}; log.forEach((x) => { known[x.at] = 1; });
   const all = log.concat((SD.intrLog || []).filter((x) => !known[x.at])).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-20);
-  SD.intrRecent = { at: Date.now(), log: all }; SD.intrLog = all;
+  SD.intrRec4 = { at: Date.now(), log: all }; SD.intrLog = all;
   return all;
 }
 async function alarmWatch(r) {
@@ -2946,7 +2983,19 @@ try {
     let list = null; try { list = await ewList(true); } catch (e) {}
     return reply(200, { ok: true, id, rule: await ewRule(id), list, at: SD.eedweb.listAt });
   }
-  if (body.action === 'alarm.recent') return reply(200, { ok: true, log: await intrRecent() });
+  if (body.action === 'eedweb.histo') {
+    // lecture seule : historique d'un appareil avec la source de chaque changement (comme l'onglet Historique du site)
+    const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+    return reply(200, { ok: true, lines: await ewHisto(pid, Math.min(100, Math.max(5, Number(body.n) || 30))) });
+  }
+  if (body.action === 'alarm.recent') {
+    let hist = null;
+    try {
+      const mine = SD.cmdLog || [];
+      hist = (await ewHisto(CFG.alarmW.status, 15)).map((x) => ({ v: x.v, at: x.at, src: /api/i.test(x.src) && mine.some((c) => Math.abs(tLoc(c.at) - tLoc(x.at)) <= 20000) ? 'Maison' : x.src, det: x.det }));
+    } catch (e) {}
+    return reply(200, { ok: true, log: await intrRecent(), hist });
+  }
   if (body.action === 'alarm.origin') {
     // lecture seule : ce qui a déclenché une alerte à cette heure-là (AAAA-MM-JJ HH:MM:SS, heure de Paris)
     const t = String(body.t || ''); if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}$/.test(t)) throw fail(400, 'bad_time');
@@ -3244,6 +3293,8 @@ try {
     if (!allowed || !allowed.includes(value)) return reply(403, { ok: false, error: 'not_allowed' });
     const r = await eedomus('set', 'action=periph.value&periph_id=' + encodeURIComponent(id) + '&value=' + encodeURIComponent(value));
     if (r.success !== 1) return reply(502, { ok: false, error: 'eedomus', detail: r.body });
+    // commandes de l'alarme envoyées par Maison : pour dire « depuis l'appli Maison » dans l'historique
+    if (CFG.alarmW && id === String(CFG.alarmW.status)) SD.cmdLog = (SD.cmdLog || []).concat([{ at: localNow().slice(0, 19).replace('T', ' '), v: value }]).slice(-20);
     // Porte de garage : on retient l'état d'après la commande envoyée depuis l'appli
     if (id === String(CFG.logs.garage) && (value === '1' || value === '2')) { garageSet('unknown', 'commande'); garageCheckSoon(); }
     return reply(200, { ok: true, id, value });
