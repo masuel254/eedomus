@@ -1,7 +1,17 @@
 {
-  "version": "2.108.4",
+  "version": "2.108.5",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.108.5",
+      "date": "2026-12-07",
+      "time": "12:45",
+      "title": "Plein écran des caméras au bon format",
+      "changes": [
+        "Le plein écran n'écrase plus l'image quand la caméra passe par Imou : elle est remise en 16:9 et couchée sur toute la hauteur de l'iPhone.",
+        "Dans la grille, les images des caméras ne sont plus écrasées non plus."
+      ]
+    },
     {
       "version": "2.108.4",
       "date": "2026-12-07",
@@ -3177,5 +3187,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:37"
+  "time": "12:45"
 }

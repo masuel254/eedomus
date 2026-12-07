@@ -2887,7 +2887,7 @@
     // pleine largeur seulement pour la caméra touchée (en « Tout en direct », la grille reste sur deux colonnes)
     return '<div class="camcard' + (live && liveCam === c.id ? ' wide' : '') + '" id="cc-' + esc(c.id) + '">' +
       (live ? (liveCam === c.id ? '' : '<div class="camtap" data-camwide="' + esc(c.id) + '" role="button" aria-label="Agrandir ' + esc(c.name) + '">') +
-          '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : '') + ' autoplay muted playsinline' + (liveCam === c.id ? ' controls' : '') + '></video>' +
+          '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : (live && c.src === 'imou' && !hd ? ' class="unsqueeze"' : '')) + ' autoplay muted playsinline' + (liveCam === c.id ? ' controls' : '') + '></video>' +
           (liveCam === c.id ? '' : '<span class="cexp">' + icon('expand') + '</span></div>')
         : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
@@ -4554,9 +4554,18 @@
     if ((b = e.target.closest('[data-live]'))) { liveCam = b.dataset.live; liveHd = true; delete camHdOn[liveCam]; return render(); }
     if ((b = e.target.closest('[data-vfs]'))) { // plein écran de l'iPhone (paysage possible en tournant le téléphone)
       var vv = document.getElementById('v-' + b.dataset.vfs); if (!vv) return;
+      // image Imou livrée écrasée (640×480 pour du 16:9) : plein écran maison, remise en 16:9 et tournée si l'iPhone est debout
+      if (vv.videoWidth && vv.videoWidth / vv.videoHeight < 1.5) {
+        var vc = vv.closest('.camcard'); if (!vc) return;
+        vidFs = true; vv.controls = false; vc.classList.add('vfs');
+        var vx = document.createElement('button'); vx.className = 'vfsx'; vx.setAttribute('data-vfsx', ''); vx.setAttribute('aria-label', 'Quitter le plein écran'); vx.innerHTML = icon('x'); vc.appendChild(vx);
+        try { vv.play(); } catch (er) {}
+        return;
+      }
       try { if (vv.webkitEnterFullscreen) { vidFs = true; vv.webkitEnterFullscreen(); } else if (vv.requestFullscreen) vv.requestFullscreen(); } catch (er) { vidFs = false; toast('Plein écran impossible ici', true); }
       return;
     }
+    if (e.target.closest('[data-vfsx]')) { var fc = document.querySelector('.camcard.vfs'); if (fc) fc.classList.remove('vfs'); vidFs = false; setTimeout(render, 100); return; }
     if ((b = e.target.closest('[data-camwide]'))) { // toucher une caméra en direct : agrandie (pleine largeur, image rapide) ; la croix la réduit
       liveCam = b.dataset.camwide || null; liveHd = true; if (liveCam) delete camHdOn[liveCam]; render();
       var cc = liveCam && document.getElementById('cc-' + liveCam); if (cc) cc.scrollIntoView({ block: 'start', behavior: 'smooth' });
