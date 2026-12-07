@@ -1,7 +1,17 @@
 {
-  "version": "2.120.0",
+  "version": "2.121.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.121.0",
+      "date": "2026-12-07",
+      "time": "17:23",
+      "title": "Rappel chambre d'amis",
+      "changes": [
+        "Si le bouton « Quelqu'un dort dans la chambre d'amis » reste sur Oui plus de 2 jours, une notification demande s'il y a toujours quelqu'un.",
+        "Rappel une fois par jour, entre 10h et 21h. L'alerte se coupe dans Réglages, comme les autres."
+      ]
+    },
     {
       "version": "2.120.0",
       "date": "2026-12-07",
@@ -3429,5 +3439,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:16"
+  "time": "17:23"
 }

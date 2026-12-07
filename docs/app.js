@@ -4753,12 +4753,12 @@
   var ALR_OPEN = {}; // alertes dépliées (gardées quand les Réglages se redessinent)
   sheet.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.alr) ALR_OPEN[t.dataset.alr] = t.open; }, true);
   var ALR_GROUPS = [
-    { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'batt', 'health'] },
+    { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'guest', 'batt', 'health'] },
     { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost', 'poolchem'] },
     { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['wind', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -4822,6 +4822,10 @@
       'Relais caméras de la Freebox : alerte s’il n’a pas donné de nouvelles depuis plus d’une heure.',
       'Caméra Imou dont l’enregistrement est arrêté depuis plus d’une heure : une seule alerte (pas de rappel).',
       'Rappel toutes les 6 h tant que la panne dure, puis message « répond à nouveau ».'] },
+    { k: 'guest', ic: 'home', t: 'Chambre d’amis', w: '10h à 21h', s: 'Bouton sur Oui depuis plus de 2 jours', c: [
+      'Le bouton « Quelqu’un dort dans la chambre d’amis » (onglet Alarme) est sur Oui depuis plus de 2 jours.',
+      'Tant qu’il est sur Oui, le détecteur du couloir ne déclenche pas l’alarme : la notification demande s’il y a toujours quelqu’un.',
+      'Vérifié toutes les 10 min, notification entre 10h et 21h, rappel une fois par jour tant que le bouton reste sur Oui.'] },
     { k: 'smoke', ic: 'flame', t: 'Détecteur de fumée', w: 'Toujours', s: 'Alerte immédiate', c: [
       'Un détecteur de fumée passe en alarme : alerte immédiate (vérifié toutes les 30 s).',
       'Rappel toutes les 3 min tant qu’il est en alarme, puis message de fin d’alerte.'] },

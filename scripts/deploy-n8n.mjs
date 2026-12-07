@@ -1410,6 +1410,25 @@ async function battWatch() {
     body: B.low.slice(0, 6).map((x) => 'Changer ' + (x.kind === 'door' ? 'le ' : 'la ') + x.name + (x.mute ? ' (plus de signal depuis le ' + x.mute + ')' : ' (' + x.batt + ' %)')).join(' · ') +
       (fresh.length ? '' : ' (rappel)') + (nx.length ? ' · Prochain changement : ' + nx.join(', ') : '') });
 }
+// Chambre d'amis : le bouton « Quelqu'un dort dans la chambre d'amis » (couloir non surveillé par l'alarme) est sur Oui
+// depuis plus de 2 jours : on demande si c'est toujours le cas (entre 10h et 21h), rappel une fois par jour.
+async function guestWatch() {
+  const G = SD.guest = SD.guest || {};
+  if (G.at && G.at > Date.now() - 10 * 60000) return;
+  G.at = Date.now();
+  const r = await eedomus('get', 'action=periph.caract&periph_id=3532306');
+  if (r.success !== 1) return;
+  const b = [].concat(r.body)[0] || {};
+  if (String(b.last_value) !== '1') { G.sent = 0; return; }
+  const since = String(b.last_value_change || '');
+  const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(since.replace(' ', 'T') + 'Z');
+  if (!(age > 48 * 3600000)) return;
+  const hm = localNow().slice(11, 16);
+  if (hm < '10:00' || hm > '21:00' || (G.sent && Date.now() - G.sent < 23 * 3600000)) return;
+  G.sent = Date.now();
+  const days = Math.floor(age / 86400000);
+  await pushNotify({ tag: 'guest', title: '🛏️ Toujours quelqu’un dans la chambre d’amis ?', body: 'Le bouton est sur Oui depuis ' + days + ' jours (depuis le ' + since.slice(8, 10) + '/' + since.slice(5, 7) + '). Le couloir n’est pas surveillé par l’alarme : s’il n’y a plus personne, remettez-le sur Non dans l’onglet Alarme.' });
+}
 // Électrolyseur de la piscine (prise Tuya) : alerte s'il est coupé (relevé toutes les 14 min environ), rappel toutes les 3 h,
 // message quand il est rallumé ; et chaque matin (à partir de 9h), alerte si la veille il a consommé moins de 1 kWh.
 async function elecWatch() {
@@ -2918,6 +2937,7 @@ try {
     try { await secuWatch(); } catch (e) {}
     try { await healthWatch(); } catch (e) {}
     try { await battWatch(); } catch (e) {}
+    try { await guestWatch(); } catch (e) {}
     try { await elecWatch(); } catch (e) {}
     try { await poolFrostWatch(); } catch (e) {}
     try { await poolChemWatch(); } catch (e) {}
