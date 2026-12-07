@@ -1686,3 +1686,6 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .ag-nedit svg.i { width: 14px; height: 14px; }
 .ag-notes textarea { background: var(--s2); border: 1px solid var(--ln); border-radius: 11px; color: var(--tx); padding: 10px; font: inherit; font-size: 15px; resize: vertical; }
 .ag-lab { color: var(--tx); font-size: 13px; font-weight: 700; }
+.ag-ew { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; font-size: 13px; }
+.ag-ew > span { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+.ag-ew svg.i { width: 15px; height: 15px; }

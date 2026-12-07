@@ -1,7 +1,18 @@
 {
-  "version": "2.109.1",
+  "version": "2.110.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.110.0",
+      "date": "2026-12-07",
+      "time": "13:25",
+      "title": "Agenda : règles eedomus",
+      "changes": [
+        "Le « i » de l'Agenda explique maintenant ce que change une journée d'absence, à la maison ou de travail, d'après tes vraies règles eedomus.",
+        "Tu peux relier ton compte eedomus dans l'Agenda pour que tes règles puissent être relues (le mot de passe ne quitte pas l'iPhone).",
+        "Correction : la journée « absence » était mal lue dans eedomus."
+      ]
+    },
     {
       "version": "2.109.1",
       "date": "2026-12-07",
@@ -3208,5 +3219,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:05"
+  "time": "13:25"
 }

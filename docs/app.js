@@ -2827,6 +2827,54 @@
   function agSeg(off, cur) {
     return '<div class="seg3" role="group">' + [1, 2, 3].map(function (t) { return '<button class="' + (cur === t ? 'on ' + AGC[t] : '') + '" data-ag-day="' + off + '" data-ag-t="' + t + '">' + AGT[t] + '</button>'; }).join('') + '</div>';
   }
+  // MD5 (le site eedomus attend l'empreinte du mot de passe, pas le mot de passe)
+  function md5(str) {
+    function ad(x, y) { var l = (x & 0xFFFF) + (y & 0xFFFF); return (((x >> 16) + (y >> 16) + (l >> 16)) << 16) | (l & 0xFFFF); }
+    function rl(n, c) { return (n << c) | (n >>> (32 - c)); }
+    function cm(q, a, b, x, s, t) { return ad(rl(ad(ad(a, q), ad(x, t)), s), b); }
+    function ff(a, b, c, d, x, s, t) { return cm((b & c) | (~b & d), a, b, x, s, t); }
+    function gg(a, b, c, d, x, s, t) { return cm((b & d) | (c & ~d), a, b, x, s, t); }
+    function hh(a, b, c, d, x, s, t) { return cm(b ^ c ^ d, a, b, x, s, t); }
+    function ii(a, b, c, d, x, s, t) { return cm(c ^ (b | ~d), a, b, x, s, t); }
+    str = unescape(encodeURIComponent(str));
+    var n = ((str.length + 8) >> 6) + 1, x = [], i; for (i = 0; i < n * 16; i++) x[i] = 0;
+    for (i = 0; i < str.length; i++) x[i >> 2] |= str.charCodeAt(i) << ((i % 4) * 8);
+    x[i >> 2] |= 0x80 << ((i % 4) * 8); x[n * 16 - 2] = str.length * 8;
+    var a = 1732584193, b = -271733879, c = -1732584194, d = 271733878;
+    var S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], K = [];
+    for (i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    for (i = 0; i < x.length; i += 16) {
+      var oa = a, ob = b, oc = c, od = d, j, f, g, t;
+      for (j = 0; j < 64; j++) {
+        if (j < 16) { f = ff; g = j; } else if (j < 32) { f = gg; g = (5 * j + 1) % 16; } else if (j < 48) { f = hh; g = (3 * j + 5) % 16; } else { f = ii; g = (7 * j) % 16; }
+        t = f(a, b, c, d, x[i + g] | 0, S[(j >> 4) * 4 + (j % 4)], K[j]); a = d; d = c; c = b; b = t;
+      }
+      a = ad(a, oa); b = ad(b, ob); c = ad(c, oc); d = ad(d, od);
+    }
+    var hex = ''; [a, b, c, d].forEach(function (v) { for (var k = 0; k < 4; k++) hex += ('0' + ((v >> (k * 8)) & 255).toString(16)).slice(-2); });
+    return hex;
+  }
+  var EW = null, ewBusy = false, ewForm = false;
+  function ewLocal() { try { return JSON.parse(localStorage.getItem('maison-eedweb') || 'null'); } catch (e) { return null; } }
+  function ewLoad() {
+    if (ewBusy || EW) return; ewBusy = true;
+    api({ action: 'eedweb.account' }).then(function (j) {
+      var L = ewLocal();
+      // compte perdu par le serveur : l'iPhone le renvoie (empreinte seulement)
+      if (!j.configured && L && L.user) return api({ action: 'eedweb.account', user: L.user, of: L.of, n: L.n }).then(function (k) { ewBusy = false; EW = k; renderAgenda(); });
+      ewBusy = false; EW = j; renderAgenda();
+    }).catch(function () { ewBusy = false; });
+  }
+  function ewHTML() {
+    ewLoad();
+    if (EW && EW.configured && !ewForm) return '<div class="ag-ew"><span>' + icon('shieldok') + 'Compte eedomus relié (' + esc(EW.user || '') + ') : Claude peut lire tes règles.</span><button class="ag-nedit" data-ew-edit>Changer</button> <button class="ag-nedit" data-ew-clear>Délier</button></div>';
+    if (!ewForm) return '<button class="ag-nedit" data-ew-edit>' + icon('gear') + 'Relier mon compte eedomus (lecture des règles)</button>';
+    return '<div class="ag-ed gr-form"><b>Compte eedomus</b><label>Identifiant ou e-mail<input id="ew-user" autocomplete="username" autocapitalize="off" spellcheck="false"></label>' +
+      '<label>Mot de passe<input id="ew-pass" type="password" autocomplete="current-password"></label>' +
+      '<p class="ag-hint">Le mot de passe ne quitte pas l\'iPhone : seule son empreinte (comme le fait le site eedomus) est envoyée au serveur, qui ne fait que lire les règles.</p>' +
+      (EW && EW.err ? '<p class="ag-hint" style="color:var(--warn)">' + esc(EW.err) + '</p>' : '') +
+      '<div class="ag-btns"><button class="act" data-ew-cancel>Annuler</button><button class="act primary" data-ew-save>Relier</button></div></div>';
+  }
   function agInfoHTML() {
     var N = (AG && AG.notes) || {}, any = N[1] || N[2] || N[3];
     if (AGN) {
@@ -2837,7 +2885,7 @@
     var txt = 'Le type de journée est lu par tes règles eedomus (Programmation → Règles) : ce sont elles qui décident quoi faire. ' +
       'Maison ne pilote rien lui-même, il change seulement la journée dans eedomus.';
     var rows = [3, 2, 1].map(function (t) { return '<span class="ag-nrow"><em class="' + AGC[t] + '"></em><b>' + AGT[t] + ' :</b> ' + (N[t] ? esc(N[t]) : '<i>pas encore décrit</i>') + '</span>'; }).join('');
-    return '<p class="note-q">' + esc(txt) + rows + '<button class="ag-nedit" data-ag-notes>' + icon('pen') + (any ? 'Modifier ces textes' : 'Décrire ce qui change') + '</button></p>';
+    return '<p class="note-q">' + esc(txt) + rows + '<button class="ag-nedit" data-ag-notes>' + icon('pen') + (any ? 'Modifier ces textes' : 'Décrire ce qui change') + '</button></p>' + ewHTML();
   }
   function renderAgenda() {
     if (sheet.dataset.view !== 'agenda') return;
@@ -4743,6 +4791,19 @@
         if (rm.id === openRoom && rm.items.some(function (it) { return /^iaqua-/.test(it.type); })) refreshIq(true);
       }); });
       return render();
+    }
+    if (e.target.closest('[data-ew-edit]')) { ewForm = true; renderAgenda(); var eu = document.getElementById('ew-user'); if (eu) eu.focus(); return; }
+    if (e.target.closest('[data-ew-cancel]')) { ewForm = false; return renderAgenda(); }
+    if (e.target.closest('[data-ew-clear]')) { try { localStorage.removeItem('maison-eedweb'); } catch (er) {} api({ action: 'eedweb.account', clear: true }).then(function (j) { EW = j; renderAgenda(); toast('Compte eedomus délié'); }).catch(function () {}); return; }
+    if ((b = e.target.closest('[data-ew-save]'))) {
+      var wu = (document.getElementById('ew-user') || {}).value || '', wp = (document.getElementById('ew-pass') || {}).value || '';
+      if (!wu.trim() || !wp) return toast('Identifiant et mot de passe', true);
+      b.textContent = 'Connexion…'; b.disabled = true;
+      var wof = md5(wp), wn = wp.length;
+      api({ action: 'eedweb.account', user: wu.trim(), of: wof, n: wn }).then(function (j) {
+        EW = j; if (j.configured) { ewForm = false; try { localStorage.setItem('maison-eedweb', JSON.stringify({ user: wu.trim(), of: wof, n: wn })); } catch (er) {} toast('Compte eedomus relié'); } else toast(j.err || 'Connexion refusée', true); renderAgenda();
+      }).catch(function () { toast('Serveur injoignable', true); renderAgenda(); });
+      return;
     }
     if (e.target.closest('[data-ag-notes]')) { AGN = true; renderAgenda(); var en = sheet.querySelector('.ag-notes'); if (en) en.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-ag-ncancel]')) { AGN = false; return renderAgenda(); }

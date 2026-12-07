@@ -180,7 +180,8 @@ async function eedomus(kind, query, attempt) {
       json: false,
       timeout: 15000,
     });
-    const r = JSON.parse(Buffer.from(raw).toString('latin1'));
+    // eedomus écrit parfois l'apostrophe précédée d'une barre oblique, ce qui n'est pas du JSON valide
+    const r = JSON.parse(Buffer.from(raw).toString('latin1').split(String.fromCharCode(92) + "'").join("'"));
     if (kind === 'get' && r.success !== 1 && attempt < 2) throw new Error('eedomus success=' + r.success);
     svcMark('eedomus', r.success === 1);
     return r;
@@ -703,6 +704,38 @@ async function returnWatch() {
     await pushNotify({ tag: 'heatret', title: 'Retour en mode Absent', body: 'Personne n’est rentré 3 h après la relance du chauffage : la maison repasse en Absent.' });
   }
 }
+// ---------------- Règles eedomus (site secure.eedomus.com, lecture seule) ----------------
+// Compte saisi dans l'appli : l'iPhone n'envoie que l'identifiant et l'empreinte MD5 du mot de passe (ce qu'attend le site) ; jamais renvoyés.
+// Seules deux pages sont lues : la liste des règles et le détail d'une règle.
+async function ewHttp(jar, method, path, form) {
+  const hd = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'X-Requested-With': 'XMLHttpRequest', Cookie: Object.keys(jar).map((k) => k + '=' + jar[k]).join('; ') };
+  if (form) hd['Content-Type'] = 'application/x-www-form-urlencoded; charset=UTF-8';
+  const r = await helpers.httpRequest({ method, url: 'https://secure.eedomus.com/' + path, body: form || undefined, headers: hd, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, disableFollowRedirect: true, timeout: 30000 });
+  [].concat((r.headers && r.headers['set-cookie']) || []).forEach((c) => { const m = String(c).match(/^([^=;]+)=([^;]*)/); if (m) jar[m[1].trim()] = m[2]; });
+  return { status: r.statusCode, text: Buffer.from(r.body || '').toString('latin1') };
+}
+async function ewLogin(E) {
+  const jar = {};
+  await ewHttp(jar, 'GET', '?lng=fr');
+  await ewHttp(jar, 'GET', 'json_panel_list.php'); // ouvre la session, comme la page du site
+  const stars = new Array((Number(E.n) || 8) + 1).join('*');
+  const r = await ewHttp(jar, 'POST', 'log_post.php', 'of=' + encodeURIComponent(E.of) + '&user_login=' + encodeURIComponent(E.user) + '&user_pass=' + encodeURIComponent(stars) + '&save=on&connexion=');
+  let j = {}; try { j = JSON.parse(r.text); } catch (e) {}
+  if (!j.success) { E.err = String((j.errors && j.errors.reason) || ('connexion refusée (' + r.status + ')')).replace(/<[^>]*>/g, '').slice(0, 160); throw new Error(E.err); }
+  E.err = null; E.jar = jar; E.jarAt = Date.now();
+  return jar;
+}
+async function ewGet(path) {
+  const E = SD.eedweb;
+  if (!E || !E.user) throw fail(400, 'no_account');
+  for (let i = 0; i < 2; i++) {
+    const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
+    const r = await ewHttp(jar, 'GET', path);
+    if (r.status === 200 && !/show_win_login|is_connected *= *0|"not_connected"/.test(r.text.slice(0, 3000))) return r.text;
+    E.jar = null;
+  }
+  throw new Error('page eedomus illisible');
+}
 // ---------------- Agenda (journées eedomus : travail / maison / absence) ----------------
 // eedomus garde sa semaine type et toutes ses règles. Maison ajoute des exceptions (un jour, une période),
 // écrites dans « Journée en cours » juste après minuit et dans « Journée de demain » (eedomus les relit pour ses règles).
@@ -738,7 +771,7 @@ async function agCur(force) {
 async function agWrite(off, type) {
   const A = SD.agenda;
   await eedomus('set', 'action=periph.value&periph_id=' + (off ? AG_TOMORROW : AG_TODAY) + '&value=' + type);
-  A.done = A.done || {}; A.done[off + agDate(off)] = { at: Date.now(), n: 1 };
+  A.done = A.done || {}; A.done[off + agDate(off)] = { at: Date.now() };
   A.curAt = 0;
   A.log = [{ date: localNow(), day: agDate(off), type }].concat(A.log || []).slice(0, 30);
 }
@@ -752,10 +785,12 @@ async function agendaWatch() {
   for (const off of [0, 1]) {
     const day = agDate(off), want = agFor(day), k = off + day, d = A.done[k];
     if (d) keep[k] = d;
-    if (!want || (d && (d.n >= 2 || Date.now() - d.at < 300000))) continue;
+    if (!want || (d && (!d.mid || Date.now() - d.at < 300000))) continue; // déjà fait (revérifié une seule fois si écrit juste après minuit)
     const c = await agCur(true), v = off ? c.tomorrow : c.today;
     if (v !== want) await agWrite(off, want);
-    keep[k] = { at: Date.now(), n: (d ? d.n : 0) + 1 };
+    // 2e passage seulement après une écriture faite juste après minuit (eedomus peut encore réécrire sa journée) ; sinon on ne revient plus dessus
+    const nearMidnight = p.hour === '00' && Number(p.minute) < 15;
+    keep[k] = { at: Date.now(), mid: !d && nearMidnight };
   }
   A.done = keep;
 }
@@ -2527,6 +2562,21 @@ try {
     }
     return reply(200, { ok: true, configured: !!R.key, from: R.from || null, to: R.to || null, last: R.last || null, lastBack: R.lastBack || null, err: R.err || null, cfg: CFG.route });
   }
+  if (body.action === 'eedweb.account') {
+    if (body.clear) { SD.eedweb = null; return reply(200, { ok: true, configured: false }); }
+    if (body.user && /^[0-9a-f]{32}$/.test(String(body.of || ''))) {
+      SD.eedweb = { user: String(body.user).slice(0, 120), of: String(body.of), n: Math.min(64, Math.max(1, Number(body.n) || 8)) };
+      try { await ewLogin(SD.eedweb); } catch (e) { const err = SD.eedweb.err; SD.eedweb = null; return reply(200, { ok: true, configured: false, err: err || String(e.message || e) }); }
+    }
+    const E = SD.eedweb;
+    return reply(200, { ok: true, configured: !!(E && E.user), user: E && E.user ? E.user.slice(0, 2) + '…' : null, err: (E && E.err) || null });
+  }
+  if (body.action === 'eedweb.get') {
+    // lecture seule : liste des règles, ou détail d'une règle
+    const path = body.what === 'rule' ? 'rules_select.php?rule_id=' + Math.round(Number(body.id) || 0) : 'rule_list.php?v=2&controller_module_id=-1&controller_wizard_id=0&start=0&limit=1000';
+    const t = await ewGet(path);
+    return reply(200, { ok: true, text: t.slice(0, 400000) });
+  }
   // ---- Agenda : journées eedomus (travail / maison / absence) ----
   if (body.action === 'agenda') return agReply();
   if (body.action === 'agenda.notes') {
@@ -2548,7 +2598,8 @@ try {
     const week = await agWeek(false).catch(() => null), base = agFor(day, per) || (week && week[agDow(day)]);
     if (base !== type) per.push({ from: day, to: day, type, name: '' });
     A.per = per; A.setAt = Date.now();
-    await agWrite(off, type);
+    const c0 = await agCur(true).catch(() => null), v0 = c0 && (off ? c0.tomorrow : c0.today);
+    if (v0 !== type) await agWrite(off, type); else { A.done = A.done || {}; A.done[off + day] = { at: Date.now() }; }
     return agReply();
   }
   if (body.action === 'agenda.save') {
@@ -2561,7 +2612,10 @@ try {
     const week = await agWeek(false).catch(() => null);
     for (const off of [0, 1]) {
       const day = agDate(off), was = agFor(day, old), now = agFor(day, per);
-      if (was && !now && week && week[agDow(day)] && week[agDow(day)] !== was) await agWrite(off, week[agDow(day)]);
+      if (was && !now && week && week[agDow(day)] && week[agDow(day)] !== was) {
+        const c = await agCur(true).catch(() => null), v = c && (off ? c.tomorrow : c.today);
+        if (v !== week[agDow(day)]) await agWrite(off, week[agDow(day)]); // seulement si eedomus n'y est pas déjà
+      }
       if (now && now !== was) { A.done = A.done || {}; delete A.done[off + day]; }
     }
     try { await agendaWatch(); } catch (e) {}
