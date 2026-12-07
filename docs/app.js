@@ -2952,7 +2952,14 @@
         '<p><b>Elle se lance quand</b> ' + parts[0] + '.</p>';
     } else h += '<p><b>Elle se lance</b> dès qu\'un des appareils de ses conditions change.</p>';
     if (cond.length) {
-      var cs = cond.map(function (c) { return plain(erCritTxt(c)); });
+      // plusieurs « n'est pas » sur le même appareil (ET) : on dit plutôt les valeurs qui restent permises
+      var nx = {}, cs = [];
+      cond.forEach(function (c) {
+        if (condOr || c.op !== '!=' || !c.tm || !c.tm.length) return cs.push(plain(erCritTxt(c)));
+        if (nx[c.p]) { nx[c.p].tm = nx[c.p].tm.filter(function (v) { return c.tm.indexOf(v) >= 0; }); nx[c.p].n++; return; }
+        nx[c.p] = { tm: c.tm.slice(), n: 1, i: cs.length, c: c }; cs.push('');
+      });
+      Object.keys(nx).forEach(function (k) { var o = nx[k]; cs[o.i] = o.n < 2 ? plain(erCritTxt(o.c)) : esc(erShort(erPn(o.c.pn))) + ' est ' + o.tm.map(esc).join(', ').replace(/, ([^,]*)$/, ' ou $1'); });
       h += cs.length > 1 ? '<p><b>Seulement si ' + (condOr ? '<u>au moins une</u> de ces conditions est vraie (OU) :' : '<u>toutes</u> ces conditions sont vraies en même temps (ET) :') + '</b></p>' + li(cs) : '<p><b>Seulement si</b> ' + cs[0] + '.</p>';
     }
     // ALORS : les appareils qui reçoivent le même ordre sont regroupés sur une ligne
