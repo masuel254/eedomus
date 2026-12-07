@@ -408,7 +408,7 @@ function graphLive(data, roomId, b) {
   return Object.assign({}, data, { live });
 }
 async function ntHeating(fresh) {
-  if (!fresh && SD.ntHeat && SD.ntHeat.at > Date.now() - 20000) return SD.ntHeat.data;
+  if (!fresh && SD.ntHeat && SD.ntHeat.at > Date.now() - 20000) { SD.ntHeat.data.presence = presenceOut(); return SD.ntHeat.data; }
   const H = await ntHomes();
   if (!H.heat) throw fail(404, 'no_heating');
   const st = await nt('GET', 'homestatus', { home_id: H.heat.id });
@@ -649,12 +649,44 @@ async function presenceCheck(force) {
     const sel = H.heat.schedules.find((s) => s.selected);
     if (prev && (!sel || String(sel.id) !== String(prev.id))) { await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: prev.id }); SD.ntHomes = null; }
   }
+  if (want === 'home' && P.ret) P.ret = null; // retour avant la relance prévue (ou après) : la présence a repris la main
   P.state = want; P.at = localNow();
   P.log = [{ state: want, date: P.at, plan: want === 'home' ? (P.prevName || null) : null }].concat(P.log || []).slice(0, 30);
   SD.ntHeat = null;
   return P;
 }
-function presenceOut() { const P = SD.presence || {}; return { on: !!P.on, setAt: P.setAt || 0, state: P.state || null, at: P.at || null, log: (P.log || []).slice(0, 10) }; }
+function presenceOut() { const P = SD.presence || {}; return { on: !!P.on, setAt: P.setAt || 0, state: P.state || null, at: P.at || null, log: (P.log || []).slice(0, 10), ret: P.ret || null }; }
+// ---- Relance programmée du chauffage (maison en Absent) : planning remis au jour et à l'heure choisis dans l'appli ----
+// Si personne n'est rentré 3 h après la relance (présence suivie), retour en Absent et notification.
+async function returnWatch() {
+  const P = SD.presence; const R = P && P.ret; if (!R || !CFG.nt) return;
+  const now = Date.now(), hm = (ms) => { const q = parisParts(new Date(ms)); return q.hour + 'h' + q.minute; };
+  if (!R.fired && now >= R.at) {
+    if (now - R.at > 6 * 3600000) { P.ret = null; return; } // serveur arrêté trop longtemps : on ne relance pas des heures après
+    R.fired = now; // noté avant d'appeler Netatmo : jamais deux relances
+    SD.ntHomes = null;
+    const H = await ntHomes(); if (!H.heat) return;
+    await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'schedule' });
+    const want = R.sched && H.heat.schedules.find((x) => String(x.id) === String(R.sched));
+    const sel = H.heat.schedules.find((x) => x.selected);
+    if (want && (!sel || String(sel.id) !== String(want.id))) await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: want.id });
+    SD.ntHomes = null; SD.ntHeat = null;
+    const nm = (want && want.name) || (sel && sel.name) || 'planning';
+    P.log = [{ state: 'ret', date: localNow(), plan: nm }].concat(P.log || []).slice(0, 30);
+    await pushNotify({ tag: 'heatret', title: 'Chauffage relancé', body: 'Planning « ' + nm + ' » remis à ' + hm(now) + ' comme prévu.' });
+    return;
+  }
+  if (R.fired && now - R.fired > 3 * 3600000) {
+    const away = P.on && P.state === 'away';
+    P.ret = null;
+    if (!away) return;
+    const H = await ntHomes(); if (!H.heat) return;
+    await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'away' });
+    SD.ntHeat = null;
+    P.log = [{ state: 'away', date: localNow(), plan: null }].concat(P.log || []).slice(0, 30);
+    await pushNotify({ tag: 'heatret', title: 'Retour en mode Absent', body: 'Personne n’est rentré 3 h après la relance du chauffage : la maison repasse en Absent.' });
+  }
+}
 // ---------------- Météo (Open-Meteo, modèles Météo-France) ----------------
 // Position : celle de la maison dans Netatmo, arrondie à ~1 km. Cache 10 min ; la minuterie rafraîchit toutes les 15 min.
 function parisParts(d) {
@@ -2309,6 +2341,16 @@ async function netatmo(b) {
     if (SD.presence.on) await presenceCheck(true); // on applique tout de suite selon qui est là
     return ntHeating(true);
   }
+  if (b.action === 'nt.return') {
+    SD.presence = SD.presence || { on: false, state: null, at: null, log: [] };
+    if (b.cancel) { SD.presence.ret = null; return ntHeating(true); }
+    const at = Number(b.at);
+    if (!isFinite(at) || at < Date.now() - 60000 || at > Date.now() + 31 * 86400000) throw fail(400, 'bad_time');
+    const H = await ntHomes();
+    const sc = b.sched && H.heat && H.heat.schedules.find((x) => String(x.id) === String(b.sched));
+    SD.presence.ret = { at: Math.round(at), sched: sc ? String(sc.id) : null, name: sc ? sc.name : null, setAt: Date.now() };
+    return ntHeating(true);
+  }
   if (b.action === 'nt.mode') {
     if (!['schedule', 'away', 'hg'].includes(b.mode)) throw fail(403, 'not_allowed');
     const H = await ntHomes();
@@ -2325,6 +2367,7 @@ try {
     try { await garageAlert(); } catch (e) {}
     try { await waterWatch(false); } catch (e) {}
     try { await presenceCheck(false); } catch (e) {}
+    try { await returnWatch(); } catch (e) {}
     try { await boilerWatch(); } catch (e) {}
     try { await meteoWatch(); } catch (e) {}
     try { await secuWatch(); } catch (e) {}

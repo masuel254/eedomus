@@ -1568,3 +1568,40 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .gasimp.grc .gi-b .act svg.i{width:15px;height:15px;flex:none}
 .gi-more .en-card{margin-top:4px}
 .gasimp.grc .gr-form .gi-b{grid-template-columns:1fr}
+/* relance programmée du chauffage (carte Climat) */
+.retopen{width:100%;display:flex;align-items:center;gap:10px;text-align:left;margin-top:10px;padding:11px 12px;border-radius:14px;background:var(--s2);border:1px dashed var(--ln);color:var(--tx)}
+.retopen>svg.i{width:18px;height:18px;color:var(--heat);flex:none}
+.retopen span:not(.val){flex:1;min-width:0}.retopen b{display:block;font-size:14px}.retopen small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.retopen .val{color:var(--mu)}
+.retcard{width:100%;box-sizing:border-box;margin-top:10px;padding:13px;border-radius:16px;background:var(--s2);border:1px solid var(--ln);text-align:left}
+.retcard small{display:block;color:var(--mu);font-size:12.5px;line-height:1.4;margin-top:3px}
+.retcard b svg.i{width:16px;height:16px;color:var(--heat);vertical-align:-3px;margin-right:6px}
+.retcard.prog,.retcard.fired{background:rgba(255,138,91,.09);border-color:rgba(255,138,91,.35)}
+.rc-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.rc-hd b{font-size:15px}.rc-hd small.mono{font-family:var(--f-mono)}
+.pill2.heatp{background:rgba(255,138,91,.16);color:var(--heat)}
+.rc-x{flex:none;width:30px;height:30px;border-radius:50%;background:var(--s3);color:var(--mu);font-size:18px;line-height:1}
+.rc-lbl{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);margin:12px 0 6px}
+.rc-days{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rc-days>*{position:relative;text-align:center;padding:7px 0;border-radius:11px;background:var(--s3);border:1px solid var(--ln);font-size:13px;font-weight:700;line-height:1.2;color:var(--tx);overflow:hidden}
+.rc-days small{display:block;font-weight:600;color:var(--mu);font-size:11px;margin:0}
+.rc-days .on{background:var(--heat);border-color:var(--heat);color:#1A0E08}.rc-days .on small{color:#4a2612}
+.rc-days input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.rc-time{display:flex;align-items:center;justify-content:center;gap:16px}
+.rc-time button{width:40px;height:40px;border-radius:50%;border:1px solid var(--ln);background:var(--s3);color:var(--tx);font-size:20px}
+.rc-time b{font:600 30px var(--f-mono);min-width:110px;text-align:center}
+.rc-sel{width:100%;padding:10px 12px;border-radius:12px;background:var(--s3);border:1px solid var(--ln);color:var(--tx);font:inherit;font-size:15px}
+.rc-warn{color:var(--amber);font-size:12.5px;margin:8px 0 0}
+.rc-go{width:100%;margin-top:12px;padding:12px;font-weight:800}
+.rc-go[disabled]{opacity:.45}
+.rc-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.retcard .act.rc-go{background:var(--heat);color:#1A0E08;border-color:var(--heat)}
+.hero .retcard{flex:1 1 100%}
+.hero .retcard b,.hero .retopen b{font:800 15px/1.3 var(--f-ui);color:var(--tx);display:block}
+.hero .retcard small,.hero .retopen small{font-family:var(--f-ui);display:block}
+.hero .rc-hd>span:first-child{flex:1;min-width:0;display:block}
+.hero .rc-hd .pill2{flex:none}
+.hero .rc-hd small.mono{font:500 12px var(--f-mono);margin-top:4px}
+.hero .rc-days small{display:block}
+.hero .rc-time b{font:600 30px var(--f-mono);display:block}
+.retcard .act.rc-go{display:flex;justify-content:center}

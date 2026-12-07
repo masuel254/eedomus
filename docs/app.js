@@ -104,9 +104,18 @@
     presFix = Date.now();
     api({ action: 'nt.presence', on: L.on }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
   }
+  var retFix = 0;
+  function retGuard(j) {
+    var L = null; try { L = JSON.parse(localStorage.getItem('maison-ret') || 'null'); } catch (e) {}
+    if (!L) return;
+    var P = (j && j.presence) || {};
+    if (P.ret || L.at < Date.now() + 60000 || P.state === 'home' || (j.mode !== 'away' && j.mode !== 'hg')) { if (!P.ret || P.ret.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
+    if (Date.now() - retFix < 20000) return; retFix = Date.now();
+    api({ action: 'nt.return', at: L.at, sched: L.sched }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
+  }
   function refreshHeating() {
     if (!token) return;
-    api({ action: 'nt.heating' }).then(function (j) { NT = j; pcSet('nt', j); ntErr = false; presenceGuard(j); if (!busy()) render(); setTimeout(preloadGraphs, 4000); })
+    api({ action: 'nt.heating' }).then(function (j) { NT = j; pcSet('nt', j); ntErr = false; presenceGuard(j); retGuard(j); if (!busy()) render(); setTimeout(preloadGraphs, 4000); })
       .catch(function () { ntErr = true; if (!NT) render(); });
   }
   // dernière liste de caméras gardée sur l'iPhone (affichée tout de suite, rechargée derrière)
@@ -391,6 +400,7 @@
   function presenceHTML() {
     var P = (NT && NT.presence) || { on: false };
     var sub = !P.on ? 'Suit le planning' : P.state === 'away' ? 'Absent' + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : P.state === 'home' ? 'Présence · ' + ((NT && NT.schedule) || 'planning') + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : 'Absent si personne, même planning au retour';
+    if (P.ret && !P.ret.fired) sub += ' · relance ' + retWhen(P.ret.at);
     return '<div class="hc-pres"><span><b>Sur présence</b><small>' + esc(sub) + '</small></span>' +
       '<div class="seg2"><button class="' + (P.on ? 'on' : '') + '" data-presence="1">Oui</button><button class="' + (!P.on ? 'on' : '') + '" data-presence="0">Non</button></div></div>';
   }
@@ -422,9 +432,63 @@
       '<button class="' + (homeMode === 'schedule' ? 'on' : '') + '" data-nt-mode="schedule">Planning</button>' +
       '<button class="' + (homeMode === 'away' ? 'on' : '') + '" data-nt-mode="away"><span>Absent</span></button>' +
       '<button class="' + (homeMode === 'hg' ? 'on' : '') + '" data-nt-mode="hg"><span>Hors-gel</span></button></div>' +
-      modeTempsHTML() +
+      modeTempsHTML() + retHTML(homeMode) +
       row3 + '<span><b>' + heatingRooms + '</b>' + (heatingRooms > 1 ? 'Pièces chauffent' : 'Pièce chauffe') + '</span></div>' +
       '</section>';
+  }
+  // ---------- Relance programmée du chauffage (maison en Absent / Hors-gel) ----------
+  // RET : réglage en cours { d: jour (minuit, ms), m: minutes depuis minuit, sched: id du planning }
+  var RET = null, retBusy = false;
+  var JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'], JOURSL = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  function day0(t) { var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function hmTxt(m) { return Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0'); }
+  function retWhen(at, long) {
+    var d = new Date(at), diff = Math.round((day0(at) - day0(Date.now())) / 86400000);
+    var j = diff === 0 ? 'aujourd’hui' : diff === 1 ? 'demain' : (long ? JOURSL : JOURS)[d.getDay()] + ' ' + d.getDate() + (long ? ' ' + d.toLocaleDateString('fr-FR', { month: 'short' }) : '');
+    return j + ' à ' + hmTxt(d.getHours() * 60 + d.getMinutes());
+  }
+  function retLeft(at) { var m = Math.max(0, Math.round((at - Date.now()) / 60000)), j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return 'dans ' + (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + (m % 60) + ' min'; }
+  function retNew(R) {
+    if (R) { var d = new Date(R.at); return { d: day0(R.at), m: d.getHours() * 60 + d.getMinutes(), sched: R.sched || (NT && NT.scheduleId) }; }
+    var n = new Date(), late = n.getHours() >= 16;
+    return { d: day0(Date.now() + (late ? 86400000 : 0)), m: 17 * 60 + 30, sched: NT && NT.scheduleId };
+  }
+  function retAt() { var d = new Date(RET.d); d.setHours(Math.floor(RET.m / 60), RET.m % 60, 0, 0); return d.getTime(); }
+  function retHTML(homeMode) {
+    var P = (NT && NT.presence) || {}, R = P.ret;
+    if (R && R.fired) return '<div class="retcard fired"><b>' + icon('flame') + 'Chauffage relancé à ' + hmTxt(new Date(R.fired).getHours() * 60 + new Date(R.fired).getMinutes()) + '</b>' +
+      (P.on ? '<small>Si personne n’est rentré vers ' + retWhen(R.fired + 3 * 3600000) + ', la maison repasse en Absent.</small>' : '') + '</div>';
+    if (homeMode !== 'away' && homeMode !== 'hg') { RET = null; return ''; }
+    if (R && !RET) {
+      var pn = R.name || ((NT.schedules || []).filter(function (x) { return String(x.id) === String(R.sched); })[0] || {}).name || NT.schedule;
+      return '<div class="retcard prog"><div class="rc-hd"><span><b>Relance ' + esc(retWhen(R.at, true)) + '</b><small class="mono">' + esc(retLeft(R.at)) + '</small></span><span class="pill2 heatp">Prévu</span></div>' +
+        '<small>Planning « ' + esc(pn || '—') + ' » remis à ' + esc(hmTxt(new Date(R.at).getHours() * 60 + new Date(R.at).getMinutes())) + '. Jusque-là, la maison reste en ' + (homeMode === 'hg' ? 'Hors-gel' : 'Absent') + '.</small>' +
+        '<div class="rc-b"><button class="act" data-ret-edit>Modifier</button><button class="act" data-ret-cancel>Annuler</button></div></div>';
+    }
+    if (!RET) return '<button class="retopen" data-ret-edit>' + icon('flame') + '<span><b>Relancer le chauffage plus tard</b><small>Choisis le jour et l’heure : la maison sera chaude à ton arrivée</small></span><span class="val">›</span></button>';
+    var t0 = day0(Date.now()), days = [0, 1, 2].map(function (k) {
+      var dt = t0 + k * 86400000, d = new Date(dt + 43200000);
+      return '<button class="' + (RET.d === day0(dt + 43200000) ? 'on' : '') + '" data-ret-day="' + k + '">' + (k === 0 ? 'Auj.' : k === 1 ? 'Demain' : JOURS[d.getDay()].replace('.', '').replace(/^./, function (c) { return c.toUpperCase(); }) + '.') + '<small>' + (k === 2 ? d.getDate() + ' ' + d.toLocaleDateString('fr-FR', { month: 'short' }) : JOURS[d.getDay()] + ' ' + d.getDate()) + '</small></button>';
+    }).join('');
+    var other = RET.d > t0 + 2.5 * 86400000, od = new Date(RET.d + 43200000);
+    days += '<label class="' + (other ? 'on' : '') + '">' + (other ? JOURS[od.getDay()] + ' ' + od.getDate() : 'Autre…') + '<small>' + (other ? od.toLocaleDateString('fr-FR', { month: 'short' }) : 'calendrier') + '</small><input type="date" id="ret-date" min="' + new Date(t0 + 43200000).toISOString().slice(0, 10) + '"></label>';
+    var plans = (NT.schedules || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(RET.sched) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+    var at = retAt(), past = at < Date.now() + 60000;
+    return '<div class="retcard edit"><div class="rc-hd"><span><b>' + icon('flame') + 'Relancer le chauffage</b><small>Le planning revient tout seul au jour et à l’heure choisis.</small></span><button class="rc-x" data-ret-close aria-label="Fermer">×</button></div>' +
+      '<div class="rc-lbl">Jour</div><div class="rc-days">' + days + '</div>' +
+      '<div class="rc-lbl">Heure</div><div class="rc-time"><button data-ret-step="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt(RET.m) + '</b><button data-ret-step="15" aria-label="15 min plus tard">+</button></div>' +
+      '<div class="rc-lbl">Planning remis</div><select id="ret-plan" class="rc-sel">' + plans + '</select>' +
+      (past ? '<p class="rc-warn">Cette heure est déjà passée : choisis plus tard.</p>' : '') +
+      '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>Programmer · ' + esc(retWhen(at, true)) + '</button></div>';
+  }
+  function retSave() {
+    var at = retAt(); if (at < Date.now() + 60000 || retBusy) return;
+    retBusy = true; render();
+    api({ action: 'nt.return', at: at, sched: RET.sched }).then(function (j) {
+      NT = j; RET = null; retBusy = false;
+      try { localStorage.setItem('maison-ret', JSON.stringify({ at: at, sched: j.presence && j.presence.ret && j.presence.ret.sched, setAt: Date.now() })); } catch (e) {}
+      render(); toast('Chauffage relancé ' + retWhen(at));
+    }).catch(function () { retBusy = false; render(); toast('Pas enregistré, réessaie', true); });
   }
   // Planning Netatmo en cours (« Défaut · jusqu'à 18:00 ») et choix du planning
   var schedOpen = false;
@@ -3626,6 +3690,11 @@
     });
   }
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gasshot' && e.target.files && e.target.files[0]) { gasShot(e.target.files[0]); e.target.value = ''; } });
+  document.addEventListener('change', function (e) {
+    if (!RET || !e.target) return;
+    if (e.target.id === 'ret-date' && e.target.value) { var p = e.target.value.split('-'); RET.d = new Date(+p[0], +p[1] - 1, +p[2]).getTime(); render(); }
+    if (e.target.id === 'ret-plan') RET.sched = e.target.value;
+  });
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'gasfile' && e.target.files && e.target.files[0]) gasImport(e.target.files[0]); });
   function renderCost() {
     if (!COST) return;
@@ -4404,6 +4473,16 @@
     if ((b = e.target.closest('[data-mt]'))) { var mk = b.dataset.mt.split(':'); if (MT) { MT[mk[0]] = mk[0] === 'hg' ? Math.max(5, Math.min(15, Math.round((MT.hg + +mk[1]) * 2) / 2)) : Math.max(10, Math.min(25, Math.round((MT.away + +mk[1]) * 2) / 2)); render(); } return; }
     if (e.target.closest('[data-mtcancel]')) { MT = null; return render(); }
     if (e.target.closest('[data-mtsave]')) return modeTempsSave();
+    if (e.target.closest('[data-ret-edit]')) { RET = retNew(NT && NT.presence && NT.presence.ret); return render(); }
+    if (e.target.closest('[data-ret-close]')) { RET = null; return render(); }
+    if ((b = e.target.closest('[data-ret-day]')) && RET) { RET.d = day0(day0(Date.now()) + (+b.dataset.retDay) * 86400000 + 43200000); return render(); }
+    if ((b = e.target.closest('[data-ret-step]')) && RET) { RET.m = (RET.m + (+b.dataset.retStep) + 1440) % 1440; return render(); }
+    if (e.target.closest('[data-ret-save]')) return retSave();
+    if (e.target.closest('[data-ret-cancel]')) {
+      if (!confirmed(e.target.closest('[data-ret-cancel]'))) return;
+      try { localStorage.removeItem('maison-ret'); } catch (er) {}
+      return api({ action: 'nt.return', cancel: true }).then(function (j) { NT = j; render(); toast('Relance annulée'); }).catch(function () { toast('Netatmo ne répond pas, réessaie', true); });
+    }
     if ((b = e.target.closest('[data-nt-mode]'))) {
       if (!confirmed(b)) return;
       var mode = b.dataset.ntMode;

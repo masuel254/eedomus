@@ -1,7 +1,18 @@
 {
-  "version": "2.105.4",
-  "date": "2026-12-04",
+  "version": "2.106.0",
+  "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.106.0",
+      "date": "2026-12-07",
+      "time": "09:59",
+      "title": "Relance programmée du chauffage",
+      "changes": [
+        "Climat : quand la maison est en Absent ou Hors-gel, « Relancer le chauffage plus tard » permet de choisir le jour, l'heure et le planning remis.",
+        "La relance prévue s'affiche dans la carte Climat (avec Modifier / Annuler) et sur l'accueil.",
+        "Notification à la relance ; si personne n'est rentré 3 h après, la maison repasse en Absent et te prévient. Si quelqu'un rentre avant, la présence reprend la main."
+      ]
+    },
     {
       "version": "2.105.4",
       "date": "2026-12-04",
@@ -3107,5 +3118,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:53"
+  "time": "09:59"
 }
