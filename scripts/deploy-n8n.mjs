@@ -645,7 +645,10 @@ async function presenceCheck(force) {
     await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'away' });
   } else {
     await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'schedule' });
-    const prev = P.prevSched && H.heat.schedules.find((s) => String(s.id) === String(P.prevSched));
+    // retour prévu dans l'appli : son planning (choisi pour le retour) passe avant celui d'avant le départ
+    const want0 = (P.ret && P.ret.sched) || P.prevSched;
+    if (P.ret && P.ret.name) P.prevName = P.ret.name;
+    const prev = want0 && H.heat.schedules.find((s) => String(s.id) === String(want0));
     const sel = H.heat.schedules.find((s) => s.selected);
     if (prev && (!sel || String(sel.id) !== String(prev.id))) { await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: prev.id }); SD.ntHomes = null; }
   }
