@@ -1,7 +1,17 @@
 {
-  "version": "2.123.0",
+  "version": "2.123.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.123.1",
+      "date": "2026-12-07",
+      "time": "19:10",
+      "title": "Alarme : journal replié",
+      "changes": [
+        "Onglet Alarme : les alertes d'intrusion et l'historique de l'alarme sont rangés dans deux volets qui se déplient.",
+        "« Qui a changé l'alarme » devient « Historique de l'alarme », avec des phrases claires (alarme activée, sirène déclenchée, par telle règle…)."
+      ]
+    },
     {
       "version": "2.123.0",
       "date": "2026-12-07",
@@ -3515,5 +3525,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:00"
+  "time": "19:10"
 }

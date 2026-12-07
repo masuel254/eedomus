@@ -107,24 +107,40 @@
     if (/web|site|portail/i.test(src)) return 'à la main sur le site eedomus';
     return src ? src + (det ? ' : ' + det : '') : 'source inconnue';
   }
+  // Historique de l'alarme : volet repliable, avec le dernier changement résumé dans l'en-tête
+  function ahLabel(v) {
+    var t = String(v || '');
+    if (/desactiv|désactiv/i.test(t)) return 'Alarme désactivée';
+    if (/tempo.*intrusion/i.test(t)) return 'Intrusion détectée (25 s pour désactiver)';
+    if (/temporis/i.test(t)) return 'Armement en cours (temporisé)';
+    if (/sir.ne/i.test(t)) return 'Sirène déclenchée';
+    if (/activ/i.test(t)) return 'Alarme activée';
+    return t;
+  }
+  function alAcc(k, ic, title, sum, body) {
+    return '<details class="acc2 pacc" data-pacc="' + k + '"' + (PACC[k] ? ' open' : '') + '><summary><span class="ic">' + icon(ic) + '</span><span class="alr-t"><b>' + esc(title) + '</b><small>' + esc(sum) + '</small></span>' + icon('down') + '</summary><div class="pacc-b"><div class="card2 flat">' + body + '</div></div></details>';
+  }
   function ahistHTML() {
     if (!AHIST.length) return '';
-    return '<div class="lbl">Qui a changé l’alarme</div><div class="card2 flat">' + AHIST.slice(0, 8).map(function (x) {
+    var when = function (x) { return x.at.slice(8, 10) + '/' + x.at.slice(5, 7) + ' à ' + x.at.slice(11, 16).replace(':', 'h'); };
+    var rows = AHIST.slice(0, 8).map(function (x) {
       var on = /activ.e$/i.test(x.v) && !/desactiv|désactiv/i.test(x.v), off = /desactiv|désactiv/i.test(x.v);
-      return '<div class="row"><span class="ic">' + icon(off ? 'shieldoff' : on ? 'shieldok' : 'shield') + '</span><span><b>' + esc(x.v) + '</b><small>' + esc(x.at.slice(8, 10) + '/' + x.at.slice(5, 7) + ' à ' + x.at.slice(11, 16).replace(':', 'h') + ' · ' + srcTxt(x.src, x.det)) + '</small></span></div>';
-    }).join('') + '</div>';
+      return '<div class="row"><span class="ic">' + icon(off ? 'shieldoff' : on ? 'shieldok' : 'shield') + '</span><span><b>' + esc(ahLabel(x.v)) + '</b><small>' + esc(when(x) + ' · par ' + srcTxt(x.src, x.det)) + '</small></span></div>';
+    }).join('');
+    return alAcc('ahist', 'clock', 'Historique de l’alarme', 'Dernier : ' + ahLabel(AHIST[0].v).replace(/^Alarme /, '') + ' le ' + when(AHIST[0]), rows);
   }
   function intrHTML() {
     if (Date.now() - intrAsk > 600000) { intrAsk = Date.now(); api({ action: 'alarm.recent' }).then(function (j) { var n = JSON.stringify(INTR) + JSON.stringify(AHIST); intrMerge(j.log, true); if (j.hist) { AHIST = j.hist; try { localStorage.setItem('maison-ahist', JSON.stringify(AHIST)); } catch (e) {} } else intrAsk = Date.now() - 540000; if (JSON.stringify(INTR) + JSON.stringify(AHIST) !== n && TAB === 'alarm' && !busy()) render(); }).catch(function () { intrAsk = 0; }); }
     var lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), L = INTR.filter(function (x) { return x.at.slice(0, 10) >= lim; }).slice(-5).reverse();
     if (!L.length) return '';
     var MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-    return '<div class="lbl">Dernières alertes d’intrusion</div><div class="card2 flat">' + L.map(function (x) {
+    var d0 = L[0], dd = Number(d0.at.slice(8, 10)) + ' ' + MO[Number(d0.at.slice(5, 7)) - 1] + ' à ' + d0.at.slice(11, 16).replace(':', 'h');
+    return alAcc('intr', 'walk', 'Alertes d’intrusion (30 jours)', L.length + ' alerte' + (L.length > 1 ? 's' : '') + ' · dernière le ' + dd + (d0.siren ? ', avec sirène' : ''), L.map(function (x) {
       var d = Number(x.at.slice(8, 10)) + ' ' + MO[Number(x.at.slice(5, 7)) - 1] + ' à ' + x.at.slice(11, 16).replace(':', 'h');
       var man = x.how && x.how.src && !/r.gle|macro/i.test(x.how.src);
       var src = man ? 'Déclenchée à la main : ' + srcTxt(x.how.src, x.how.det) : (x.src || []).map(function (s) { return (s.kind === 'door' ? s.name + ' ouverte' : 'Mouvement ' + s.name) + (s.arm ? ' (déjà là à l’armement)' : '') + (s.at ? ' (' + s.at.slice(11, 19) + ')' : ''); }).join(' · ') || 'Origine inconnue';
       return '<div class="row"><span class="ic">' + icon(x.siren ? 'shield' : 'walk') + '</span><span><b>' + esc(src) + '</b><small>' + esc(d) + (x.siren ? ' · la sirène a été déclenchée' : ' · pré-alerte, sans sirène') + '</small></span></div>';
-    }).join('') + '</div>';
+    }).join(''));
   }
   var refreshing = false, fails = 0;
   function refresh() {
@@ -2006,7 +2022,8 @@
       return '<div class="lbl">' + title + '</div><div class="card2 flat">' + items.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + more + '</div>';
     };
     // mode Manuel / Automatique juste sous « Activer l'alarme »
-    h += intrHTML() + ahistHTML() + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
+    var jrn = intrHTML() + ahistHTML(); if (jrn) jrn = '<div class="lbl">Journal de l’alarme</div>' + jrn;
+    h += jrn + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }
