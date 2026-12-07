@@ -1,7 +1,17 @@
 {
-  "version": "2.118.0",
+  "version": "2.118.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.118.1",
+      "date": "2026-12-07",
+      "time": "16:48",
+      "title": "Cellier : retour à une seule détection",
+      "changes": [
+        "Le cellier redéclenche l'alarme dès le premier mouvement, comme avant : il est maintenant surveillé par la même règle que le salon, la cuisine, le couloir et le garage.",
+        "Sa sensibilité a été réduite (20 → 30) pour éviter les fausses alertes."
+      ]
+    },
     {
       "version": "2.118.0",
       "date": "2026-12-07",
@@ -3379,5 +3389,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:47"
+  "time": "16:48"
 }
