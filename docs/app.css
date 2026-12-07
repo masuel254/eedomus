@@ -1778,3 +1778,8 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .ed-prow:first-child { border-top: 0; }
 .ed-prow b { font-size: 14.5px; font-weight: 700; }
 .ed-prow small { font-size: 12px; color: var(--mu); }
+/* Pièces : sélecteur de filtre (une ligne, style segmenté) */
+.rfilt { display: flex; gap: 2px; margin: 0 16px 6px; padding: 3px; background: var(--s1); border: 1px solid var(--ln); border-radius: 14px; overflow-x: auto; scrollbar-width: none; }
+.rfilt::-webkit-scrollbar { display: none; }
+.rfilt button { flex: 1 0 auto; min-width: 0; padding: 9px 10px; border-radius: 11px; font-size: 13px; font-weight: 700; color: var(--mu); text-align: center; white-space: nowrap; transition: background .15s, color .15s; }
+.rfilt button.on { background: var(--s3); color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.25); }

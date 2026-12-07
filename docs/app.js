@@ -2378,7 +2378,7 @@
   }
   function roomsGridHTML() {
     var groups = CFG.groups.filter(function (g) { return g.rooms.length; });
-    var h = '<div class="seg3">' + [['all', 'Tout']].concat(groups.map(function (g, i) { return ['g' + i, g.name === 'Rez-de-chaussée' ? 'Rez-de-ch.' : g.name === 'Toute la maison' ? 'Volets' : g.name]; })).map(function (f) {
+    var h = '<div class="rfilt">' + [['all', 'Tout']].concat(groups.map(function (g, i) { return ['g' + i, g.name === 'Rez-de-chaussée' ? 'Rez-de-ch.' : g.name === 'Toute la maison' ? 'Volets' : g.name]; })).map(function (f) {
       return '<button class="' + (roomFilter === f[0] ? 'on' : '') + '" data-roomf="' + f[0] + '">' + esc(f[1]) + '</button>';
     }).join('') + '</div>';
     groups.forEach(function (g, gi) {
