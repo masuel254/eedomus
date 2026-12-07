@@ -1638,3 +1638,45 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 @media (orientation: portrait) { .camcard.vfs video { width: min(100vh, 177.78vw); height: min(56.25vh, 100vw); transform: translate(-50%, -50%) rotate(90deg); } }
 .vfsx { position: fixed; top: calc(env(safe-area-inset-top) + 10px); right: 12px; z-index: 10000; width: 40px; height: 40px; border-radius: 20px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: grid; place-items: center; }
 .vfsx svg { width: 20px; height: 20px; }
+/* Agenda : journées eedomus */
+.agw { --agc: #7CB2FF; } .agm { --agc: #8BC34A; } .aga { --agc: #F4B860; }
+.agcard { background: var(--s1); border: 1px solid var(--ln); border-radius: 20px; padding: 14px; margin: 0 0 12px; }
+.ag-t { display: flex; justify-content: space-between; font-size: 12px; color: var(--mu); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+.ag-t span { letter-spacing: 0; text-transform: none; font-weight: 600; }
+.ag-day { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.ag-day > b { width: 88px; flex: none; font-size: 14px; }
+.ag-day > b small { display: block; color: var(--mu); font-weight: 500; font-size: 11.5px; }
+.seg3 { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; background: var(--s2); border-radius: 12px; padding: 3px; }
+.seg3 button { text-align: center; padding: 9px 2px; border-radius: 9px; font-size: 12.5px; font-weight: 700; color: var(--mu); }
+.seg3 button.on { background: var(--agc); color: #0B1424; }
+.seg3 button.busy { opacity: .6; }
+.ag-hint { font-size: 12px; color: var(--mu); margin: 8px 2px 0; line-height: 1.4; }
+.ag-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.ag-week span { text-align: center; padding: 9px 0; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--s2); color: var(--mu); }
+.ag-week span[class], .ag-cal button[class*="ag"] { background: color-mix(in srgb, var(--agc) 20%, transparent); color: var(--agc); }
+.ag-mh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ag-mh b { font-size: 15px; text-transform: capitalize; }
+.ag-mh button { font-size: 22px; color: var(--tx); width: 40px; height: 34px; border-radius: 10px; }
+.ag-mh button:disabled { opacity: .25; }
+.ag-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.ag-cal i { font-style: normal; color: var(--mu); font-size: 10.5px; font-weight: 700; padding-bottom: 2px; }
+.ag-cal button { position: relative; padding: 9px 0; border-radius: 9px; font-size: 13px; font-weight: 700; background: var(--s2); color: var(--mu); }
+.ag-cal button.past { opacity: .35; }
+.ag-cal button.now { outline: 2px solid var(--tx); outline-offset: -2px; }
+.ag-cal button.ex::after { content: ''; position: absolute; top: 4px; right: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--tx); }
+.ag-leg { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; color: var(--mu); margin: 10px 0 4px; }
+.ag-leg em { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--agc); }
+.ag-list { margin: 6px 0 10px; }
+.ag-it { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; padding: 11px 2px; border-top: 1px solid var(--ln); }
+.ag-it b { display: block; font-size: 14px; } .ag-it small { color: var(--mu); font-size: 12px; }
+.ag-it em { width: 10px; height: 10px; border-radius: 50%; background: var(--agc); flex: none; }
+.ag-ed { border-top: 1px solid var(--ln); margin-top: 10px; padding-top: 12px; display: grid; gap: 10px; }
+.ag-ed label { display: grid; gap: 5px; font-size: 12px; color: var(--mu); font-weight: 600; }
+.ag-ed input { background: var(--s2); border: 1px solid var(--ln); border-radius: 11px; color: var(--tx); padding: 10px; font: inherit; font-size: 15px; min-width: 0; }
+.ag-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ag-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ag-btns .act { padding: 12px; text-align: center; }
+.ag-del { color: var(--warn); font-size: 13px; font-weight: 700; padding: 8px; }
+.ag-del.armed-confirm { background: var(--warn); color: #1A0606; border-radius: 11px; }
+.ag-cal button, .seg3 button, .ag-week span, .ag-mh button { text-align: center; }
+.seg3 button, .ag-cal button { border: 0 !important; }

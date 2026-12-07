@@ -703,6 +703,74 @@ async function returnWatch() {
     await pushNotify({ tag: 'heatret', title: 'Retour en mode Absent', body: 'Personne n’est rentré 3 h après la relance du chauffage : la maison repasse en Absent.' });
   }
 }
+// ---------------- Agenda (journées eedomus : travail / maison / absence) ----------------
+// eedomus garde sa semaine type et toutes ses règles. Maison ajoute des exceptions (un jour, une période),
+// écrites dans « Journée en cours » juste après minuit et dans « Journée de demain » (eedomus les relit pour ses règles).
+const AG_TODAY = 828829, AG_TOMORROW = 828831;
+function agDate(off) { const p = parisParts(new Date(Date.now() + (off || 0) * 86400000)); return p.year + '-' + p.month + '-' + p.day; }
+function agDow(day) { return (new Date(day + 'T12:00:00Z').getUTCDay() + 6) % 7; } // 0 = lundi
+function agFor(day, per) { let t = null; (per || (SD.agenda || {}).per || []).forEach((x) => { if (x.from <= day && day <= x.to) t = x.type; }); return t; }
+function agType(txt) { txt = String(txt || ''); return /travail/i.test(txt) ? 1 : /maison/i.test(txt) ? 2 : /absence/i.test(txt) ? 3 : null; }
+// semaine type d'eedomus, retrouvée dans l'historique de « Journée en cours » (9 semaines, jours d'exception Maison exclus)
+async function agWeek(force) {
+  const A = SD.agenda = SD.agenda || { per: [] };
+  if (!force && A.week && A.weekAt > Date.now() - 12 * 3600000) return A.week;
+  const r = await eedomus('get', 'action=periph.history&periph_id=' + AG_TODAY + '&start_date=' + encodeURIComponent(agDate(-64) + ' 00:00:00') + '&end_date=' + encodeURIComponent(agDate(1) + ' 00:00:00'));
+  const h = ((r.body && r.body.history) || []).map((x) => ({ t: agType(x[0]), d: String(x[1]) })).filter((x) => x.t).sort((a, b) => (a.d < b.d ? -1 : 1));
+  const cnt = [0, 1, 2, 3, 4, 5, 6].map(() => ({}));
+  for (let i = -63; i <= 0; i++) {
+    const day = agDate(i); if (agFor(day)) continue;
+    let v = null; h.forEach((x) => { if (x.d <= day + ' 00:05:00') v = x.t; });
+    if (v) { const c = cnt[agDow(day)]; c[v] = (c[v] || 0) + 1; }
+  }
+  const week = cnt.map((c) => { let best = null; Object.keys(c).forEach((k) => { if (best === null || c[k] > c[best]) best = k; }); return best ? Number(best) : null; });
+  if (week.some((x) => x)) { A.week = week; A.weekAt = Date.now(); }
+  return A.week || week;
+}
+async function agCur(force) {
+  const A = SD.agenda = SD.agenda || { per: [] };
+  if (!force && A.cur && A.curAt > Date.now() - 60000 && A.cur.day === agDate(0)) return A.cur;
+  const r = await eedomus('get', 'action=periph.caract&periph_id=' + AG_TODAY + ',' + AG_TOMORROW);
+  const b = [].concat(r.body || []), g = (id) => { const x = b.find((y) => String(y.periph_id) === String(id)); return x ? Number(x.last_value) || null : null; };
+  A.cur = { day: agDate(0), today: g(AG_TODAY), tomorrow: g(AG_TOMORROW) }; A.curAt = Date.now();
+  return A.cur;
+}
+async function agWrite(off, type) {
+  const A = SD.agenda;
+  await eedomus('set', 'action=periph.value&periph_id=' + (off ? AG_TOMORROW : AG_TODAY) + '&value=' + type);
+  A.done = A.done || {}; A.done[off + agDate(off)] = { at: Date.now(), n: 1 };
+  A.curAt = 0;
+  A.log = [{ date: localNow(), day: agDate(off), type }].concat(A.log || []).slice(0, 30);
+}
+// minuterie : écrit l'exception du jour et du lendemain, puis vérifie une fois 5 min après ; ensuite on laisse eedomus
+// (un changement fait à la main dans eedomus n'est pas combattu)
+async function agendaWatch() {
+  const A = SD.agenda; if (!A || !(A.per || []).length) return;
+  const p = parisParts(); if (p.hour === '00' && Number(p.minute) < 3) return; // eedomus change la journée à minuit : on passe juste après
+  A.done = A.done || {};
+  const keep = {};
+  for (const off of [0, 1]) {
+    const day = agDate(off), want = agFor(day), k = off + day, d = A.done[k];
+    if (d) keep[k] = d;
+    if (!want || (d && (d.n >= 2 || Date.now() - d.at < 300000))) continue;
+    const c = await agCur(true), v = off ? c.tomorrow : c.today;
+    if (v !== want) await agWrite(off, want);
+    keep[k] = { at: Date.now(), n: (d ? d.n : 0) + 1 };
+  }
+  A.done = keep;
+}
+function agClean(per) {
+  const y = agDate(-1);
+  return (Array.isArray(per) ? per : []).filter((x) => x && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x.from) && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(x.to) && x.from <= x.to && [1, 2, 3].includes(Number(x.type)) && x.to >= y)
+    .slice(-60).map((x) => ({ from: x.from, to: x.to, type: Number(x.type), name: String(x.name || '').slice(0, 40) }));
+}
+async function agReply() {
+  const A = SD.agenda = SD.agenda || { per: [] };
+  let cur = null, week = null;
+  try { cur = await agCur(false); } catch (e) {}
+  try { week = await agWeek(false); } catch (e) {}
+  return reply(200, { ok: true, today: agDate(0), cur, week, per: A.per || [], at: A.setAt || 0, log: (A.log || []).slice(0, 10) });
+}
 // ---------------- Météo (Open-Meteo, modèles Météo-France) ----------------
 // Position : celle de la maison dans Netatmo, arrondie à ~1 km. Cache 10 min ; la minuterie rafraîchit toutes les 15 min.
 function parisParts(d) {
@@ -2391,6 +2459,7 @@ try {
     try { await waterWatch(false); } catch (e) {}
     try { await presenceCheck(false); } catch (e) {}
     try { await returnWatch(); } catch (e) {}
+    try { await agendaWatch(); } catch (e) {}
     try { await boilerWatch(); } catch (e) {}
     try { await meteoWatch(); } catch (e) {}
     try { await secuWatch(); } catch (e) {}
@@ -2457,6 +2526,36 @@ try {
       try { const st = await routeStatus(false), sb = await routeStatus(true); if (st) R.last = st; if (sb) R.lastBack = sb; R.err = null; } catch (e) { R.err = String(e.httpCode || (e.response && e.response.status) || e.message || e).slice(0, 80); }
     }
     return reply(200, { ok: true, configured: !!R.key, from: R.from || null, to: R.to || null, last: R.last || null, lastBack: R.lastBack || null, err: R.err || null, cfg: CFG.route });
+  }
+  // ---- Agenda : journées eedomus (travail / maison / absence) ----
+  if (body.action === 'agenda') return agReply();
+  if (body.action === 'agenda.day') {
+    // aujourd'hui (off 0) ou demain (off 1) : écrit tout de suite dans eedomus et gardé comme exception
+    const off = body.off === 1 ? 1 : 0, type = Number(body.type);
+    if (![1, 2, 3].includes(type)) throw fail(400, 'bad_type');
+    const A = SD.agenda = SD.agenda || { per: [] }, day = agDate(off);
+    let per = agClean(body.per || A.per).filter((x) => !(x.from === day && x.to === day));
+    const week = await agWeek(false).catch(() => null), base = agFor(day, per) || (week && week[agDow(day)]);
+    if (base !== type) per.push({ from: day, to: day, type, name: '' });
+    A.per = per; A.setAt = Date.now();
+    await agWrite(off, type);
+    return agReply();
+  }
+  if (body.action === 'agenda.save') {
+    const A = SD.agenda = SD.agenda || { per: [] };
+    const at = Number(body.at) || Date.now();
+    if (at < (A.setAt || 0)) return agReply(); // une version plus récente est déjà là
+    const old = A.per || [], per = agClean(body.per);
+    A.per = per; A.setAt = Math.min(at, Date.now());
+    // période retirée qui couvrait aujourd'hui ou demain : on remet la journée de la semaine type
+    const week = await agWeek(false).catch(() => null);
+    for (const off of [0, 1]) {
+      const day = agDate(off), was = agFor(day, old), now = agFor(day, per);
+      if (was && !now && week && week[agDow(day)] && week[agDow(day)] !== was) await agWrite(off, week[agDow(day)]);
+      if (now && now !== was) { A.done = A.done || {}; delete A.done[off + day]; }
+    }
+    try { await agendaWatch(); } catch (e) {}
+    return agReply();
   }
   // ---- Gaz réel (relevés GRDF Gazpar, saisis ou importés) : kWh par jour ----
   // ---- Compte GRDF (gaz) : saisi dans l'appli ; le mot de passe n'est jamais renvoyé ----
@@ -2672,7 +2771,7 @@ try {
     }
     // mémorisé pour les journaux : ils ne relisent que les modules qui ont changé
     SD.lastChange = {}; Object.keys(states).forEach((k) => { SD.lastChange[String(k)] = states[k].changed; }); SD.lastChangeAt = Date.now();
-    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip), grdfOk: !!(SD.grdf && SD.grdf.user) });
+    return reply(200, { ok: true, states, names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip), grdfOk: !!(SD.grdf && SD.grdf.user), agAt: (SD.agenda && SD.agenda.setAt) || 0 });
   }
 
   if (body.action === 'set') {

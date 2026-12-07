@@ -1,7 +1,18 @@
 {
-  "version": "2.108.5",
+  "version": "2.109.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.109.0",
+      "date": "2026-12-07",
+      "time": "13:02",
+      "title": "Agenda des journées eedomus",
+      "changes": [
+        "Nouvelle ligne « Journée » dans l'accès rapide : elle montre si aujourd'hui et demain sont des journées de travail, à la maison ou d'absence.",
+        "Dans l'Agenda, tu changes la journée d'aujourd'hui ou de demain : eedomus est mis à jour tout de suite et applique ses règles.",
+        "Tu peux ajouter des périodes (vacances, déplacement) : Maison les envoie à eedomus chaque nuit, la semaine type reste celle d'eedomus."
+      ]
+    },
     {
       "version": "2.108.5",
       "date": "2026-12-07",
@@ -3187,5 +3198,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:45"
+  "time": "13:02"
 }
