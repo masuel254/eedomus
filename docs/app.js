@@ -109,9 +109,9 @@
     var L = null; try { L = JSON.parse(localStorage.getItem('maison-ret') || 'null'); } catch (e) {}
     if (!L) return;
     var P = (j && j.presence) || {};
-    if (P.ret || L.at < Date.now() + 60000 || P.state === 'home' || (j.mode !== 'away' && j.mode !== 'hg')) { if (!P.ret || P.ret.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
+    if (P.ret || (L.mode === 'arr' ? L.arr - 300000 : L.at) < Date.now() + 60000 || P.state === 'home' || (j.mode !== 'away' && j.mode !== 'hg')) { if (!P.ret || P.ret.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
     if (Date.now() - retFix < 20000) return; retFix = Date.now();
-    api({ action: 'nt.return', at: L.at, sched: L.sched, arr: L.arr }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
+    api(Object.assign({}, L, { action: 'nt.return', setAt: undefined, at: Math.max(L.at, Date.now() + 30000) })).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
   }
   function refreshHeating() {
     if (!token) return;
@@ -448,25 +448,35 @@
     return j + ' à ' + hmTxt(d.getHours() * 60 + d.getMinutes());
   }
   function retLeft(at) { var m = Math.max(0, Math.round((at - Date.now()) / 60000)), j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return 'dans ' + (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + (m % 60) + ' min'; }
+  // RET.mode : 'arr' = « J'arrive à » (la maison calcule l'heure de relance) ; 'at' = « Relancer à » (heure fixe)
+  // RET.m : minutes depuis minuit (arrivée en mode 'arr', relance en mode 'at') ; RET.a : arrivée, minutes après la relance (mode 'at')
   function retNew(R) {
-    if (R) { var d = new Date(R.at); return { d: day0(R.at), m: d.getHours() * 60 + d.getMinutes(), sched: R.sched || (NT && NT.scheduleId), a: R.arr ? Math.max(0, Math.round((R.arr - R.at) / 60000)) : 60 }; }
-    var n = new Date(), late = n.getHours() >= 16;
-    return { d: day0(Date.now() + (late ? 86400000 : 0)), m: 17 * 60 + 30, sched: NT && NT.scheduleId, a: 60 };
+    if (R) {
+      var arr = R.mode === 'arr' && R.arr, d = new Date(arr || R.at);
+      return { mode: arr ? 'arr' : 'at', d: day0(arr || R.at), m: d.getHours() * 60 + d.getMinutes(), sched: R.sched || (NT && NT.scheduleId), a: R.arr && !arr ? Math.max(0, Math.round((R.arr - R.at) / 60000)) : 60 };
+    }
+    var late = new Date().getHours() >= 15;
+    return { mode: 'arr', d: day0(Date.now() + (late ? 86400000 : 0)), m: 17 * 60 + 30, sched: NT && NT.scheduleId, a: 60 };
   }
   function retAt() { var d = new Date(RET.d); d.setHours(Math.floor(RET.m / 60), RET.m % 60, 0, 0); return d.getTime(); }
+  function retHm(t) { var d = new Date(t); return hmTxt(d.getHours() * 60 + d.getMinutes()); }
   function retHTML(homeMode) {
     var P = (NT && NT.presence) || {}, R = P.ret;
-    if (R && R.fired) return '<div class="retcard fired"><b>' + icon('flame') + 'Chauffage relancé à ' + hmTxt(new Date(R.fired).getHours() * 60 + new Date(R.fired).getMinutes()) + '</b>' +
-      (P.on ? '<small>Si personne n’est rentré vers ' + retWhen(R.fired + 3 * 3600000) + ', la maison repasse en Absent.</small>' : '') + '</div>';
+    if (R && R.fired) return '<div class="retcard fired"><b>' + icon('flame') + 'Chauffage relancé à ' + retHm(R.fired) + (R.arr ? ' pour ton arrivée à ' + retHm(R.arr) : '') + '</b>' +
+      (P.on ? '<small>Si personne n’est rentré vers ' + retWhen(Math.max(R.fired, R.arr || 0) + 3 * 3600000) + ', la maison repasse en Absent.</small>' : '') + '</div>';
     if (homeMode !== 'away' && homeMode !== 'hg') { RET = null; return ''; }
     if (R && !RET) {
-      var pn = R.name || ((NT.schedules || []).filter(function (x) { return String(x.id) === String(R.sched); })[0] || {}).name || NT.schedule;
+      var pn = R.name || ((NT.schedules || []).filter(function (x) { return String(x.id) === String(R.sched); })[0] || {}).name || NT.schedule, keepTxt = '. Jusque-là, la maison reste en ' + (homeMode === 'hg' ? 'Hors-gel' : 'Absent') + '.';
+      if (R.mode === 'arr') return '<div class="retcard prog"><div class="rc-hd"><span><b>Arrivée ' + esc(retWhen(R.arr, true)) + '</b><small class="mono">relance vers ' + retHm(R.at) + ' · ' + esc(retLeft(R.at)) + '</small></span><span class="pill2 heatp">Auto</span></div>' +
+        '<small>La maison relance le chauffage pour que la pièce soit à ' + fmt(R.target, 1) + '° à ' + retHm(R.arr) + '. Heure recalculée toutes les 2 min' + (R.tNow != null ? ' (pièce ' + fmt(R.tNow, 1) + '°' + (R.outNow != null ? ', dehors ' + fmt(R.outNow, 1) + '°' : '') + ', ' + fmt(R.rate, 1) + '° par heure de chauffe)' : '') + '.</small>' +
+        '<small>Planning « ' + esc(pn || '—') + ' » remis à ce moment' + keepTxt + '</small>' +
+        '<div class="rc-b"><button class="act" data-ret-edit>Modifier</button><button class="act" data-ret-cancel>Annuler</button></div></div>';
       return '<div class="retcard prog"><div class="rc-hd"><span><b>Relance ' + esc(retWhen(R.at, true)) + '</b><small class="mono">' + esc(retLeft(R.at)) + '</small></span><span class="pill2 heatp">Prévu</span></div>' +
         (R.arr ? retEstHTML(R.at, R.arr, R.sched) : '') +
-        '<small>Planning « ' + esc(pn || '—') + ' » remis à ' + esc(hmTxt(new Date(R.at).getHours() * 60 + new Date(R.at).getMinutes())) + '. Jusque-là, la maison reste en ' + (homeMode === 'hg' ? 'Hors-gel' : 'Absent') + '.</small>' +
+        '<small>Planning « ' + esc(pn || '—') + ' » remis à ' + esc(retHm(R.at)) + keepTxt + '</small>' +
         '<div class="rc-b"><button class="act" data-ret-edit>Modifier</button><button class="act" data-ret-cancel>Annuler</button></div></div>';
     }
-    if (!RET) return '<button class="retopen" data-ret-edit>' + icon('flame') + '<span><b>Relancer le chauffage plus tard</b><small>Choisis le jour et l’heure : la maison sera chaude à ton arrivée</small></span><span class="val">›</span></button>';
+    if (!RET) return '<button class="retopen" data-ret-edit>' + icon('flame') + '<span><b>Prévoir mon retour</b><small>Dis à quelle heure tu arrives : la maison sera chaude</small></span><span class="val">›</span></button>';
     var t0 = day0(Date.now()), days = [0, 1, 2].map(function (k) {
       var dt = t0 + k * 86400000, d = new Date(dt + 43200000);
       return '<button class="' + (RET.d === day0(dt + 43200000) ? 'on' : '') + '" data-ret-day="' + k + '">' + (k === 0 ? 'Auj.' : k === 1 ? 'Demain' : JOURS[d.getDay()].replace('.', '').replace(/^./, function (c) { return c.toUpperCase(); }) + '.') + '<small>' + (k === 2 ? d.getDate() + ' ' + d.toLocaleDateString('fr-FR', { month: 'short' }) : JOURS[d.getDay()] + ' ' + d.getDate()) + '</small></button>';
@@ -474,33 +484,49 @@
     var other = RET.d > t0 + 2.5 * 86400000, od = new Date(RET.d + 43200000);
     days += '<label class="' + (other ? 'on' : '') + '">' + (other ? JOURS[od.getDay()] + ' ' + od.getDate() : 'Autre…') + '<small>' + (other ? od.toLocaleDateString('fr-FR', { month: 'short' }) : 'calendrier') + '</small><input type="date" id="ret-date" min="' + new Date(t0 + 43200000).toISOString().slice(0, 10) + '"></label>';
     var plans = (NT.schedules || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(RET.sched) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
-    var at = retAt(), past = at < Date.now() + 60000;
-    return '<div class="retcard edit"><div class="rc-hd"><span><b>' + icon('flame') + 'Relancer le chauffage</b><small>Le planning revient tout seul au jour et à l’heure choisis.</small></span><button class="rc-x" data-ret-close aria-label="Fermer">×</button></div>' +
+    var at = retAt(), arrM = RET.mode === 'arr', past = at < Date.now() + (arrM ? 300000 : 60000);
+    var h = '<div class="retcard edit"><div class="rc-hd"><span><b>' + icon('flame') + 'Prévoir mon retour</b><small>' + (arrM ? 'La maison calcule seule quand relancer le chauffage, d’après la pièce et la température dehors.' : 'Le planning revient au jour et à l’heure choisis.') + '</small></span><button class="rc-x" data-ret-close aria-label="Fermer">×</button></div>' +
+      '<div class="rc-mode"><button class="' + (arrM ? 'on' : '') + '" data-ret-mode="arr">J’arrive à</button><button class="' + (!arrM ? 'on' : '') + '" data-ret-mode="at">Relancer à</button></div>' +
       '<div class="rc-lbl">Jour</div><div class="rc-days">' + days + '</div>' +
-      '<div class="rc-lbl">Heure</div><div class="rc-time"><button data-ret-step="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt(RET.m) + '</b><button data-ret-step="15" aria-label="15 min plus tard">+</button></div>' +
-      '<div class="rc-lbl">J’arrive à</div><div class="rc-time sm"><button data-ret-arr="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt((RET.m + RET.a) % 1440) + '</b><button data-ret-arr="15" aria-label="15 min plus tard">+</button></div>' +
-      retEstHTML(at, at + RET.a * 60000, RET.sched) +
-      '<div class="rc-lbl">Planning remis</div><select id="ret-plan" class="rc-sel">' + plans + '</select>' +
-      (past ? '<p class="rc-warn">Cette heure est déjà passée : choisis plus tard.</p>' : '') +
-      '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>Programmer · ' + esc(retWhen(at, true)) + '</button></div>';
+      '<div class="rc-lbl">' + (arrM ? 'J’arrive à' : 'Relancer le chauffage à') + '</div><div class="rc-time"><button data-ret-step="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt(RET.m) + '</b><button data-ret-step="15" aria-label="15 min plus tard">+</button></div>';
+    if (arrM) h += retAutoHTML(at, RET.sched);
+    else h += '<div class="rc-lbl">J’arrive à</div><div class="rc-time sm"><button data-ret-arr="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt((RET.m + RET.a) % 1440) + '</b><button data-ret-arr="15" aria-label="15 min plus tard">+</button></div>' + retEstHTML(at, at + RET.a * 60000, RET.sched);
+    return h + '<div class="rc-lbl">Planning remis</div><select id="ret-plan" class="rc-sel">' + plans + '</select>' +
+      (past ? '<p class="rc-warn">Cette heure est déjà passée ou trop proche : choisis plus tard.</p>' : '') +
+      '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>' + (arrM ? 'Prévoir mon arrivée · ' : 'Programmer · ') + esc(retWhen(at, true)) + '</button></div>';
   }
-  // ---------- Estimation de la température à l'arrivée ----------
-  // Vitesse de chauffe et de refroidissement de la pièce, mesurées sur ses 7 derniers jours (une mesure par demi-heure, gardées sur l'iPhone)
+  // ---------- Vitesse de chauffe de la pièce, selon la température dehors ----------
+  // 7 derniers jours (une mesure par demi-heure, gardés sur l'iPhone) + température dehors aux mêmes heures.
+  // Montée : chaudière en route et pièce à plus de 0,4° sous sa consigne. Refroidissement : pas de chauffe, pièce au-dessus de sa consigne.
+  // Vitesse = a + b × température dehors (droite ajustée sur les montées ; plus il fait froid dehors, plus la montée est lente).
   var retHlAsk = {};
   function heatRates(room) {
     var c = hlCache(room), rows = c ? c.rows : null;
     if ((!c || Date.now() - c.at > 6 * 3600000) && !retHlAsk[room]) { retHlAsk[room] = 1; hlRefresh(room).then(function () { if (TAB === 'climate' && !busy()) render(); }); }
     if (!rows || rows.length < 10) return null;
-    var up = 0, upT = 0, dn = 0, dnT = 0;
+    var outs = outsGet(rows[0][0], rows[rows.length - 1][0], function () { if (TAB === 'climate' && !busy()) render(); });
+    var outAt = function (t) { var best = null, bd = 5400; outs.forEach(function (p) { var dd = Math.abs(p[0] - t); if (dd < bd) { bd = dd; best = p[1]; } }); return best; };
+    var up = 0, upT = 0, dn = 0, dnT = 0, S = [];
     for (var i = 1; i < rows.length; i++) {
       var a = rows[i - 1], b = rows[i], dt = b[0] - a[0];
       if (dt <= 0 || dt > 2400 || a[1] == null || b[1] == null || a[2] == null) continue;
-      if (a[3] >= 50 && a[1] < a[2] - 0.4) { up += b[1] - a[1]; upT += dt; } // montée en température : chaudière en route, pièce loin de sa consigne
-      else if (!a[3] && a[1] > a[2] + 0.3) { dn += a[1] - b[1]; dnT += dt; } // refroidissement : pas de chauffe, pièce au-dessus de sa consigne
+      if (a[3] >= 50 && a[1] < a[2] - 0.4) { up += b[1] - a[1]; upT += dt; var o = outAt(a[0] + dt / 2); if (o != null) S.push([o, (b[1] - a[1]) / dt * 3600, dt]); }
+      else if (!a[3] && a[1] > a[2] + 0.3) { dn += a[1] - b[1]; dnT += dt; }
     }
-    var r = { up: upT >= 5400 ? Math.max(0.2, up / upT * 3600) : null, down: dnT >= 7200 ? Math.max(0, dn / dnT * 3600) : null, hours: Math.round(upT / 3600 * 10) / 10 };
-    return r.up ? r : null;
+    if (upT < 5400) return null;
+    var mean = Math.max(0.2, up / upT * 3600), r = { up: mean, a: mean, b: 0, down: dnT >= 7200 ? Math.max(0, dn / dnT * 3600) : null, hours: Math.round(upT / 3600 * 10) / 10, n: S.length };
+    if (S.length >= 6) {
+      var W = 0, mx = 0, my = 0, lo = 99, hi = -99; S.forEach(function (x) { W += x[2]; mx += x[0] * x[2]; my += x[1] * x[2]; lo = Math.min(lo, x[0]); hi = Math.max(hi, x[0]); });
+      mx /= W; my /= W;
+      if (hi - lo >= 3) {
+        var sxy = 0, sxx = 0; S.forEach(function (x) { sxy += (x[0] - mx) * (x[1] - my) * x[2]; sxx += (x[0] - mx) * (x[0] - mx) * x[2]; });
+        var bb = sxx ? Math.max(0, Math.min(0.12, sxy / sxx)) : 0; r.b = bb; r.a = my - bb * mx; r.lo = lo; r.hi = hi;
+      }
+    }
+    return r;
   }
+  function rateAt(k, out) { return Math.max(0.3, out == null ? k.up : k.a + k.b * out); }
+  function outNow() { return METEO && METEO.now && METEO.now.t != null ? METEO.now.t : null; }
   // consigne de la pièce dans un planning à un instant donné (plages de la semaine, minutes depuis lundi 0h)
   function planSpAt(schedId, roomId, t) {
     var sp = PLANS && PLANS.schedules.filter(function (x) { return String(x.id) === String(schedId); })[0];
@@ -511,33 +537,59 @@
     var z = sp.zones.filter(function (z0) { return String(z0.id) === String(cur.z); })[0], rr = z && (z.rooms || []).filter(function (x) { return String(x.id) === String(roomId); })[0];
     return rr && rr.t != null ? rr.t : null;
   }
+  // température de la pièce à un moment futur, sans chauffage (elle refroidit jusqu'à la température Absent / Hors-gel)
+  function retStartTemp(rm, k, t) {
+    var cp = curPlan(), floor = NT.mode === 'hg' ? (cp ? cp.hg : 12) : (cp ? cp.away : 16), h0 = Math.max(0, (t - Date.now()) / 3600000);
+    return Math.max(Math.min(rm.temp, floor), rm.temp - (k.down || 0.3) * h0);
+  }
   function retEstimate(relance, arrive, sched) {
     var rm = ntCurrentRoom(); if (!rm || rm.temp == null) return null;
     var k = heatRates(rm.id); if (!k) return { room: rm, wait: true };
-    var cp = curPlan(), floor = NT.mode === 'hg' ? (cp ? cp.hg : 12) : (cp ? cp.away : 16);
-    var h0 = Math.max(0, (relance - Date.now()) / 3600000);
-    var start = Math.max(Math.min(rm.temp, floor), rm.temp - (k.down || 0.3) * h0); // la pièce refroidit jusqu'à la température Absent
+    var start = retStartTemp(rm, k, relance), rate = rateAt(k, outNow());
     var target = planSpAt(sched, rm.id, arrive); if (target == null) target = 21;
-    var hh = Math.max(0, (arrive - relance) / 3600000), est = Math.min(Math.max(start, target), start + k.up * hh);
-    var need = target > start ? (target - start) / k.up : 0; // heures de chauffe pour atteindre la consigne
-    return { room: rm, start: start, target: target, est: est, rate: k.up, need: need, hours: k.hours };
+    var hh = Math.max(0, (arrive - relance) / 3600000), est = Math.min(Math.max(start, target), start + rate * hh);
+    var need = target > start ? (target - start) / rate : 0;
+    return { room: rm, start: start, target: target, est: est, rate: rate, need: need, hours: k.hours };
+  }
+  // mode « J'arrive à » : heure de relance calculée (même calcul que la maison : 10 % et 10 min de marge)
+  function retAuto(arrive, sched) {
+    var rm = ntCurrentRoom(); if (!rm || rm.temp == null) return null;
+    var k = heatRates(rm.id); if (!k) return { room: rm, wait: true };
+    var out = outNow(), rate = rateAt(k, out), target = planSpAt(sched, rm.id, arrive); if (target == null) target = 21;
+    var rel = arrive, start = rm.temp;
+    for (var i = 0; i < 3; i++) { start = retStartTemp(rm, k, rel); rel = arrive - (Math.max(0, target - start) / rate * 1.1 + 0.17) * 3600000; }
+    rel = Math.max(rel, arrive - 6 * 3600000);
+    return { room: rm, k: k, out: out, rate: rate, target: target, start: start, rel: rel, need: (arrive - rel) / 60000 };
+  }
+  function retAutoHTML(arrive, sched) {
+    var A = retAuto(arrive, sched); if (!A) return '';
+    if (A.wait) return '<div class="rc-est"><small>Calcul de la vitesse de chauffe du ' + esc(A.room.name) + '…</small></div>';
+    var now = A.rel <= Date.now(), m = Math.round(A.need), dur = Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
+    var dep = A.k.b > 0.005 ? ' Par 0° dehors : ' + fmt(Math.max(0.3, A.k.a), 1) + '°/h ; par 10° : ' + fmt(Math.max(0.3, A.k.a + A.k.b * 10), 1) + '°/h.' : '';
+    return '<div class="rc-est ok"><div class="rc-e1"><span>Relance calculée</span><b>' + (now ? 'tout de suite' : '≈ ' + retHm(A.rel)) + '</b></div>' +
+      '<small>Pour avoir ' + fmt(A.target, 1) + '° dans le ' + esc(A.room.name) + ' à ' + retHm(arrive) + ' : environ ' + dur + ' de chauffe, en partant de ' + fmt(A.start, 1) + '°' + (A.out != null ? ' avec ' + fmt(A.out, 1) + '° dehors' : '') + ' (' + fmt(A.rate, 1) + '° par heure).</small>' +
+      '<small>Mesuré sur ' + fmt(A.k.hours, 1) + ' h de chauffe ces 7 derniers jours.' + dep + ' La maison recalcule l’heure toutes les 2 min, avec la température réelle de la pièce et dehors.</small></div>';
   }
   function retEstHTML(relance, arrive, sched) {
     var E = retEstimate(relance, arrive, sched); if (!E) return '';
     if (E.wait) return '<div class="rc-est"><small>Calcul de la vitesse de chauffe du ' + esc(E.room.name) + '…</small></div>';
-    var ok = E.est >= E.target - 0.2, adv = arrive - Math.ceil(E.need * 4) / 4 * 3600000;
-    var adv2 = new Date(adv);
-    return '<div class="rc-est' + (ok ? ' ok' : '') + '"><div class="rc-e1"><span>À ton arrivée, ' + esc(hmTxt(new Date(arrive).getHours() * 60 + new Date(arrive).getMinutes())) + '</span><b>≈ ' + fmt(E.est, 1) + '°</b></div>' +
+    var ok = E.est >= E.target - 0.2, adv2 = new Date(arrive - Math.ceil(E.need * 4) / 4 * 3600000);
+    return '<div class="rc-est' + (ok ? ' ok' : '') + '"><div class="rc-e1"><span>À ton arrivée, ' + esc(retHm(arrive)) + '</span><b>≈ ' + fmt(E.est, 1) + '°</b></div>' +
       '<small>' + esc(E.room.name) + ' : ' + fmt(E.start, 1) + '° au départ du chauffage, consigne ' + fmt(E.target, 1) + '°. Ta maison gagne environ ' + fmt(E.rate, 1) + '° par heure de chauffe (mesuré sur tes 7 derniers jours).</small>' +
-      (ok ? '' : '<small class="rc-adv">Pour avoir ' + fmt(E.target, 1) + '° en arrivant, relance vers <b>' + hmTxt(adv2.getHours() * 60 + Math.floor(adv2.getMinutes() / 15) * 15) + '</b>.</small>') + '</div>';
+      (ok ? '' : '<small class="rc-adv">Pour avoir ' + fmt(E.target, 1) + '° en arrivant, relance vers <b>' + hmTxt(adv2.getHours() * 60 + Math.floor(adv2.getMinutes() / 15) * 15) + '</b>, ou choisis « J’arrive à ».</small>') + '</div>';
   }
   function retSave() {
-    var at = retAt(); if (at < Date.now() + 60000 || retBusy) return;
+    var at = retAt(), arrM = RET.mode === 'arr'; if (at < Date.now() + (arrM ? 300000 : 60000) || retBusy) return;
+    var body = { action: 'nt.return', sched: RET.sched };
+    if (arrM) {
+      var A = retAuto(at, RET.sched); if (!A || A.wait) return toast('Calcul de la vitesse de chauffe en cours, réessaie dans quelques secondes', true);
+      body.mode = 'arr'; body.arr = at; body.at = Math.max(Date.now() + 30000, Math.round(A.rel)); body.room = A.room.id; body.target = A.target; body.a = Math.round(A.k.a * 1000) / 1000; body.b = Math.round(A.k.b * 1000) / 1000; body.out0 = A.out != null ? A.out : 5;
+    } else { body.at = at; body.arr = at + RET.a * 60000; }
     retBusy = true; render();
-    api({ action: 'nt.return', at: at, sched: RET.sched, arr: at + RET.a * 60000 }).then(function (j) {
+    api(body).then(function (j) {
       NT = j; RET = null; retBusy = false;
-      try { localStorage.setItem('maison-ret', JSON.stringify({ at: at, arr: at + RET.a * 60000, sched: j.presence && j.presence.ret && j.presence.ret.sched, setAt: Date.now() })); } catch (e) {}
-      render(); toast('Relance programmée ' + retWhen(at));
+      try { localStorage.setItem('maison-ret', JSON.stringify(Object.assign({}, body, { action: undefined, setAt: Date.now() }))); } catch (e) {}
+      render(); toast(arrM ? 'Arrivée prévue ' + retWhen(body.arr) : 'Relance programmée ' + retWhen(at));
     }).catch(function () { retBusy = false; render(); toast('Pas enregistré, réessaie', true); });
   }
   // Planning Netatmo en cours (« Défaut · jusqu'à 18:00 ») et choix du planning
@@ -4525,6 +4577,7 @@
     if (e.target.closest('[data-mtsave]')) return modeTempsSave();
     if (e.target.closest('[data-ret-edit]')) { RET = retNew(NT && NT.presence && NT.presence.ret); return render(); }
     if (e.target.closest('[data-ret-close]')) { RET = null; return render(); }
+    if ((b = e.target.closest('[data-ret-mode]')) && RET && RET.mode !== b.dataset.retMode) { RET.mode = b.dataset.retMode; RET.m = RET.mode === 'arr' ? (RET.m + RET.a) % 1440 : (RET.m - 60 + 1440) % 1440; return render(); }
     if ((b = e.target.closest('[data-ret-day]')) && RET) { RET.d = day0(day0(Date.now()) + (+b.dataset.retDay) * 86400000 + 43200000); return render(); }
     if ((b = e.target.closest('[data-ret-step]')) && RET) { RET.m = (RET.m + (+b.dataset.retStep) + 1440) % 1440; return render(); }
     if ((b = e.target.closest('[data-ret-arr]')) && RET) { RET.a = Math.max(0, Math.min(12 * 60, RET.a + (+b.dataset.retArr))); return render(); }

@@ -661,6 +661,19 @@ function presenceOut() { const P = SD.presence || {}; return { on: !!P.on, setAt
 async function returnWatch() {
   const P = SD.presence; const R = P && P.ret; if (!R || !CFG.nt) return;
   const now = Date.now(), hm = (ms) => { const q = parisParts(new Date(ms)); return q.hour + 'h' + q.minute; };
+  // « J'arrive à » : heure de relance recalculée toutes les 2 min d'après la pièce et la température dehors
+  // durée de chauffe = (consigne − température de la pièce) ÷ vitesse de chauffe ; vitesse = a + b × température dehors (mesurée sur la maison)
+  if (R.mode === 'arr' && !R.fired && !(R.chkAt > now - 115000)) {
+    R.chkAt = now;
+    const D = SD.ntHeat && SD.ntHeat.data, rm = D && (D.rooms || []).find((x) => String(x.id) === String(R.room));
+    let out = null; try { const M = await meteo(false); out = M && M.now && M.now.t != null ? Number(M.now.t) : null; } catch (e) {}
+    if (rm && rm.temp != null) {
+      const rate = Math.max(0.3, R.a + R.b * (out == null ? R.out0 : out));
+      const need = Math.max(0, R.target - rm.temp) / rate * 1.1 + 0.17; // 10 % et 10 min de marge (démarrage de la chaudière)
+      R.at = Math.round(Math.max(R.arr - 6 * 3600000, R.arr - need * 3600000));
+      R.tNow = rm.temp; R.outNow = out; R.rate = Math.round(rate * 100) / 100; R.need = Math.round(need * 60);
+    }
+  }
   if (!R.fired && now >= R.at) {
     if (now - R.at > 6 * 3600000) { P.ret = null; return; } // serveur arrêté trop longtemps : on ne relance pas des heures après
     R.fired = now; // noté avant d'appeler Netatmo : jamais deux relances
@@ -676,7 +689,7 @@ async function returnWatch() {
     await pushNotify({ tag: 'heatret', title: 'Chauffage relancé', body: 'Planning « ' + nm + ' » remis à ' + hm(now) + ' comme prévu.' });
     return;
   }
-  if (R.fired && now - R.fired > 3 * 3600000) {
+  if (R.fired && now - Math.max(R.fired, R.arr || 0) > 3 * 3600000) {
     const away = P.on && P.state === 'away';
     P.ret = null;
     if (!away) return;
@@ -2350,6 +2363,12 @@ async function netatmo(b) {
     const sc = b.sched && H.heat && H.heat.schedules.find((x) => String(x.id) === String(b.sched));
     const arr = Number(b.arr);
     SD.presence.ret = { at: Math.round(at), arr: isFinite(arr) && arr >= at && arr < at + 86400000 ? Math.round(arr) : null, sched: sc ? String(sc.id) : null, name: sc ? sc.name : null, setAt: Date.now() };
+    if (b.mode === 'arr' && SD.presence.ret.arr) {
+      const n = (v, lo, hi, d) => { v = Number(v); return isFinite(v) && v >= lo && v <= hi ? v : d; };
+      const R = SD.presence.ret;
+      R.mode = 'arr'; R.room = String(b.room || ''); R.target = n(b.target, 7, 30, 20); R.a = n(b.a, 0.1, 6, 1); R.b = n(b.b, -0.2, 0.3, 0); R.out0 = n(b.out0, -30, 40, 5);
+      R.chkAt = 0; await returnWatch(); // heure de relance calculée tout de suite (sans relancer si ce n'est pas l'heure)
+    }
     return ntHeating(true);
   }
   if (b.action === 'nt.mode') {

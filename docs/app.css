@@ -1616,3 +1616,8 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .hero .rc-est small{font-size:12px;margin-top:5px}
 .hero .rc-est .rc-adv{color:var(--amber)}
 .hero .rc-est .rc-adv b{display:inline;font:800 12.5px var(--f-ui);color:var(--amber)}
+.rc-mode{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:12px;padding:3px;border-radius:12px;background:var(--s3);border:1px solid var(--ln)}
+.rc-mode button{padding:8px 0;border-radius:9px;font:700 13px var(--f-ui);color:var(--mu)}
+.rc-mode button.on{background:var(--tx);color:#0C0E11}
+.hero .rc-est small+small{margin-top:4px}
+.hero .rc-mode button{display:block;width:100%;text-align:center}
