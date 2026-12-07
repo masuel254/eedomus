@@ -423,6 +423,14 @@
         "group": "zones"
       },
       {
+        "id": 3532306,
+        "name": "Quelqu'un dort dans la chambre d'amis",
+        "sub": "Le couloir ne déclenche plus l'alarme, les volets de la chambre ne s'ouvrent pas le matin",
+        "type": "yesno",
+        "icon": "home",
+        "group": "zones"
+      },
+      {
         "id": 3009045,
         "name": "Salon",
         "type": "motion",

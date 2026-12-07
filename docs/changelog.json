@@ -1,7 +1,17 @@
 {
-  "version": "2.119.2",
+  "version": "2.120.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.120.0",
+      "date": "2026-12-07",
+      "time": "17:16",
+      "title": "Alarme : chambre d'amis",
+      "changes": [
+        "Nouveau bouton dans Alarme : « Quelqu'un dort dans la chambre d'amis ».",
+        "Quand il est sur Oui, le détecteur du couloir ne déclenche plus l'alarme : votre ami peut aller aux toilettes la nuit."
+      ]
+    },
     {
       "version": "2.119.2",
       "date": "2026-12-07",
@@ -3419,5 +3429,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:08"
+  "time": "17:16"
 }
