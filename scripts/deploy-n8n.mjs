@@ -758,8 +758,12 @@ async function ewNames() {
   const E = SD.eedweb;
   if (E.names && E.namesAt > Date.now() - 3600000) return E.names;
   const r = await eedomus('get', 'action=periph.list');
-  const n = {}; [].concat(r.body || []).forEach((p) => { n[p.periph_id] = String(p.name || '').replace(/[ ]+/g, ' ').trim(); });
-  E.names = n; E.namesAt = Date.now();
+  const n = {}, all = [];
+  [].concat(r.body || []).forEach((p) => {
+    const nm = String(p.name || '').replace(/[ ]+/g, ' ').trim(); n[p.periph_id] = nm;
+    all.push({ id: Number(p.periph_id), n: nm, r: String(p.room_name || ''), u: String(p.usage_name || ''), vt: String(p.value_type || ''), un: String(p.unit || '') });
+  });
+  E.names = n; E.periphs = all; E.namesAt = Date.now();
   return n;
 }
 async function ewValues(ids) {
@@ -778,12 +782,105 @@ async function ewRule(id) {
   const V = await ewValues(ids.filter((x, i) => ids.indexOf(x) === i));
   const vt = (pid, v) => { const m = V[pid] || {}; return m[v] !== undefined ? m[v] : null; };
   return {
-    id: Number(id), name: ewStr(t, 'name'), active: ewStr(t, 'active') === '1', retrigger: Number(ewStr(t, 'retrigger_delay')) || 0, last: ewStr(t, 'last_exec'),
+    id: Number(id), type: ewStr(t, 'rule_type_id'), group: ewGroupOf(t), name: ewStr(t, 'name'), active: ewStr(t, 'active') === '1', retrigger: Number(ewStr(t, 'retrigger_delay')) || 0, last: ewStr(t, 'last_exec'),
     notif: !!(ewStr(t, 'push_to') || ewStr(t, 'sms_to') || ewStr(t, 'mail_to')),
-    cron: cron.filter((c) => !(String(c.hour) === '-1' && String(c.minute) === '-1' && String(c.day_of_week) === '-1')).map((c) => ({ d: Number(c.day_of_week), h: Number(c.hour), m: Number(c.minute) })),
-    crit: crit.map((c) => ({ p: Number(c.controller_module_id), pn: names[c.controller_module_id] || ('appareil ' + c.controller_module_id), op: c.criteria, t: c.target, tt: vt(String(c.controller_module_id), c.target), k: c.type || 'e', o: c.operation || 'AND' })),
+    cron: (ewStr(t, 'cron') === '1' ? cron : []).map((c) => ({ d: Number(c.day_of_week), h: Number(c.hour), m: Number(c.minute) })),
+    crit: crit.map((c) => ({ p: Number(c.controller_module_id), pn: names[c.controller_module_id] || ('appareil ' + c.controller_module_id), op: c.criteria, t: c.target, tt: vt(String(c.controller_module_id), c.target), k: c.type || 'e', o: c.operation || 'AND', vt: c.value_type || 'list' })),
     act: act.map((a) => ({ p: Number(a.controller_module_id), pn: names[a.controller_module_id] || ('appareil ' + a.controller_module_id), v: a.action, vt: /^macro/.test(String(a.action)) ? null : vt(String(a.controller_module_id), a.action), macro: /^macro/.test(String(a.action)) })),
   };
+}
+function ewGroupOf(t) { const m = t.match(/"controller_rule_group_id"[ ]*:[ ]*"?([0-9]+)/); return m ? Number(m[1]) : 0; }
+// groupes de règles (liste du site, gardée 1 h)
+function ewGroups(t) {
+  const i = t.indexOf('controller_rule_group:'); if (i < 0) return null;
+  const j = t.indexOf('[', i); let d = 0, e = j;
+  for (; e < t.length; e++) { const ch = t.charAt(e); if (ch === '[') d++; else if (ch === ']') { d--; if (!d) break; } }
+  try { return JSON.parse(t.slice(j, e + 1)).map((g) => ({ id: Number(g[0]), n: String(g[1]) })); } catch (x) { return null; }
+}
+// formulaire d'enregistrement : même format que le bouton Enregistrer du site (vérifié champ par champ)
+function ewSelParse(t) {
+  const g = (k) => ewStr(t, k);
+  return { id: g('rule_id'), type: g('rule_type_id'), web: g('alert_web') === '1', audio: g('alert_audio') === '1', camera: g('mail_camera') === '1',
+    to: { mail: g('mail_to'), sms: g('sms_to'), voice: g('voice_to'), push: g('push_to') }, subject: g('mail_subject'), body: g('mail_body') };
+}
+function ewFormBody(S, R) {
+  const bq = String.fromCharCode(96), F = [];
+  const add = (k, v) => F.push(encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : String(v)));
+  add('name', R.name); add('rule_id', S.id || '-1');
+  if (R.active) add('active', 'on');
+  add('controller_rule_group_id', R.group); add('retrigger_delay', R.retrigger);
+  if (R.cron.length) { add('prog_cron-checkbox', 'on'); R.cron.forEach((c, i) => { add('day_of_week[' + i + ']', c.d); add('hour[' + i + ']', c.h); add('minute[' + i + ']', c.m); }); }
+  if (R.crit.length) {
+    add('prog_criteria_-checkbox', 'on');
+    R.crit.forEach((c, i) => {
+      add('operation[' + i + ']', i && c.o === 'OR' ? 'OR' : 'AND'); add('criteria_offset[' + i + ']', ''); add('criteria_controller_module_id[' + i + ']', c.p);
+      add('type[' + i + ']', c.k); add('criteria[' + i + ']', c.op);
+      if (c.vt === 'list') { add('target_v[' + i + ']', c.t); add('filter_source_id[' + i + ']', 0); } else add('target[' + i + ']', c.t);
+      add('criteria_order_by[' + i + ']', i);
+    });
+  }
+  if (R.act.length) { add('prog_action_-checkbox', 'on'); R.act.forEach((a, i) => { add('action_offset[' + i + ']', ''); add('action_controller_module_id[' + i + ']', a.p); add('action[' + i + ']', a.v); add('action_order_by[' + i + ']', i); }); }
+  const T = S.to || {};
+  if (T.mail || T.sms || T.voice || T.push) {
+    add('alert_notif-checkbox', 'on');
+    if (S.web) add('alert_web', 'on');
+    ['mail', 'sms', 'voice', 'push'].forEach((k) => String(T[k] || '').split(/[,;]/).filter(Boolean).forEach((u) => add(k + '_to[' + bq + u + bq + ']', 'on')));
+    if (S.audio) add('alert_audio', 'on');
+    if (S.camera) add('mail_camera', 'on');
+    add('mail_subject', S.subject); add('mail_body', S.body);
+  }
+  return F.join('&');
+}
+// enregistre une règle (modifiée ou nouvelle) après vérification de chaque champ
+const EW_OPS = ['==', '!=', '>', '<', '>=', '<='], EW_TYPES = ['e', 'u', 'd', 'c', 'i'], EW_RETRIG = ['0', '5', '30', '60', '300', '600', '1800', '3600', '7200', '43200', '86400', '604800', '2592000', '15768000', '-1'];
+async function ewSave(b) {
+  const E = SD.eedweb; if (!E || !E.user) throw fail(400, 'no_account');
+  await ewNames();
+  const P = {}; (E.periphs || []).forEach((p) => { P[p.id] = p; });
+  const id = Math.round(Number(b.id) || 0);
+  let S = { id: '-1', to: {} }, old = { act: [] };
+  if (id > 0) {
+    const t = await ewGet('rules_select.php?rule_id=' + id);
+    S = ewSelParse(t);
+    if (String(S.id) !== String(id)) throw fail(404, 'rule_not_found');
+    if (S.type !== '1') throw fail(403, 'rule_menu', 'règle de menu : à modifier dans eedomus');
+    old = { act: ewArr(t, 'action_list') };
+  }
+  const str = (v, n) => String(v == null ? '' : v).replace(/[ ]+/g, ' ').trim().slice(0, n);
+  const name = str(b.name, 80); if (!name) throw fail(400, 'bad_name');
+  const retrigger = EW_RETRIG.includes(String(b.retrigger)) ? String(b.retrigger) : '0';
+  const okP = (p) => { p = Math.round(Number(p) || 0); if (!P[p]) throw fail(400, 'bad_periph', String(p)); return p; };
+  const cron = [].concat(b.cron || []).slice(0, 30).map((c) => {
+    const d = Math.round(Number(c.d)), h = Math.round(Number(c.h)), m = Math.round(Number(c.m));
+    if (!(d >= -1 && d <= 7 && h >= -1 && h <= 23 && m >= -1 && m <= 59)) throw fail(400, 'bad_cron');
+    return { d, h, m };
+  });
+  const crit = [].concat(b.crit || []).slice(0, 30).map((c) => {
+    const p = okP(c.p);
+    if (!EW_OPS.includes(c.op) || !EW_TYPES.includes(c.k)) throw fail(400, 'bad_crit');
+    return { p, op: c.op, k: c.k, o: c.o === 'OR' ? 'OR' : 'AND', t: str(c.t, 60), vt: P[p].vt === 'list' ? 'list' : P[p].vt || 'float' };
+  });
+  const act = [].concat(b.act || []).slice(0, 30).map((a) => {
+    const p = okP(a.p), v = str(a.v, 60);
+    // une macro ne peut être que gardée telle quelle (elle se règle dans eedomus)
+    if (/^macro/.test(v) && !old.act.some((x) => String(x.controller_module_id) === String(p) && String(x.action) === v)) throw fail(400, 'bad_macro');
+    return { p, v };
+  });
+  if (!act.length) throw fail(400, 'no_action');
+  const group = Math.round(Number(b.group) || 0);
+  const form = ewFormBody(S, { name, active: b.active !== false, retrigger, group, cron, crit, act });
+  let r = null;
+  for (let i = 0; i < 2; i++) {
+    const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
+    r = await ewHttp(jar, 'POST', 'rule_save.php', form);
+    if (r.status === 200 && /"success"[ ]*:[ ]*true/.test(r.text)) break;
+    E.jar = null;
+    if (r.status === 200 && /"success"[ ]*:[ ]*false/.test(r.text)) { const m = r.text.match(/"msg"[ ]*:[ ]*"([^"]*)"/); throw fail(400, 'save_refused', m ? m[1].replace(/<[^>]*>/g, '').slice(0, 160) : ''); }
+  }
+  const m = r && r.text.match(/rule_id"?[ ]*:[ ]*"?([0-9]+)/);
+  if (!m) throw fail(502, 'save_failed');
+  E.listAt = 0;
+  return Number(m[1]);
 }
 async function ewToggle(ids, want) {
   const list = await ewList(true), todo = [];
@@ -2678,6 +2775,24 @@ try {
     const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 100);
     const r = await ewToggle(ids, !!body.active);
     return reply(200, { ok: true, changed: r.changed, list: r.list, at: SD.eedweb.listAt });
+  }
+  if (body.action === 'eedweb.periphs') {
+    // appareils pour l'éditeur de règles (nom, pièce, type de valeur) et groupes de règles
+    await ewNames();
+    const E = SD.eedweb;
+    if (!E.groups || !(E.groupsAt > Date.now() - 3600000)) { const g = ewGroups(await ewGet('rules_select.php?rule_id=-1')); if (g) { E.groups = g; E.groupsAt = Date.now(); } }
+    return reply(200, { ok: true, periphs: E.periphs || [], groups: E.groups || [] });
+  }
+  if (body.action === 'eedweb.values') {
+    const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 20);
+    const V = await ewValues(ids.map(String)), out = {};
+    ids.forEach((i) => { out[i] = V[i] || {}; });
+    return reply(200, { ok: true, values: out });
+  }
+  if (body.action === 'eedweb.save') {
+    const id = await ewSave(body.rule || {});
+    let list = null; try { list = await ewList(true); } catch (e) {}
+    return reply(200, { ok: true, id, rule: await ewRule(id), list, at: SD.eedweb.listAt });
   }
   if (body.action === 'eedweb.delete') {
     const ids = [].concat(body.ids || []).map((x) => Math.round(Number(x) || 0)).filter((x) => x > 0).slice(0, 100);

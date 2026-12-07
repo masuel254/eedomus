@@ -1,7 +1,19 @@
 {
-  "version": "2.112.2",
+  "version": "2.113.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.113.0",
+      "date": "2026-12-07",
+      "time": "14:53",
+      "title": "Modifier et créer des règles",
+      "changes": [
+        "Règles eedomus : bouton « Modifier cette règle » pour changer heures, conditions, valeurs et actions, avec une aide à chaque étape.",
+        "Bouton « + Nouvelle règle » : QUAND, SI, ALORS, en choisissant les appareils dans une liste.",
+        "Avant d'enregistrer, Maison affiche la règle en français et demande une confirmation.",
+        "Une règle désactivée peut être supprimée depuis Maison."
+      ]
+    },
     {
       "version": "2.112.2",
       "date": "2026-12-07",
@@ -3279,5 +3291,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "14:37"
+  "time": "14:53"
 }
