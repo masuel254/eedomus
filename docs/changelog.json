@@ -1,7 +1,17 @@
 {
-  "version": "2.119.0",
+  "version": "2.119.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.119.1",
+      "date": "2026-12-07",
+      "time": "17:06",
+      "title": "Règles : OU / ET bien visibles",
+      "changes": [
+        "Les explications des règles disent clairement si un seul appareil suffit (OU) ou s'il faut tous les appareils (ET).",
+        "Pareil pour les conditions : « toutes en même temps (ET) » ou « au moins une (OU) »."
+      ]
+    },
     {
       "version": "2.119.0",
       "date": "2026-12-07",
@@ -3400,5 +3410,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:59"
+  "time": "17:06"
 }

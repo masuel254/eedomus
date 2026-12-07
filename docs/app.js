@@ -2946,18 +2946,20 @@
         if (!k) { order.push({ one: plain(erCritTxt(c)) }); return; }
         if (!grp[k]) { grp[k] = []; order.push({ k: k }); } grp[k].push(esc(erShort(c.pn)));
       });
-      var parts = order.map(function (o) { return o.one ? o.one : grp[o.k].length > 1 ? 'un de ces appareils ' + esc(o.k) + ' : ' + grp[o.k].join(', ') : grp[o.k][0] + ' ' + esc(o.k); });
-      h += parts.length > 1 ? '<p><b>Elle se lance quand :</b></p>' + li(parts) : '<p><b>Elle se lance quand</b> ' + parts[0] + '.</p>';
+      var tOr = trig.every(function (c, i) { return !i || c.o === 'OR'; }), et = function (a) { return a.length > 1 ? a.slice(0, -1).join(', ') + ' et ' + a[a.length - 1] : a[0]; };
+      var parts = order.map(function (o) { return o.one ? o.one : grp[o.k].length < 2 ? grp[o.k][0] + ' ' + esc(o.k) : tOr ? '<b>un seul</b> de ces appareils (n\'importe lequel) ' + esc(o.k) + ' : ' + grp[o.k].join(', ') : '<b>tous</b> ces appareils sont passés à « ' + esc(o.k.replace(/^passe à « | »$/g, '')) + ' » : ' + et(grp[o.k]); });
+      h += parts.length > 1 ? '<p><b>Elle se lance quand ' + (tOr ? '<u>une seule</u> de ces choses arrive (OU) :' : '<u>toutes</u> ces choses sont réunies (ET) :') + '</b></p>' + li(parts) :
+        '<p><b>Elle se lance quand</b> ' + parts[0] + '.</p>';
     } else h += '<p><b>Elle se lance</b> dès qu\'un des appareils de ses conditions change.</p>';
     if (cond.length) {
       var cs = cond.map(function (c) { return plain(erCritTxt(c)); });
-      h += cs.length > 1 ? '<p><b>Seulement si ' + (condOr ? 'au moins une de ces conditions est vraie' : 'tout ceci est vrai') + ' :</b></p>' + li(cs) : '<p><b>Seulement si</b> ' + cs[0] + '.</p>';
+      h += cs.length > 1 ? '<p><b>Seulement si ' + (condOr ? '<u>au moins une</u> de ces conditions est vraie (OU) :' : '<u>toutes</u> ces conditions sont vraies en même temps (ET) :') + '</b></p>' + li(cs) : '<p><b>Seulement si</b> ' + cs[0] + '.</p>';
     }
     // ALORS : les appareils qui reçoivent le même ordre sont regroupés sur une ligne
     if (R.act.length) {
       var ag = {}, ao = [];
       R.act.forEach(function (a) { var d = erActDo(a); if (!ag[d]) { ag[d] = []; ao.push(d); } ag[d].push(esc(erShort(a.pn))); });
-      h += '<p><b>Ce qu\'elle fait :</b></p>' + li(ao.map(function (d) { return '<b>' + ag[d].join(', ') + '</b> : ' + d; }).concat(R.notif ? ['envoie aussi une notification'] : []));
+      h += '<p><b>Ce qu\'elle fait :</b></p>' + li(ao.map(function (d) { return '<b>' + (ag[d].length > 1 ? ag[d].slice(0, -1).join(', ') + ' et ' + ag[d][ag[d].length - 1] : ag[d][0]) + '</b> : ' + d; }).concat(R.notif ? ['envoie aussi une notification'] : []));
     } else h += '<p><b>Ce qu\'elle fait :</b> rien (aucune action)' + (R.notif ? ', sauf envoyer une notification' : '') + '.</p>';
     if (R.retrigger) h += '<p>Ensuite, elle attend ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : R.retrigger >= 60 ? Math.round(R.retrigger / 60) + ' min' : R.retrigger + ' s') + ' avant de pouvoir se relancer.</p>';
     if (!R.cron.length && !trig.length && !cond.length) h = '<p><b>Elle ne se lance jamais toute seule</b> : pas d\'heure ni de condition. Elle ne part que si on l\'appelle à la main ou depuis une autre règle.</p>' + h.replace(/^<p>.*?<\/p>/, '');
