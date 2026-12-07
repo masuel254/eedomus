@@ -87,6 +87,26 @@
         });
       });
   }
+  // alertes d'intrusion (avec leur origine), gardées aussi sur l'iPhone : le serveur peut perdre sa liste
+  var INTR = []; try { INTR = JSON.parse(localStorage.getItem('maison-intr') || '[]'); } catch (e) {}
+  function intrMerge(list) {
+    var by = {}; INTR.concat(list || []).forEach(function (x) { if (x && x.at && !(by[x.at] && (by[x.at].src || []).length > (x.src || []).length)) by[x.at] = x; });
+    var all = Object.keys(by).sort().map(function (k) { return by[k]; }).slice(-15);
+    if (JSON.stringify(all) === JSON.stringify(INTR)) return;
+    INTR = all; try { localStorage.setItem('maison-intr', JSON.stringify(INTR)); } catch (e) {}
+  }
+  var intrAsk = 0;
+  function intrHTML() {
+    if (Date.now() - intrAsk > 600000) { intrAsk = Date.now(); api({ action: 'alarm.recent' }).then(function (j) { var n = JSON.stringify(INTR); intrMerge(j.log); if (JSON.stringify(INTR) !== n && TAB === 'alarm' && !busy()) render(); }).catch(function () { intrAsk = 0; }); }
+    var lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10), L = INTR.filter(function (x) { return x.at.slice(0, 10) >= lim; }).slice(-5).reverse();
+    if (!L.length) return '';
+    var MO = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+    return '<div class="lbl">Dernières alertes d’intrusion</div><div class="card2 flat">' + L.map(function (x) {
+      var d = Number(x.at.slice(8, 10)) + ' ' + MO[Number(x.at.slice(5, 7)) - 1] + ' à ' + x.at.slice(11, 16).replace(':', 'h');
+      var src = (x.src || []).map(function (s) { return (s.kind === 'door' ? s.name + ' ouverte' : 'Mouvement ' + s.name) + (s.at ? ' (' + s.at.slice(11, 19) + ')' : ''); }).join(' · ') || 'Origine inconnue';
+      return '<div class="row"><span class="ic">' + icon(x.siren ? 'shield' : 'walk') + '</span><span><b>' + esc(src) + '</b><small>' + esc(d) + (x.siren ? ' · la sirène a été déclenchée' : ' · pré-alerte, sans sirène') + '</small></span></div>';
+    }).join('') + '</div>';
+  }
   var refreshing = false, fails = 0;
   function refresh() {
     if (refreshing || !token) return; refreshing = true;
@@ -94,6 +114,7 @@
       if (j.names && JSON.stringify(j.names) !== JSON.stringify(NAMES)) { NAMES = j.names; try { localStorage.setItem('maison-names', JSON.stringify(NAMES)); } catch (e) {} }
       if (j.grdfOk === false) grdfResend();
       if (j.agAt !== undefined) agGuard(j.agAt); // compte GRDF effacé côté serveur : l'iPhone le renvoie
+      if (j.intr) intrMerge(j.intr);
       STATES = j.states; pcSet('state', j.states); lastOk = Date.now(); fails = 0; offline = false; if (!busy()) render();
     }).catch(function (e) {
       if (e.status === 401) { token = null; return setup(); }
@@ -1966,7 +1987,7 @@
       return '<div class="lbl">' + title + '</div><div class="card2 flat">' + items.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + more + '</div>';
     };
     // mode Manuel / Automatique juste sous « Activer l'alarme »
-    h += smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
+    h += intrHTML() + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }

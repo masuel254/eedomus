@@ -1,7 +1,17 @@
 {
-  "version": "2.114.0",
+  "version": "2.115.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.115.0",
+      "date": "2026-12-07",
+      "time": "15:36",
+      "title": "D'où vient l'alerte",
+      "changes": [
+        "Alarme : la notification dit tout de suite ce qui a déclenché l'alerte (détecteur de mouvement de telle pièce, ou porte ouverte), avec l'heure.",
+        "Alarme : nouvelle liste « Dernières alertes d'intrusion » sur 30 jours, avec leur origine."
+      ]
+    },
     {
       "version": "2.114.0",
       "date": "2026-12-07",
@@ -3302,5 +3312,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:21"
+  "time": "15:36"
 }
