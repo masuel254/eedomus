@@ -1,7 +1,17 @@
 {
-  "version": "2.111.1",
+  "version": "2.111.2",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.111.2",
+      "date": "2026-12-07",
+      "time": "13:55",
+      "title": "Serveur : règles eedomus",
+      "changes": [
+        "Le serveur peut supprimer une règle eedomus déjà désactivée.",
+        "Il réessaie tout seul en cas de petite coupure réseau avec eedomus."
+      ]
+    },
     {
       "version": "2.111.1",
       "date": "2026-12-07",
@@ -3240,5 +3250,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:50"
+  "time": "13:55"
 }
