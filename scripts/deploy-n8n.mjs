@@ -2995,6 +2995,26 @@ try {
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
     return reply(200, { ok: true, raw: ewDec(await ewGet(body.radio ? 'radio_config_select.php?channel_controller_module_id=' + pid + '&is_camera=0&type=zwave' : 'config_select.php?controller_module_id=' + pid)).slice(0, 120000) });
   }
+  if (body.action === 'eedweb.zsent') {
+    // lecture seule : commandes Z-Wave envoyées à un appareil et réponses reçues (onglet Paramétrage radio)
+    const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+    return reply(200, { ok: true, raw: ewDec(await ewGet('radio_sent_data_list.php?channel_controller_module_id=' + pid)).slice(0, 60000) });
+  }
+  if (body.action === 'eedweb.zget') {
+    // demande à un capteur Z-Wave la valeur d'un de ses réglages (CONFIGURATION_GET) : ne change rien
+    const pid = Math.round(Number(body.p) || 0), n = Math.round(Number(body.n));
+    if (!(pid > 0)) throw fail(400, 'bad_periph'); if (!(n >= 0 && n <= 255)) throw fail(400, 'bad_param');
+    const E = SD.eedweb; if (!E || !E.user) throw fail(400, 'no_account');
+    const form = 'function_id=13&command_class_id=70&command_name_id=5&b1=' + n;
+    let r = null;
+    for (let i = 0; i < 2; i++) {
+      const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
+      r = await ewHttp(jar, 'POST', 'radio_config_save.php?channel_controller_module_id=' + pid, form);
+      if (r.status === 200 && /success/.test(r.text)) break;
+      E.jar = null;
+    }
+    return reply(200, { ok: true, raw: ewDec(r ? r.text : '').slice(0, 2000) });
+  }
   if (body.action === 'eedweb.macros') {
     // lecture seule : macros d'un appareil (étapes et délais), comme l'onglet Macros du site
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
