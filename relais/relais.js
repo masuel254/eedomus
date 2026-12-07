@@ -465,7 +465,21 @@ async function hello(fresh) {
   const ts = Math.floor(Date.now() / 1000), url = E.PUBLIC_URL;
   const sig = crypto.createHmac('sha256', E.SECRET).update('hello|' + url + '|' + ts).digest('hex');
   let st = null; try { st = status(); } catch (e) {}
-  const j = await post({ action: 'relay.hello', url, ts, sig, status: st, fresh: !!fresh });
+  // copie de sécurité de l'eau (compteur Water Grip) : son nombre de jours est annoncé ; envoyée en entier si le serveur l'a demandée
+  const WF = '/var/lib/relais/eau.json';
+  let W = { d: {}, h: {} }; try { W = JSON.parse(fs.readFileSync(WF, 'utf8')); W.d = W.d || {}; W.h = W.h || {}; } catch (e) {}
+  if (st) st.water = { days: Object.keys(W.d).length };
+  let wantW = false; try { wantW = fs.existsSync('/var/lib/relais/eau-demande'); } catch (e) {}
+  const j = await post({ action: 'relay.hello', url, ts, sig, status: st, fresh: !!fresh, water: wantW ? W : undefined });
+  if (wantW) { try { fs.unlinkSync('/var/lib/relais/eau-demande'); } catch (e) {} console.log('Eau : copie renvoyée au serveur (' + (j.waterRestored || 0) + ' jour(s) retrouvé(s))'); }
+  if (j.water && j.water.d) {
+    // on complète la copie sans jamais rien effacer (un jour connu ne baisse pas)
+    Object.keys(j.water.d).forEach((k) => { const v = Number(j.water.d[k]); if (W.d[k] == null || v >= W.d[k]) W.d[k] = v; });
+    Object.keys(j.water.h || {}).forEach((k) => { W.h[k] = j.water.h[k]; });
+    W.at = Date.now();
+    try { fs.mkdirSync('/var/lib/relais', { recursive: true }); fs.writeFileSync(WF + '.tmp', JSON.stringify(W)); fs.renameSync(WF + '.tmp', WF); console.log('Eau : copie de sécurité à jour (' + Object.keys(W.d).length + ' jours)'); } catch (e) {}
+  }
+  if (j.cfg && j.cfg.waterWant) { try { fs.writeFileSync('/var/lib/relais/eau-demande', '1'); } catch (e) {} }
   console.log('Serveur prévenu : ' + (j.url || url));
   try { fs.mkdirSync('/var/lib/relais', { recursive: true }); fs.writeFileSync('/var/lib/relais/hello-ok', String(Date.now())); } catch (e) {}
   // réglages décidés côté serveur (durées de conservation)

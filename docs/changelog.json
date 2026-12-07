@@ -1,7 +1,17 @@
 {
-  "version": "2.126.0",
+  "version": "2.126.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.126.1",
+      "date": "2026-12-07",
+      "time": "22:18",
+      "title": "Eau : historique protégé",
+      "changes": [
+        "Eau : l'historique du compteur (litres par jour et par heure) est copié toutes les 6 heures sur la Freebox",
+        "Eau : si le serveur perd sa mémoire, la Freebox lui rend la copie ; un changement de piles ou un compteur remis à zéro n'efface plus les jours passés"
+      ]
+    },
     {
       "version": "2.126.0",
       "date": "2026-12-07",
@@ -3631,5 +3641,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:15"
+  "time": "22:18"
 }

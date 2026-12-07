@@ -2173,7 +2173,19 @@ async function relayHello(b) {
   let presLive = null;
   // fresh : l'enregistreur a perdu le flux, adresse relue chez Netatmo (au plus une fois par minute)
   try { const cs = await ntCameras(!!b.fresh && !(SD.ntCams && SD.ntCams.at > Date.now() - 60000)); const pc = (cs.cameras || []).find((c) => c.type === 'NOC' && c.live); if (pc) presLive = pc.live.replace(/[/]live[/]files[/].*$/, ''); } catch (e) {}
-  return reply(200, { ok: true, url, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive } });
+  // Copie de sécurité de l'eau sur la Freebox (litres par jour et par heure) : envoyée toutes les 6 h ;
+  // si la Freebox en connaît plus que le serveur (mémoire n8n perdue), elle renvoie sa copie et on complète sans rien écraser.
+  const W = SD.water = SD.water || { d: {}, at: 0, full: 0 }; W.d = W.d || {};
+  let waterRestored = 0;
+  if (b.water && typeof b.water === 'object' && b.water.d) {
+    Object.keys(b.water.d).forEach((k) => { if (/^[0-9]{8}$/.test(k) && W.d[k] == null && Number(b.water.d[k]) >= 0) { W.d[k] = Number(b.water.d[k]); waterRestored++; } });
+    SD.whp = SD.whp || {};
+    Object.keys(b.water.h || {}).forEach((k) => { const v = b.water.h[k]; if (/^[0-9]{8}$/.test(k) && !SD.whp[k] && Array.isArray(v) && v.length === 24) SD.whp[k] = v.map(Number); });
+  }
+  const bakDays = Number(b.status && b.status.water && b.status.water.days) || 0, myDays = Object.keys(W.d).length;
+  let water = null;
+  if (myDays && (!R.waterBak || R.waterBak < Date.now() - 6 * 3600000 || waterRestored)) { water = { d: W.d, h: SD.whp || {} }; R.waterBak = Date.now(); }
+  return reply(200, { ok: true, url, water, waterRestored, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive, waterWant: bakDays > myDays } });
 }
 
 // ---------------- Smart Life / Tuya ----------------
@@ -2469,7 +2481,9 @@ async function waterDays() {
     const rows = await qd('devices/' + dev.id + '/consumption', { truncate: 'day', timezone: 'Europe/Paris', from, to: now });
     (Array.isArray(rows) ? rows : []).forEach((r) => { const k = enKey(Number(r.ts) * 1000 + 3600000).slice(0, 8); d[k] = Math.round(((d[k] || 0) + Number(r.value || 0)) * 10) / 10; });
   }
-  Object.assign(SD.water.d, d);
+  // les jours déjà connus ne sont jamais effacés ; un jour de plus de 3 jours ne baisse pas (compteur réinitialisé, piles changées…)
+  const old3 = enKey(Date.now() - 3 * 86400000).slice(0, 8);
+  Object.keys(d).forEach((k) => { const o = SD.water.d[k]; if (o == null || k >= old3 || d[k] >= o) SD.water.d[k] = d[k]; });
   SD.water.at = Date.now(); if (full) SD.water.full = Date.now();
   return SD.water;
 }
