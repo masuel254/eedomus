@@ -4342,6 +4342,22 @@
       var m = new Date(t.getFullYear(), t.getMonth() + off, 1), nd = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
       for (var j = 1; j <= nd; j++) { var md = new Date(m.getFullYear(), m.getMonth(), j); if (md > t) break; days.push(dk(md)); groups.push({ label: j === 1 || j % 10 === 0 ? String(j) : '', days: [dk(md)] }); }
       title = m.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    } else if (tab === 'quarter' || tab === 'half') {
+      // 3 mois (une barre par semaine) ou 6 mois (une barre par mois), alignés sur les trimestres / semestres de l'année
+      var len = tab === 'quarter' ? 3 : 6, cur0 = Math.floor(t.getMonth() / len) * len, s0 = new Date(t.getFullYear(), cur0 + off * len, 1), e0 = new Date(s0.getFullYear(), s0.getMonth() + len, 0);
+      for (var qd = new Date(s0); qd <= e0 && qd <= t; qd = new Date(qd.getFullYear(), qd.getMonth(), qd.getDate() + 1)) days.push(dk(qd));
+      if (tab === 'half') {
+        for (var hm = 0; hm < 6; hm++) { var mm0 = new Date(s0.getFullYear(), s0.getMonth() + hm, 1), gk = dk(mm0).slice(0, 6); groups.push({ label: 'JFMAMJJASOND'.charAt(mm0.getMonth()), days: days.filter(function (x) { return x.slice(0, 6) === gk; }) }); }
+      } else {
+        for (var wi = 0; wi * 7 < Math.round((e0 - s0) / 86400000) + 1; wi++) {
+          var ws = new Date(s0.getFullYear(), s0.getMonth(), 1 + wi * 7), wk = [];
+          for (var wd = 0; wd < 7; wd++) { var x7 = dk(new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + wd)); if (days.indexOf(x7) >= 0) wk.push(x7); }
+          groups.push({ label: ws.getDate() <= 7 ? 'JFMAMJJASOND'.charAt(ws.getMonth()) : '', days: wk, start: dk(ws) });
+        }
+      }
+      var nq = s0.getMonth() / len + 1;
+      title = (tab === 'quarter' ? (nq === 1 ? '1er' : nq + 'e') + ' trimestre ' : (nq === 1 ? '1er' : '2e') + ' semestre ') + s0.getFullYear() +
+        ' · ' + s0.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '') + ' – ' + e0.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '');
     } else {
       var y = t.getFullYear() + off;
       for (var mo = 0; mo < 12; mo++) {
@@ -4696,12 +4712,43 @@
     })
       .catch(function () { if (WAT) WAT.hours[dk] = { error: true }; if (sheet.dataset.view === 'water') renderWater(); });
   }
+  // À quelle heure on consomme : moyenne par heure sur la période (jours complets), demandée au serveur et gardée par période
+  var WPROF = {};
+  function waterProfile(from, to) {
+    var k = from + '-' + to, c = WPROF[k];
+    if (!c) { var sv = pcGet('wprof', 0); if (sv && sv.v && sv.v[k]) c = WPROF[k] = sv.v[k]; }
+    if (c && (c.loading || Date.now() - (c.at || 0) < (c.partial ? 3000 : 3600000))) return c;
+    WPROF[k] = { loading: true, avg: c && c.avg, days: c && c.days, at: c && c.at };
+    api({ action: 'water.profile', from: from, to: to }).then(function (j) {
+      WPROF[k] = { avg: j.avg, days: j.days, partial: j.partial, at: Date.now() };
+      var sv2 = (pcGet('wprof', 0) || {}).v || {}; sv2[k] = WPROF[k]; var ks = Object.keys(sv2); ks.slice(0, Math.max(0, ks.length - 12)).forEach(function (q) { delete sv2[q]; }); pcSet('wprof', sv2);
+      if (sheet.dataset.view === 'water') renderWater();
+      if (j.partial) setTimeout(function () { if (sheet.dataset.view === 'water') renderWater(); }, 3000);
+    }).catch(function () { WPROF[k] = { error: true, at: Date.now(), avg: c && c.avg, days: c && c.days }; });
+    return WPROF[k];
+  }
+  function waterProfileHTML(P) {
+    if (!P || !P.days.length) return '';
+    var c = waterProfile(P.days[0], P.days[P.days.length - 1]);
+    var hd = '<div class="lbl">À quelle heure on consomme</div><div class="card2 en-card wprof">';
+    if (!c || !c.avg) return hd + '<p class="muted">' + (c && c.error ? 'Compteur injoignable pour le moment.' : 'Lecture heure par heure…') + '</p></div>';
+    if (!c.days) return hd + '<p class="muted">Pas encore de journée complète mesurée sur cette période.</p></div>';
+    var a = c.avg, tot = a.reduce(function (x, y) { return x + y; }, 0), best = 0;
+    a.forEach(function (v, i) { if (v > a[best]) best = i; });
+    var lab = {}; [0, 6, 12, 18, 23].forEach(function (i) { lab[i] = String(i).padStart(2, '0') + 'h'; });
+    var part = function (i0, i1) { var x = 0; for (var i = i0; i < i1; i++) x += a[i]; return tot ? Math.round(x / tot * 100) : 0; };
+    var parts = [['Nuit', '0h – 6h', part(0, 6)], ['Matin', '6h – 12h', part(6, 12)], ['Après-midi', '12h – 18h', part(12, 18)], ['Soir', '18h – 24h', part(18, 24)]];
+    return hd + '<div class="w-sum"><b>' + String(best).padStart(2, '0') + 'h – ' + String((best + 1) % 24).padStart(2, '0') + 'h</b><span class="mono">≈ ' + fmt(a[best], 0) + ' L par jour</span></div>' +
+      bars(a, lab, best).replace(/ kWh<\/title>/g, ' L</title>') +
+      '<div class="wp-parts">' + parts.map(function (p) { return '<div><small>' + p[0] + '</small><b class="mono">' + p[2] + ' %</b><span>' + p[1] + '</span></div>'; }).join('') + '</div>' +
+      '<p class="w-hint">Moyenne par heure sur ' + c.days + ' jour' + (c.days > 1 ? 's' : '') + ' complet' + (c.days > 1 ? 's' : '') + (c.partial ? ' (lecture en cours…)' : '') + '</p></div>';
+  }
   function litres(v) { return v == null ? '—' : v >= 1000 ? fmt(v / 1000, 2) + ' m³' : fmt(v, 0) + ' L'; }
   function renderWater() {
     if (!WAT) return;
     var D = WAT.data, price = D && D.cfg ? D.cfg.waterPrice || 5.13 : 5.13, days = D && D.water ? D.water.days : {};
     var h = '<div class="sh-hd"><h2>Eau</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
-    h += '<div class="en-tabs c4">' + [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['year', 'Année']].map(function (t) {
+    h += '<div class="en-tabs c6">' + [['day', 'Jour'], ['week', 'Semaine'], ['month', 'Mois'], ['quarter', '3 mois'], ['half', '6 mois'], ['year', 'Année']].map(function (t) {
       return '<button class="' + (WAT.tab === t[0] ? 'on' : '') + '" data-wtab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
     if (!D) { sheet.innerHTML = '<div class="sh-in">' + h + '<p class="muted">Lecture du compteur…</p></div>'; return; }
     var P = costPeriod(WAT.tab, WAT.off), vals = [], labels = {}, total = 0, any = false, hi = -1, today = ymdK(new Date());
@@ -4713,7 +4760,7 @@
       if (days[dk] != null && (!H || !H.h)) { total = days[dk]; any = true; }
     } else {
       P.groups.forEach(function (g, i) { var s = null; g.days.forEach(function (d) { if (days[d] != null) s = (s || 0) + days[d]; }); vals.push(s); if (s != null) { total += s; any = true; } if (g.label) labels[i] = g.label; });
-      if (WAT.off === 0) hi = vals.length - 1;
+      if (WAT.off === 0) { hi = vals.length - 1; while (hi > 0 && P.groups[hi] && !P.groups[hi].days.length) hi--; }
       if (WAT.tab === 'year') hi = WAT.off === 0 ? new Date().getMonth() : -1;
     }
     // barre touchée : sa date (ou son heure) et sa consommation
@@ -4723,7 +4770,7 @@
       if (WAT.tab === 'day') sl = String(si).padStart(2, '0') + 'h – ' + String((si + 1) % 24).padStart(2, '0') + 'h';
       else {
         var g0 = P.groups[si], d0 = g0.days[0], dd0 = new Date(+d0.slice(0, 4), +d0.slice(4, 6) - 1, +d0.slice(6, 8));
-        sl = WAT.tab === 'year' ? dd0.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : dd0.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+        sl = !d0 ? '' : WAT.tab === 'year' || WAT.tab === 'half' ? dd0.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : WAT.tab === 'quarter' ? 'Semaine du ' + dd0.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : dd0.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
       }
       hi = si;
       selTxt = '<div class="w-sel"><span>' + esc(sl.charAt(0).toUpperCase() + sl.slice(1)) + '</span><b class="mono">' + (sv == null ? 'pas de mesure' : litres(sv) + ' · ' + eur(sv / 1000 * price, 2)) + '</b></div>';
@@ -4739,6 +4786,7 @@
       '<div><i style="background:#38BDF8"></i><small>Volume</small><b class="mono">' + (any ? fmt(total / 1000, total < 10000 ? 2 : 1) : '—') + '</b><span>m³</span></div>' +
       '<div><i style="background:#38BDF8"></i><small>Coût</small><b class="mono">' + (any ? eur(total / 1000 * price, 2) : '—') + '</b><span>à ' + fmt(price, 2) + ' €/m³</span></div>' +
       '<div><i style="background:var(--mu)"></i><small>Par personne</small><b class="mono">' + (any ? fmt(perDay / FOYER, 0) : '—') + '</b><span>' + (WAT.tab === 'day' ? 'litres ce jour-là' : 'litres / jour') + '</span></div></div>';
+    h += waterProfileHTML(WAT.tab === 'day' ? null : P);
     if (WAT.tab !== 'day' && any) {
       var mx = -1, mk = ''; P.days.forEach(function (d) { if (days[d] != null && days[d] > mx) { mx = days[d]; mk = d; } });
       if (mk) { var dt = new Date(+mk.slice(0, 4), +mk.slice(4, 6) - 1, +mk.slice(6, 8)); h += '<div class="card2 flat cost-list"><div class="row"><span><b>Jour le plus gourmand</b><small>' + esc(dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + '</small></span><span class="val mono">' + litres(mx) + '</span></div>' +

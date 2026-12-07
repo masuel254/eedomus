@@ -3080,6 +3080,38 @@ try {
     Object.keys(SD.wh).forEach((k) => { if (k < cut) delete SD.wh[k]; });
     return reply(200, { ok: true, day, hours: h });
   }
+  // Eau : à quelle heure on consomme (moyenne par heure sur une période). Heures de chaque jour passé gardées (400 jours),
+  // seuls les jours manquants sont lus chez Quandify, par paquets de 14 jours (au plus 6 paquets par appel : l'appli redemande).
+  if (body.action === 'water.profile') {
+    if (!CFG.qd) return reply(503, { ok: false, error: 'water_not_configured' });
+    const from = String(body.from || ''), to = String(body.to || '');
+    if (!/^[0-9]{8}$/.test(from) || !/^[0-9]{8}$/.test(to) || from > to) return reply(400, { ok: false, error: 'bad_range' });
+    SD.whp = SD.whp || {};
+    if (!SD.water || !SD.water.dev) await waterDays();
+    const today = enKey(Date.now()).slice(0, 8), since = Math.min.apply(null, SD.water.dev.map((d) => d.since || 0));
+    const sinceK = since ? enKey(since * 1000).slice(0, 8) : '00000000';
+    const dayMs = (k) => Date.UTC(Number(k.slice(0, 4)), Number(k.slice(4, 6)) - 1, Number(k.slice(6, 8)));
+    const keyOf = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, '');
+    const want = [];
+    for (let t = dayMs(from); t <= dayMs(to); t += 86400000) { const k = keyOf(t); if (k < today && k > sinceK) want.push(k); }
+    const miss = want.filter((k) => !SD.whp[k]);
+    let chunks = 0;
+    for (let i = 0; i < miss.length && chunks < 6; chunks++) {
+      const a0 = miss[i], t0 = dayMs(a0) / 1000 - 7200, t1 = Math.min(t0 + 14 * 86400 + 4 * 3600, Math.floor(Date.now() / 1000));
+      const got = {};
+      for (const dev of SD.water.dev) {
+        const rows = await qd('devices/' + dev.id + '/consumption', { truncate: 'hour', timezone: 'Europe/Paris', from: t0, to: t1 });
+        (Array.isArray(rows) ? rows : []).forEach((r) => { const k = enKey(Number(r.ts) * 1000), d = k.slice(0, 8), hh = Number(k.slice(8, 10)); got[d] = got[d] || new Array(24).fill(0); got[d][hh] = Math.round((got[d][hh] + Number(r.value || 0)) * 10) / 10; });
+      }
+      // jours du paquet : avec ou sans relevé (sans relevé = 0 litre, journée gardée quand même pour ne pas la relire)
+      for (let t = dayMs(a0); t < dayMs(a0) + 14 * 86400000; t += 86400000) { const k = keyOf(t); if (k >= today) break; if (!SD.whp[k]) SD.whp[k] = got[k] || new Array(24).fill(0); }
+      while (i < miss.length && SD.whp[miss[i]]) i++;
+    }
+    const keys = Object.keys(SD.whp).sort(); keys.slice(0, Math.max(0, keys.length - 400)).forEach((k) => { delete SD.whp[k]; });
+    const sum = new Array(24).fill(0); let n = 0;
+    want.forEach((k) => { const h = SD.whp[k]; if (!h) return; n++; h.forEach((v, i) => { sum[i] += v; }); });
+    return reply(200, { ok: true, from, to, days: n, partial: want.some((k) => !SD.whp[k]), avg: sum.map((v) => (n ? Math.round(v / n * 10) / 10 : 0)) });
+  }
   // ---- Trajet vers le travail : clé TomTom et adresses (collées dans l'appli ou envoyées une fois), état, essai ----
   if (/^route[.](key|set|state|test)$/.test(String(body.action))) {
     const R = SD.route = SD.route || {};
