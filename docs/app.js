@@ -4577,12 +4577,11 @@
       if (it.k === 'other') sub = kwh(s.kwh) + ' kWh · ' + (c.elecDays && Object.keys(c.elecDays).length ? 'compteur Linky moins les appareils mesurés' : 'réfrigérateurs, lumières, TV, linge…');
       if (it.k === 'gasx') sub = '≈ ' + kwh(s.kwh) + ' kWh de gaz · non vus par Netatmo';
       if (it.k === 'water') sub = (s.any ? fmt(s.l, 0) + ' litres · ' + fmt(s.l / 1000, 2) + ' m³' : 'pas encore de relevé') + ' · compteur Quandify';
-      if (it.k === 'water') tag = 'div';
       if (it.k === 'gasfix') { sub = fmt(c.gasFixed, 2) + ' € par mois'; tag = 'div'; }
       if (it.k === 'elecfix') { sub = fmt(c.elecFixed || 0, 2) + ' € par mois' + (c.elecContract ? ' · ' + c.elecContract : ''); tag = 'div'; }
       if ((it.k === 'gasfix' || it.k === 'elecfix') && c.prev) sub += ' (avant le ' + c.prev.until.slice(6, 8) + '/' + c.prev.until.slice(4, 6) + ' : ' + fmt(it.k === 'gasfix' ? c.prev.gasFixed : c.prev.elecFixed, 2) + ' €)';
-      var tag = it.k === 'gas' || it.k === 'water' || it.k === 'gasfix' || it.k === 'elecfix' ? 'div' : 'button';
-      return '<' + tag + ' class="row"' + (tag === 'div' ? '' : it.k === 'other' || it.k === 'gasx' ? ' data-costappl' : ' data-energy="' + it.k + '" data-ename="' + esc(it.name) + '"') + '><span class="ic" style="color:' + it.color + '">' + icon(it.icon) + '</span>' +
+      var tag = it.k === 'gas' || it.k === 'gasfix' || it.k === 'elecfix' ? 'div' : 'button';
+      return '<' + tag + ' class="row"' + (tag === 'div' ? '' : it.k === 'water' ? ' data-water' : it.k === 'other' || it.k === 'gasx' ? ' data-costappl' : ' data-energy="' + it.k + '" data-ename="' + esc(it.name) + '"') + '><span class="ic" style="color:' + it.color + '">' + icon(it.icon) + '</span>' +
         '<span><b>' + esc(it.name) + '</b><small>' + esc(sub) + '</small><span class="cbar"><i style="width:' + (s.eur / mx * 100).toFixed(0) + '%;background:' + it.color + '"></i></span></span>' +
         '<span class="val mono">' + eur(s.eur) + '</span></' + tag + '>';
     }).join('') + '<div class="row ctot"><span><b>Total ' + esc(COST.tab === 'day' ? 'du jour' : COST.tab === 'week' ? 'de la semaine' : COST.tab === 'month' ? 'du mois' : 'de l’année') + '</b><small>' + esc(P.title) + ' · gaz ' + eur(gasE, 0) + ' · électricité ' + eur(elE, 0) + (D.water ? ' · eau ' + eur(waE, 0) : '') + '</small></span><span class="val mono">' + eur(total, total < 10 ? 2 : 0) + '</span></div></div>';
@@ -5493,6 +5492,7 @@
     if (e.target.closest('[data-hd]')) { liveHd = !liveHd; return renderCams(); }
     if ((b = e.target.closest('[data-rec]'))) return openRec(b.dataset.rec);
     if ((b = e.target.closest('[data-entab]'))) { ENG.tab = b.dataset.entab; return renderEnergy(); }
+    if (e.target.closest('[data-water]') && sheet.dataset.view === 'cost') { var ct = COST && COST.tab, co = COST && COST.off; openWater(); if (WAT && ct) { WAT.tab = ct; WAT.off = co || 0; renderWater(); } return; }
     if ((b = e.target.closest('[data-energy]')) && sheet.dataset.view === 'cost') return openEnergy(b.dataset.energy, b.dataset.ename);
     if (e.target.closest('[data-costappl]')) { sheet.scrollTop = 0; return openSheet('costappl'); }
     if (e.target.closest('[data-costback]')) { sheet.scrollTop = 0; return openSheet('cost'); }

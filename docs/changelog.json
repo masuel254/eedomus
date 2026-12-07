@@ -1,7 +1,16 @@
 {
-  "version": "2.125.2",
+  "version": "2.125.3",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.125.3",
+      "date": "2026-12-07",
+      "time": "22:06",
+      "title": "Coûts : l'eau ouvre le détail du compteur",
+      "changes": [
+        "Coûts : toucher la ligne Eau ouvre le détail du compteur d'eau, sur la même période (jour, semaine, mois ou année)"
+      ]
+    },
     {
       "version": "2.125.2",
       "date": "2026-12-07",
@@ -3612,5 +3621,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:01"
+  "time": "22:06"
 }
