@@ -2013,17 +2013,20 @@
           var mx = num(x.id) > 0, my = num(y.id) > 0; if (mx !== my) return mx ? -1 : 1;
           var cx = (STATES[x.id] || {}).changed || '', cy = (STATES[y.id] || {}).changed || ''; return cx < cy ? 1 : cx > cy ? -1 : 0;
         });
-        // liste repliée : seulement ce qui bouge ou pose problème (silencieux depuis 14 jours, pile à 20 % ou moins), puis « Tout voir »
-        var key = function (it) { var st = STATES[it.id] || {}, ch = st.changed ? new Date(st.changed.replace(' ', 'T')).getTime() : 0; return num(it.id) > 0 || (ch && Date.now() - ch > 14 * 86400000) || (st.batt != null && st.batt <= 20); };
-        var imp = items.filter(key);
-        if (!MOT_ALL && imp.length < items.length) { more = '<button class="row seeall" data-motall><span class="ic">' + icon('walk') + '</span><span><b>' + (imp.length ? 'Tout voir' : 'Tous calmes') + '</b><small>' + (items.length - imp.length) + ' détecteur' + (items.length - imp.length > 1 ? 's' : '') + ' sans mouvement ni souci</small></span><span class="val">›</span></button>'; items = imp; }
-        else if (MOT_ALL) more = '<button class="row seeall" data-motall><span class="ic">' + icon('walk') + '</span><span><b>Replier</b><small>N’afficher que ce qui bouge ou pose problème</small></span><span class="val">‹</span></button>';
+        // tous les détecteurs sont affichés (mouvement en cours en haut)
       }
       return '<div class="lbl">' + title + '</div><div class="card2 flat">' + items.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + more + '</div>';
     };
     // mode Manuel / Automatique juste sous « Activer l'alarme »
+    // zones surveillées : volet repliable, l'en-tête dit lesquelles sont actives
+    var zit = A.items.filter(function (it) { return it.group === 'zones'; }), zones = '';
+    if (zit.length) {
+      var zon = zit.filter(function (it) { return num(it.id) === 1; }).map(function (it) { return it.name.replace(/^Volumétrique /, 'Mouvement ').replace(/^Quelqu'un dort dans la chambre d'amis$/, 'Chambre d’amis occupée'); });
+      zones = '<div class="lbl">Zones surveillées</div><details class="acc2 pacc" data-pacc="zones"' + (PACC.zones ? ' open' : '') + '><summary><span class="ic">' + icon('shield') + '</span><span class="alr-t"><b>' + (zon.length ? zon.length + ' sur ' + zit.length + ' activées' : 'Aucune zone activée') + '</b><small>' + esc(zon.join(' · ') || 'Touchez pour choisir') + '</small></span>' + icon('down') + '</summary><div class="pacc-b"><div class="card2 flat">' +
+        zit.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + '</div></div></details>';
+    }
     var jrn = intrHTML() + ahistHTML(); if (jrn) jrn = '<div class="lbl">Journal de l’alarme</div>' + jrn;
-    h += jrn + smokeHTML() + grp('zones', 'Zones surveillées') + grp('motion', 'Détecteurs de mouvement');
+    h += grp('motion', 'Détecteurs de mouvement') + zones + smokeHTML() + jrn;
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }

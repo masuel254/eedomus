@@ -1,7 +1,17 @@
 {
-  "version": "2.123.1",
+  "version": "2.123.2",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.123.2",
+      "date": "2026-12-07",
+      "time": "19:38",
+      "title": "Alarme : page réorganisée",
+      "changes": [
+        "Onglet Alarme : les détecteurs de mouvement sont plus haut, et tous affichés (ceux qui bougent en premier).",
+        "Les zones surveillées sont dans un volet qui se déplie ; son en-tête dit quelles zones sont activées."
+      ]
+    },
     {
       "version": "2.123.1",
       "date": "2026-12-07",
@@ -3525,5 +3535,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:10"
+  "time": "19:38"
 }
