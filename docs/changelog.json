@@ -1,7 +1,16 @@
 {
-  "version": "2.122.2",
+  "version": "2.122.3",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.122.3",
+      "date": "2026-12-07",
+      "time": "17:53",
+      "title": "Piscine : alertes en pause hiver et printemps",
+      "changes": [
+        "Les alertes sur l'eau de la piscine (pH, redox, eau trop chaude) sont en pause en hiver et au printemps (hivernage), et reprennent toutes seules en été."
+      ]
+    },
     {
       "version": "2.122.2",
       "date": "2026-12-07",
