@@ -1,7 +1,18 @@
 {
-  "version": "2.126.1",
+  "version": "2.127.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.127.0",
+      "date": "2026-12-07",
+      "time": "22:19",
+      "title": "Sauvegarde de toutes les données",
+      "changes": [
+        "Toutes les données importantes du serveur sont copiées toutes les 6 heures sur la Freebox : eau, gaz, électricité, coûts et factures, températures, agenda, plannings, notifications, positions, journaux",
+        "Une copie par jour est gardée 30 jours sur la Freebox",
+        "Si le serveur perd une partie de sa mémoire, la Freebox lui rend la copie (sans jamais écraser ce qu'il connaît déjà) ; aucun mot de passe n'est copié"
+      ]
+    },
     {
       "version": "2.126.1",
       "date": "2026-12-07",
@@ -3641,5 +3652,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:18"
+  "time": "22:19"
 }

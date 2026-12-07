@@ -465,21 +465,38 @@ async function hello(fresh) {
   const ts = Math.floor(Date.now() / 1000), url = E.PUBLIC_URL;
   const sig = crypto.createHmac('sha256', E.SECRET).update('hello|' + url + '|' + ts).digest('hex');
   let st = null; try { st = status(); } catch (e) {}
-  // copie de sécurité de l'eau (compteur Water Grip) : son nombre de jours est annoncé ; envoyée en entier si le serveur l'a demandée
-  const WF = '/var/lib/relais/eau.json';
-  let W = { d: {}, h: {} }; try { W = JSON.parse(fs.readFileSync(WF, 'utf8')); W.d = W.d || {}; W.h = W.h || {}; } catch (e) {}
-  if (st) st.water = { days: Object.keys(W.d).length };
-  let wantW = false; try { wantW = fs.existsSync('/var/lib/relais/eau-demande'); } catch (e) {}
-  const j = await post({ action: 'relay.hello', url, ts, sig, status: st, fresh: !!fresh, water: wantW ? W : undefined });
-  if (wantW) { try { fs.unlinkSync('/var/lib/relais/eau-demande'); } catch (e) {} console.log('Eau : copie renvoyée au serveur (' + (j.waterRestored || 0) + ' jour(s) retrouvé(s))'); }
-  if (j.water && j.water.d) {
-    // on complète la copie sans jamais rien effacer (un jour connu ne baisse pas)
-    Object.keys(j.water.d).forEach((k) => { const v = Number(j.water.d[k]); if (W.d[k] == null || v >= W.d[k]) W.d[k] = v; });
-    Object.keys(j.water.h || {}).forEach((k) => { W.h[k] = j.water.h[k]; });
-    W.at = Date.now();
-    try { fs.mkdirSync('/var/lib/relais', { recursive: true }); fs.writeFileSync(WF + '.tmp', JSON.stringify(W)); fs.renameSync(WF + '.tmp', WF); console.log('Eau : copie de sécurité à jour (' + Object.keys(W.d).length + ' jours)'); } catch (e) {}
+  // copie de sécurité des données du serveur (historiques, réglages de l'appli) : gardée ici, jamais effacée ;
+  // ses tailles sont annoncées, et elle est renvoyée en entier si le serveur l'a demandée (mémoire perdue)
+  const BF = '/var/lib/relais/sauvegarde.json', OLDW = '/var/lib/relais/eau.json';
+  let B = {}; try { B = JSON.parse(fs.readFileSync(BF, 'utf8')); } catch (e) {}
+  try { if (!B.water && fs.existsSync(OLDW)) { const W = JSON.parse(fs.readFileSync(OLDW, 'utf8')); B.water = { d: W.d || {} }; B.whp = W.h || {}; } } catch (e) {}
+  const sizes = {}; Object.keys(B).forEach((k) => { if (k !== 'at') sizes[k] = JSON.stringify(B[k]).length; });
+  if (st) { st.bak = { at: B.at || null, sizes }; st.water = { days: Object.keys((B.water && B.water.d) || {}).length }; }
+  let wantB = false; try { wantB = fs.existsSync('/var/lib/relais/sauvegarde-demande'); } catch (e) {}
+  const j = await post({ action: 'relay.hello', url, ts, sig, status: st, fresh: !!fresh, backup: wantB ? B : undefined });
+  if (wantB) { try { fs.unlinkSync('/var/lib/relais/sauvegarde-demande'); } catch (e) {} console.log('Sauvegarde renvoyée au serveur (' + (j.restored || 0) + ' élément(s) retrouvé(s))'); }
+  if (j.backup && typeof j.backup === 'object') {
+    // on complète la copie sans jamais rien effacer (un élément disparu côté serveur reste ici)
+    const fill = (dst, src, depth) => { Object.keys(src).forEach((k) => {
+      const v = src[k];
+      if (depth < 3 && v && typeof v === 'object' && !Array.isArray(v) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) fill(dst[k], v, depth + 1);
+      else dst[k] = v;
+    }); };
+    const prevW = Object.assign({}, (B.water && B.water.d) || {});
+    fill(B, j.backup, 0);
+    // eau : un jour connu ne baisse jamais (compteur remis à zéro, piles changées)
+    if (B.water && B.water.d) Object.keys(prevW).forEach((k) => { if (B.water.d[k] == null || B.water.d[k] < prevW[k]) B.water.d[k] = prevW[k]; });
+    try {
+      fs.mkdirSync('/var/lib/relais', { recursive: true });
+      fs.writeFileSync(BF + '.tmp', JSON.stringify(B)); fs.renameSync(BF + '.tmp', BF);
+      // une copie par jour gardée 30 jours (en cas d'erreur, on peut revenir en arrière)
+      const day = local(new Date()).slice(0, 10), dd = '/var/lib/relais/sauvegardes';
+      fs.mkdirSync(dd, { recursive: true }); fs.copyFileSync(BF, path.join(dd, day + '.json'));
+      fs.readdirSync(dd).sort().slice(0, -30).forEach((n) => { try { fs.unlinkSync(path.join(dd, n)); } catch (e) {} });
+      console.log('Sauvegarde des données à jour (' + Math.round(JSON.stringify(B).length / 1024) + ' ko)');
+    } catch (e) { console.error('Sauvegarde impossible : ' + e.message); }
   }
-  if (j.cfg && j.cfg.waterWant) { try { fs.writeFileSync('/var/lib/relais/eau-demande', '1'); } catch (e) {} }
+  if (j.cfg && j.cfg.bakWant) { try { fs.writeFileSync('/var/lib/relais/sauvegarde-demande', '1'); } catch (e) {} }
   console.log('Serveur prévenu : ' + (j.url || url));
   try { fs.mkdirSync('/var/lib/relais', { recursive: true }); fs.writeFileSync('/var/lib/relais/hello-ok', String(Date.now())); } catch (e) {}
   // réglages décidés côté serveur (durées de conservation)

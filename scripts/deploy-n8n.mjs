@@ -2153,6 +2153,35 @@ async function relayProbe() {
     return true;
   } catch (e) { return false; }
 }
+// ---------------- Copie de sécurité des données (gardée sur la Freebox) ----------------
+const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
+  'push', 'locHist', 'presence', 'intrLog', 'flowLog', 'camMute', 'garageCalib', 'garageDues', 'guest', 'poolSeason'];
+const BAK_SECRET = ['pass', 'password', 'tok', 'token', 'rt', 'idt', 'of', 'secret', 'user', 'email', 'refresh', 'access'];
+function bakClean(v, depth) {
+  if (!v || typeof v !== 'object' || depth > 8) return v;
+  if (Array.isArray(v)) return v.map((x) => bakClean(x, depth + 1));
+  const o = {}; Object.keys(v).forEach((k) => { if (!BAK_SECRET.includes(k)) o[k] = bakClean(v[k], depth + 1); }); return o;
+}
+function bakMake() { const o = { at: Date.now() }; BAK_KEYS.forEach((k) => { if (SD[k] != null) o[k] = bakClean(SD[k], 0); }); return o; }
+function bakSizes() { const o = {}; BAK_KEYS.forEach((k) => { if (SD[k] != null) { try { o[k] = JSON.stringify(SD[k]).length; } catch (e) {} } }); return o; }
+// complète sans rien écraser : ce que le serveur connaît déjà reste tel quel
+function bakFill(dst, src, depth) {
+  let n = 0;
+  Object.keys(src).forEach((k) => {
+    const s = src[k];
+    if (dst[k] == null || (Array.isArray(dst[k]) && !dst[k].length && Array.isArray(s) && s.length)) { dst[k] = s; n++; }
+    else if (depth < 3 && s && typeof s === 'object' && !Array.isArray(s) && typeof dst[k] === 'object' && !Array.isArray(dst[k])) n += bakFill(dst[k], s, depth + 1);
+  });
+  return n;
+}
+function bakRestore(B) {
+  let n = 0;
+  BAK_KEYS.forEach((k) => {
+    if (!B[k] || typeof B[k] !== 'object') return;
+    if (SD[k] == null) { SD[k] = B[k]; n++; } else if (typeof SD[k] === 'object') n += bakFill(SD[k], B[k], 0);
+  });
+  return n;
+}
 async function relayHello(b) {
   const R = SD.relay = SD.relay || {};
   const url = String(b.url || '');
@@ -2168,24 +2197,22 @@ async function relayHello(b) {
   R.url = url; R.seen = Date.now();
   if (b.status && typeof b.status === 'object') R.status = { disk: b.status.disk || null, retention: b.status.retention || null,
     cams: (b.status.cams || []).slice(0, 12).map((c) => ({ id: String(c.id), ok: !!c.ok, gb: Number(c.gb) || 0, from: c.from || null })),
-    presence: b.status.presence || null };
+    presence: b.status.presence || null, bak: b.status.bak && typeof b.status.bak === 'object' ? { at: Number(b.status.bak.at) || null, sizes: b.status.bak.sizes || {} } : null };
   // caméra Présence : adresse chez Netatmo, pour que le relais l'enregistre en continu (il trouve ensuite son adresse locale)
   let presLive = null;
   // fresh : l'enregistreur a perdu le flux, adresse relue chez Netatmo (au plus une fois par minute)
   try { const cs = await ntCameras(!!b.fresh && !(SD.ntCams && SD.ntCams.at > Date.now() - 60000)); const pc = (cs.cameras || []).find((c) => c.type === 'NOC' && c.live); if (pc) presLive = pc.live.replace(/[/]live[/]files[/].*$/, ''); } catch (e) {}
-  // Copie de sécurité de l'eau sur la Freebox (litres par jour et par heure) : envoyée toutes les 6 h ;
-  // si la Freebox en connaît plus que le serveur (mémoire n8n perdue), elle renvoie sa copie et on complète sans rien écraser.
-  const W = SD.water = SD.water || { d: {}, at: 0, full: 0 }; W.d = W.d || {};
-  let waterRestored = 0;
-  if (b.water && typeof b.water === 'object' && b.water.d) {
-    Object.keys(b.water.d).forEach((k) => { if (/^[0-9]{8}$/.test(k) && W.d[k] == null && Number(b.water.d[k]) >= 0) { W.d[k] = Number(b.water.d[k]); waterRestored++; } });
-    SD.whp = SD.whp || {};
-    Object.keys(b.water.h || {}).forEach((k) => { const v = b.water.h[k]; if (/^[0-9]{8}$/.test(k) && !SD.whp[k] && Array.isArray(v) && v.length === 24) SD.whp[k] = v.map(Number); });
-  }
-  const bakDays = Number(b.status && b.status.water && b.status.water.days) || 0, myDays = Object.keys(W.d).length;
-  let water = null;
-  if (myDays && (!R.waterBak || R.waterBak < Date.now() - 6 * 3600000 || waterRestored)) { water = { d: W.d, h: SD.whp || {} }; R.waterBak = Date.now(); }
-  return reply(200, { ok: true, url, water, waterRestored, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive, waterWant: bakDays > myDays } });
+  // Copie de sécurité des données sur la Freebox (toutes les 6 h) : historiques (eau, gaz, électricité, coûts, températures…),
+  // réglages de l'appli (agenda, plannings, notifications…). Jamais de mot de passe ni de jeton : ces champs sont retirés.
+  // Si le serveur a perdu une partie de sa mémoire (n8n peut l'écraser), la Freebox renvoie sa copie et on ne fait que compléter.
+  let restored = 0;
+  if (b.backup && typeof b.backup === 'object') restored = bakRestore(b.backup);
+  else if (b.water && typeof b.water === 'object' && b.water.d) restored = bakRestore({ water: { d: b.water.d }, whp: b.water.h || {} }); // ancienne copie (eau seule)
+  const bs = (b.status && b.status.bak) || {}, mine = bakSizes();
+  const want = Object.keys(bs.sizes || {}).some((k) => BAK_KEYS.includes(k) && Number(bs.sizes[k]) > 200 && (mine[k] || 0) < Number(bs.sizes[k]) * 0.6) || (Number(b.status && b.status.water && b.status.water.days) || 0) > Object.keys((SD.water && SD.water.d) || {}).length;
+  let backup = null;
+  if (!R.bakAt || R.bakAt < Date.now() - 6 * 3600000 || restored) { backup = bakMake(); R.bakAt = Date.now(); }
+  return reply(200, { ok: true, url, backup, restored, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive, bakWant: want } });
 }
 
 // ---------------- Smart Life / Tuya ----------------
@@ -3723,6 +3750,7 @@ try {
     if (!CFG.nt) return reply(503, { ok: false, error: 'netatmo_not_configured' });
     return reply(200, await netatmo(body));
   }
+  if (body.action === 'bak.info') return reply(200, { ok: true, sizes: bakSizes(), at: (SD.relay && SD.relay.bakAt) || null, relay: (SD.relay && SD.relay.status && SD.relay.status.bak) || null });
   if (body.action === 'relay.hello') return await relayHello(body);
   if (body.action === 'relay.events') return await relayEvents(body);
   if (String(body.action || '').startsWith('relay.')) return reply(200, await relay(body));
