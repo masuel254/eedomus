@@ -2990,6 +2990,11 @@ try {
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
     return reply(200, { ok: true, lines: await ewHisto(pid, Math.min(100, Math.max(5, Number(body.n) || 30)), Math.max(0, Number(body.start) || 0)) });
   }
+  if (body.action === 'eedweb.config') {
+    // lecture seule : page de configuration d'un appareil (paramètres Z-Wave compris)
+    const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+    return reply(200, { ok: true, raw: ewDec(await ewGet(body.radio ? 'radio_config_select.php?channel_controller_module_id=' + pid + '&is_camera=0&type=zwave' : 'config_select.php?controller_module_id=' + pid)).slice(0, 120000) });
+  }
   if (body.action === 'eedweb.macros') {
     // lecture seule : macros d'un appareil (étapes et délais), comme l'onglet Macros du site
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');

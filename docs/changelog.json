@@ -1,7 +1,16 @@
 {
-  "version": "2.117.0",
+  "version": "2.117.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.117.1",
+      "date": "2026-12-07",
+      "time": "16:05",
+      "title": "Configuration des capteurs",
+      "changes": [
+        "Le serveur sait lire la page de configuration d'un appareil eedomus, et ses commandes Z-Wave possibles."
+      ]
+    },
     {
       "version": "2.117.0",
       "date": "2026-12-07",
@@ -3342,5 +3351,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:03"
+  "time": "16:05"
 }
