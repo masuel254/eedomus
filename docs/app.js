@@ -920,7 +920,7 @@
   }
 
   // ---------- Journaux des 3 derniers jours (présence, alarme, portes) ----------
-  var LOGS = {}, GAR = null, logsView = null, GATE_SHOWN = [];
+  var LOGS = {}, GAR = null, logsView = null;
   function loadLogs(kind, quiet) {
     var ttl = kind === 'doors' && GAR && GAR.state === 'unknown' ? 12000 : 120000; // garage à vérifier : on redemande souvent
     if (!LOGS[kind]) { try { var sv = JSON.parse(localStorage.getItem('maison-logs-' + kind) || 'null'); if (sv && sv.events) LOGS[kind] = { at: 0, data: sv }; } catch (e) {} } // dernier journal connu, affiché tout de suite
@@ -945,6 +945,22 @@
       GATEV = j.events || []; try { localStorage.setItem('maison-gate', JSON.stringify(GATEV)); } catch (e) {}
       if (logsView === 'doors' && !sheet.hidden && sheet.dataset.view === 'logs') renderLogs();
     }).catch(function () { gateAt = Date.now() - 45000; });
+  }
+  // Ouvre l'enregistrement d'une caméra au moment d'un événement : garage → caméra Garage, portail → caméra Présence
+  function camAt(which, date, label) {
+    var cams = allCams(), c = which === 'garage' ? cams.filter(function (x) { return x.src === 'imou' && norm(x.name) === 'garage'; })[0]
+      : (cams.filter(function (x) { return x.src !== 'imou' && /pr[ée]sence|ext/i.test(x.name); })[0] || cams.filter(function (x) { return x.src !== 'imou'; })[0]);
+    if (!c) return toast('Caméra ' + (which === 'garage' ? 'Garage' : 'Présence') + ' introuvable', true);
+    var day = date.slice(0, 10), rc = which === 'garage' ? c.id : 'presence-live';
+    toast('Recherche de la vidéo…');
+    return relayJson('/api/imou?cam=' + encodeURIComponent(rc) + '&date=' + day).then(function (j) {
+      var g = (j.records || []).filter(function (r) { return r.url && r.begin <= date && date < r.end; })[0];
+      if (!g) { toast('Vidéo pas encore prête sur la Freebox : voici la journée'); openRec(c.id); if (REC) { REC.date = day; loadRec(); } return; }
+      var off = Math.max(0, secs(g.begin, date) - 8);
+      openRec(c.id, { url: relayUrl(g.url) + (off ? '#t=' + off : ''), vpath: g.url, seek: off, relay: true, seg: g.begin, key: date, hd: false, hdOk: false,
+        label: label + ' · ' + date.slice(11, 16) + ' · ' + new Date(date.replace(' ', 'T')).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) });
+      if (REC) { REC.date = day; REC.segs = j.records; loadRec(); }
+    }).catch(function () { toast('Freebox injoignable pour le moment', true); });
   }
   function gateEvents() {
     var l = (GATEV || []).slice().sort(function (x, y) { return x.date < y.date ? -1 : 1; }), out = [];
@@ -1203,17 +1219,17 @@
       if (gev.length) {
         evs = evs.concat(gev.map(function (g, i) { return { date: g.date, gate: g, gi: i }; }))
           .sort(function (x, y) { return x.date < y.date ? 1 : -1; });
-        h += '<p class="note-q">Portail : pas de capteur, les ouvertures et fermetures sont repérées par le feu clignotant sur la caméra Présence (quelques oublis ou erreurs possibles). Touche une ligne pour voir la vidéo.</p>';
+        h += '<p class="note-q">Portail : pas de capteur, les ouvertures et fermetures sont repérées par le feu clignotant sur la caméra Présence (quelques oublis ou erreurs possibles). Touche une ligne du portail ou du garage pour voir la vidéo.</p>';
       }
-      GATE_SHOWN = gev;
       if (d.partial) h += '<p class="muted">eedomus n’a pas tout envoyé, nouvel essai dans quelques secondes…</p>';
       else if (!evs.length) h += '<p class="muted">Aucun changement sur les ' + nDays + ' derniers jours.</p>';
       var cur = '';
       evs.forEach(function (e) {
         var dl = dayLabel(e.date); if (dl !== cur) { if (cur) h += '</div>'; h += '<div class="lday">' + esc(dl) + '</div><div class="card2 flat logs">'; cur = dl; }
-        if (e.gate) { h += '<button class="lg gatel ' + (e.gate.close ? 'mu' : 'warnc') + '" data-gateplay="' + e.gi + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon('gate') + '</span><span>' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + ' <small>(feu vu par la caméra) ▶</small></span></button>'; return; }
-        var l = logLine(kind, e);
-        h += '<div class="lg ' + l.cls + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + '</span></div>';
+        if (e.gate) { h += '<button class="lg gatel ' + (e.gate.close ? 'mu' : 'warnc') + '" data-camat="portail|' + esc(e.gate.date) + '|' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon('gate') + '</span><span>' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + ' <small>(feu vu par la caméra) ▶ caméra</small></span></button>'; return; }
+        var l = logLine(kind, e), cw = kind === 'doors' ? (/garage/i.test(e.name) ? 'garage' : /portail/i.test(e.name) ? 'portail' : '') : '';
+        if (cw) h += '<button class="lg gatel ' + l.cls + '" data-camat="' + cw + '|' + esc(e.date) + '|' + esc(l.txt) + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + ' <small>▶ caméra</small></span></button>';
+        else h += '<div class="lg ' + l.cls + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + '</span></div>';
       });
       if (cur) h += '</div>';
     }
@@ -5651,18 +5667,7 @@
       return api({ action: 'relay.pair' }).then(function (j) { RELAY_PAIR = { code: j.code, exp: j.exp }; renderSettings(); })
         .catch(function () { toast('Serveur injoignable, réessaie', true); });
     }
-    if ((b = e.target.closest('[data-gateplay]'))) {
-      var gg = GATE_SHOWN[+b.dataset.gateplay], pc = allCams().filter(function (c) { return c.src !== 'imou'; });
-      pc = pc.filter(function (c) { return /pr[ée]sence|ext/i.test(c.name); })[0] || pc[0];
-      if (!gg || !pc) return toast('Caméra Présence introuvable', true);
-      return relayGet().then(function (R) {
-        if (!R) return toast('Freebox injoignable pour le moment', true);
-        var off = Math.max(0, gg.off - 5), sb = new Date(gg.t - gg.off * 1000);
-        openRec(pc.id, { url: relayUrl(gg.url) + (off ? '#t=' + off : ''), vpath: gg.url, seek: off, relay: true, seg: ymd(sb) + ' ' + sb.toTimeString().slice(0, 8), key: gg.date,
-          label: (gg.close ? 'Portail refermé' : 'Portail ouvert') + ' · ' + gg.date.slice(11, 16) + ' · ' + new Date(gg.t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }), hd: false, hdOk: false });
-        if (REC) { REC.date = gg.date.slice(0, 10); loadRec(); }
-      });
-    }
+    if ((b = e.target.closest('[data-camat]'))) { var ca = b.dataset.camat.split('|'); return camAt(ca[0], ca[1], ca.slice(2).join('|')); }
     if ((b = e.target.closest('[data-recplay]'))) {
       var r = REC && (REC.all ? REC.segs : REC.list); r = r && r[+b.dataset.recplay]; if (!r) return;
       var label = (recTypes(r) ? recTypes(r) + ' · ' : '') + r.begin.slice(11, 16) + ' → ' + r.end.slice(11, 16) + ' · ' + new Date(r.begin.replace(' ', 'T')).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
