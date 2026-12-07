@@ -1,7 +1,16 @@
 {
-  "version": "2.108.1",
+  "version": "2.108.2",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.108.2",
+      "date": "2026-12-07",
+      "time": "12:06",
+      "title": "Retour prévu : la dernière version gagne",
+      "changes": [
+        "Si le serveur remet une ancienne version du retour prévu (ou oublie une annulation), l'iPhone renvoie tout seul ta dernière modification."
+      ]
+    },
     {
       "version": "2.108.1",
       "date": "2026-12-07",
@@ -3149,5 +3158,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:48"
+  "time": "12:06"
 }

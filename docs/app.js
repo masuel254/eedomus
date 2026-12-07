@@ -105,13 +105,24 @@
     api({ action: 'nt.presence', on: L.on }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
   }
   var retFix = 0;
+  // Le serveur peut perdre ou remettre une ancienne version de la relance (deux exécutions qui se chevauchent) :
+  // l'iPhone garde la dernière version choisie (ou l'annulation) et la renvoie si le serveur n'a pas la même.
   function retGuard(j) {
-    var L = null; try { L = JSON.parse(localStorage.getItem('maison-ret') || 'null'); } catch (e) {}
+    var L = null, X = 0; try { L = JSON.parse(localStorage.getItem('maison-ret') || 'null'); X = +localStorage.getItem('maison-retx') || 0; } catch (e) {}
+    var P = (j && j.presence) || {}, R = P.ret, away = j && (j.mode === 'away' || j.mode === 'hg') && P.state !== 'home';
+    var send = function (body) { if (Date.now() - retFix < 20000) return; retFix = Date.now(); api(body).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {}); };
+    if (X) { // annulation choisie sur cet iPhone
+      if (!R || R.fired || Date.now() - X > 86400000) { try { localStorage.removeItem('maison-retx'); } catch (e) {} return; }
+      if ((R.setAt || 0) < X - 5000) return send({ action: 'nt.return', cancel: true });
+      try { localStorage.removeItem('maison-retx'); } catch (e) {}
+    }
     if (!L) return;
-    var P = (j && j.presence) || {};
-    if (P.ret || (L.mode === 'arr' ? L.arr - 300000 : L.at) < Date.now() + 60000 || P.state === 'home' || (j.mode !== 'away' && j.mode !== 'hg')) { if (!P.ret || P.ret.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
-    if (Date.now() - retFix < 20000) return; retFix = Date.now();
-    api(Object.assign({}, L, { action: 'nt.return', setAt: undefined, at: Math.max(L.at, Date.now() + 30000) })).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
+    var lim = L.mode === 'arr' ? L.arr - 300000 : L.at;
+    if ((R && R.fired) || lim < Date.now() + 60000 || !away) { if (!R || R.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
+    var same = R && String(R.sched || '') === String(L.sched || '') && (L.mode === 'arr' ? R.mode === 'arr' && R.arr === L.arr : R.mode !== 'arr' && R.at === L.at);
+    if (same) return;
+    if (R && (R.setAt || 0) > (L.setAt || 0) + 5000) { try { localStorage.removeItem('maison-ret'); } catch (e) {} return; } // réglé plus récemment ailleurs (autre iPhone)
+    send(Object.assign({}, L, { action: 'nt.return', setAt: undefined, at: Math.max(L.at, Date.now() + 30000) }));
   }
   function refreshHeating() {
     if (!token) return;
@@ -588,7 +599,7 @@
     retBusy = true; render();
     api(body).then(function (j) {
       NT = j; RET = null; retBusy = false;
-      try { localStorage.setItem('maison-ret', JSON.stringify(Object.assign({}, body, { action: undefined, setAt: Date.now() }))); } catch (e) {}
+      try { localStorage.setItem('maison-ret', JSON.stringify(Object.assign({}, body, { action: undefined, setAt: Date.now() }))); localStorage.removeItem('maison-retx'); } catch (e) {}
       render(); toast(arrM ? 'Arrivée prévue ' + retWhen(body.arr) : 'Relance programmée ' + retWhen(at));
     }).catch(function () { retBusy = false; render(); toast('Pas enregistré, réessaie', true); });
   }
@@ -4584,7 +4595,7 @@
     if (e.target.closest('[data-ret-save]')) return retSave();
     if (e.target.closest('[data-ret-cancel]')) {
       if (!confirmed(e.target.closest('[data-ret-cancel]'))) return;
-      try { localStorage.removeItem('maison-ret'); } catch (er) {}
+      try { localStorage.removeItem('maison-ret'); localStorage.setItem('maison-retx', String(Date.now())); } catch (er) {}
       return api({ action: 'nt.return', cancel: true }).then(function (j) { NT = j; render(); toast('Relance annulée'); }).catch(function () { toast('Netatmo ne répond pas, réessaie', true); });
     }
     if ((b = e.target.closest('[data-nt-mode]'))) {
