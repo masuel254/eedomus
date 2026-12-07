@@ -1,7 +1,16 @@
 {
-  "version": "2.121.0",
+  "version": "2.121.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.121.1",
+      "date": "2026-12-07",
+      "time": "17:33",
+      "title": "Planning eedomus",
+      "changes": [
+        "Accueil : la ligne « Journée » s'appelle maintenant « Planning eedomus »."
+      ]
+    },
     {
       "version": "2.121.0",
       "date": "2026-12-07",
@@ -3439,5 +3448,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:23"
+  "time": "17:33"
 }

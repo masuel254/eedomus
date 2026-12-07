@@ -3254,7 +3254,7 @@
     loadAgenda(false);
     var c = AG && AG.cur, t0 = c && c.today, t1 = c && c.tomorrow;
     var st = !AG ? '…' : (AGT[t0] || '?') + ' · demain ' + (AGT[t1] || '?').toLowerCase();
-    return '<div class="qrow"><span class="ic">' + icon('cal') + '</span><span class="qn"><b>Journée</b><small>' + esc(st) + '</small></span><button class="qbtn" data-agenda>Changer</button></div>';
+    return '<div class="qrow"><span class="ic">' + icon('cal') + '</span><span class="qn"><b>Planning eedomus</b><small>' + esc(st) + '</small></span><button class="qbtn" data-agenda>Changer</button></div>';
   }
   function agSeg(off, cur) {
     return '<div class="seg3" role="group">' + [1, 2, 3].map(function (t) { return '<button class="' + (cur === t ? 'on ' + AGC[t] : '') + '" data-ag-day="' + off + '" data-ag-t="' + t + '">' + AGT[t] + '</button>'; }).join('') + '</div>';
@@ -3321,7 +3321,7 @@
   }
   function renderAgenda() {
     if (sheet.dataset.view !== 'agenda') return;
-    var h = '<div class="sh-hd"><h2>Agenda</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
+    var h = '<div class="sh-hd"><h2>Planning eedomus</h2><button class="close" data-close aria-label="Fermer">×</button></div>';
     if (!AG) { sheet.innerHTML = '<div class="sh-in">' + h + '<p class="muted">Lecture de l\'agenda eedomus…</p></div>'; return; }
     var c = AG.cur || {}, d0 = agDay(0), d1 = agDay(1), J = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
     h += '<div class="agcard"><div class="ag-t">Journée <span>dans eedomus</span></div>' +
