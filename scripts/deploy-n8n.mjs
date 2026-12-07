@@ -3005,7 +3005,14 @@ try {
     const pid = Math.round(Number(body.p) || 0), n = Math.round(Number(body.n));
     if (!(pid > 0)) throw fail(400, 'bad_periph'); if (!(n >= 0 && n <= 255)) throw fail(400, 'bad_param');
     const E = SD.eedweb; if (!E || !E.user) throw fail(400, 'no_account');
-    const form = 'function_id=13&command_class_id=70&command_name_id=5&b1=' + n;
+    let form = 'function_id=13&command_class_id=70&command_name_id=5&b1=' + n;
+    if (body.set) {
+      // CONFIGURATION_SET : taille 1, 2 ou 4 octets, valeur entière envoyée octet par octet (poids fort d'abord)
+      const sz = Math.round(Number(body.size)), v = Math.round(Number(body.v));
+      if (![1, 2, 4].includes(sz) || !(v >= 0 && v < Math.pow(256, sz))) throw fail(400, 'bad_value');
+      form = 'function_id=13&command_class_id=70&command_name_id=4&b1=' + n + '&b2=' + sz;
+      for (let k = 0; k < sz; k++) form += '&b' + (3 + k) + '=' + (Math.floor(v / Math.pow(256, sz - 1 - k)) % 256);
+    }
     let r = null;
     for (let i = 0; i < 2; i++) {
       const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
