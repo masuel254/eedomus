@@ -2348,7 +2348,8 @@ async function netatmo(b) {
     if (!isFinite(at) || at < Date.now() - 60000 || at > Date.now() + 31 * 86400000) throw fail(400, 'bad_time');
     const H = await ntHomes();
     const sc = b.sched && H.heat && H.heat.schedules.find((x) => String(x.id) === String(b.sched));
-    SD.presence.ret = { at: Math.round(at), sched: sc ? String(sc.id) : null, name: sc ? sc.name : null, setAt: Date.now() };
+    const arr = Number(b.arr);
+    SD.presence.ret = { at: Math.round(at), arr: isFinite(arr) && arr >= at && arr < at + 86400000 ? Math.round(arr) : null, sched: sc ? String(sc.id) : null, name: sc ? sc.name : null, setAt: Date.now() };
     return ntHeating(true);
   }
   if (b.action === 'nt.mode') {

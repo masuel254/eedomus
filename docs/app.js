@@ -111,7 +111,7 @@
     var P = (j && j.presence) || {};
     if (P.ret || L.at < Date.now() + 60000 || P.state === 'home' || (j.mode !== 'away' && j.mode !== 'hg')) { if (!P.ret || P.ret.fired) { try { localStorage.removeItem('maison-ret'); } catch (e) {} } return; }
     if (Date.now() - retFix < 20000) return; retFix = Date.now();
-    api({ action: 'nt.return', at: L.at, sched: L.sched }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
+    api({ action: 'nt.return', at: L.at, sched: L.sched, arr: L.arr }).then(function (k) { NT = k; if (!busy()) render(); }).catch(function () {});
   }
   function refreshHeating() {
     if (!token) return;
@@ -449,9 +449,9 @@
   }
   function retLeft(at) { var m = Math.max(0, Math.round((at - Date.now()) / 60000)), j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60); return 'dans ' + (j ? j + ' j ' : '') + (j || h ? h + ' h ' : '') + (m % 60) + ' min'; }
   function retNew(R) {
-    if (R) { var d = new Date(R.at); return { d: day0(R.at), m: d.getHours() * 60 + d.getMinutes(), sched: R.sched || (NT && NT.scheduleId) }; }
+    if (R) { var d = new Date(R.at); return { d: day0(R.at), m: d.getHours() * 60 + d.getMinutes(), sched: R.sched || (NT && NT.scheduleId), a: R.arr ? Math.max(0, Math.round((R.arr - R.at) / 60000)) : 60 }; }
     var n = new Date(), late = n.getHours() >= 16;
-    return { d: day0(Date.now() + (late ? 86400000 : 0)), m: 17 * 60 + 30, sched: NT && NT.scheduleId };
+    return { d: day0(Date.now() + (late ? 86400000 : 0)), m: 17 * 60 + 30, sched: NT && NT.scheduleId, a: 60 };
   }
   function retAt() { var d = new Date(RET.d); d.setHours(Math.floor(RET.m / 60), RET.m % 60, 0, 0); return d.getTime(); }
   function retHTML(homeMode) {
@@ -462,6 +462,7 @@
     if (R && !RET) {
       var pn = R.name || ((NT.schedules || []).filter(function (x) { return String(x.id) === String(R.sched); })[0] || {}).name || NT.schedule;
       return '<div class="retcard prog"><div class="rc-hd"><span><b>Relance ' + esc(retWhen(R.at, true)) + '</b><small class="mono">' + esc(retLeft(R.at)) + '</small></span><span class="pill2 heatp">Prévu</span></div>' +
+        (R.arr ? retEstHTML(R.at, R.arr, R.sched) : '') +
         '<small>Planning « ' + esc(pn || '—') + ' » remis à ' + esc(hmTxt(new Date(R.at).getHours() * 60 + new Date(R.at).getMinutes())) + '. Jusque-là, la maison reste en ' + (homeMode === 'hg' ? 'Hors-gel' : 'Absent') + '.</small>' +
         '<div class="rc-b"><button class="act" data-ret-edit>Modifier</button><button class="act" data-ret-cancel>Annuler</button></div></div>';
     }
@@ -477,17 +478,66 @@
     return '<div class="retcard edit"><div class="rc-hd"><span><b>' + icon('flame') + 'Relancer le chauffage</b><small>Le planning revient tout seul au jour et à l’heure choisis.</small></span><button class="rc-x" data-ret-close aria-label="Fermer">×</button></div>' +
       '<div class="rc-lbl">Jour</div><div class="rc-days">' + days + '</div>' +
       '<div class="rc-lbl">Heure</div><div class="rc-time"><button data-ret-step="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt(RET.m) + '</b><button data-ret-step="15" aria-label="15 min plus tard">+</button></div>' +
+      '<div class="rc-lbl">J’arrive à</div><div class="rc-time sm"><button data-ret-arr="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt((RET.m + RET.a) % 1440) + '</b><button data-ret-arr="15" aria-label="15 min plus tard">+</button></div>' +
+      retEstHTML(at, at + RET.a * 60000, RET.sched) +
       '<div class="rc-lbl">Planning remis</div><select id="ret-plan" class="rc-sel">' + plans + '</select>' +
       (past ? '<p class="rc-warn">Cette heure est déjà passée : choisis plus tard.</p>' : '') +
       '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>Programmer · ' + esc(retWhen(at, true)) + '</button></div>';
   }
+  // ---------- Estimation de la température à l'arrivée ----------
+  // Vitesse de chauffe et de refroidissement de la pièce, mesurées sur ses 7 derniers jours (une mesure par demi-heure, gardées sur l'iPhone)
+  var retHlAsk = {};
+  function heatRates(room) {
+    var c = hlCache(room), rows = c ? c.rows : null;
+    if ((!c || Date.now() - c.at > 6 * 3600000) && !retHlAsk[room]) { retHlAsk[room] = 1; hlRefresh(room).then(function () { if (TAB === 'climate' && !busy()) render(); }); }
+    if (!rows || rows.length < 10) return null;
+    var up = 0, upT = 0, dn = 0, dnT = 0;
+    for (var i = 1; i < rows.length; i++) {
+      var a = rows[i - 1], b = rows[i], dt = b[0] - a[0];
+      if (dt <= 0 || dt > 2400 || a[1] == null || b[1] == null || a[2] == null) continue;
+      if (a[3] >= 50 && a[1] < a[2] - 0.4) { up += b[1] - a[1]; upT += dt; } // montée en température : chaudière en route, pièce loin de sa consigne
+      else if (!a[3] && a[1] > a[2] + 0.3) { dn += a[1] - b[1]; dnT += dt; } // refroidissement : pas de chauffe, pièce au-dessus de sa consigne
+    }
+    var r = { up: upT >= 5400 ? Math.max(0.2, up / upT * 3600) : null, down: dnT >= 7200 ? Math.max(0, dn / dnT * 3600) : null, hours: Math.round(upT / 3600 * 10) / 10 };
+    return r.up ? r : null;
+  }
+  // consigne de la pièce dans un planning à un instant donné (plages de la semaine, minutes depuis lundi 0h)
+  function planSpAt(schedId, roomId, t) {
+    var sp = PLANS && PLANS.schedules.filter(function (x) { return String(x.id) === String(schedId); })[0];
+    if (!sp || !sp.timetable || !sp.timetable.length) return null;
+    var d = new Date(t), o = ((d.getDay() + 6) % 7) * 1440 + d.getHours() * 60 + d.getMinutes();
+    var tt = sp.timetable.slice().sort(function (a, b) { return a.o - b.o; }), cur = tt[tt.length - 1];
+    tt.forEach(function (x) { if (x.o <= o) cur = x; });
+    var z = sp.zones.filter(function (z0) { return String(z0.id) === String(cur.z); })[0], rr = z && (z.rooms || []).filter(function (x) { return String(x.id) === String(roomId); })[0];
+    return rr && rr.t != null ? rr.t : null;
+  }
+  function retEstimate(relance, arrive, sched) {
+    var rm = ntCurrentRoom(); if (!rm || rm.temp == null) return null;
+    var k = heatRates(rm.id); if (!k) return { room: rm, wait: true };
+    var cp = curPlan(), floor = NT.mode === 'hg' ? (cp ? cp.hg : 12) : (cp ? cp.away : 16);
+    var h0 = Math.max(0, (relance - Date.now()) / 3600000);
+    var start = Math.max(Math.min(rm.temp, floor), rm.temp - (k.down || 0.3) * h0); // la pièce refroidit jusqu'à la température Absent
+    var target = planSpAt(sched, rm.id, arrive); if (target == null) target = 21;
+    var hh = Math.max(0, (arrive - relance) / 3600000), est = Math.min(Math.max(start, target), start + k.up * hh);
+    var need = target > start ? (target - start) / k.up : 0; // heures de chauffe pour atteindre la consigne
+    return { room: rm, start: start, target: target, est: est, rate: k.up, need: need, hours: k.hours };
+  }
+  function retEstHTML(relance, arrive, sched) {
+    var E = retEstimate(relance, arrive, sched); if (!E) return '';
+    if (E.wait) return '<div class="rc-est"><small>Calcul de la vitesse de chauffe du ' + esc(E.room.name) + '…</small></div>';
+    var ok = E.est >= E.target - 0.2, adv = arrive - Math.ceil(E.need * 4) / 4 * 3600000;
+    var adv2 = new Date(adv);
+    return '<div class="rc-est' + (ok ? ' ok' : '') + '"><div class="rc-e1"><span>À ton arrivée, ' + esc(hmTxt(new Date(arrive).getHours() * 60 + new Date(arrive).getMinutes())) + '</span><b>≈ ' + fmt(E.est, 1) + '°</b></div>' +
+      '<small>' + esc(E.room.name) + ' : ' + fmt(E.start, 1) + '° au départ du chauffage, consigne ' + fmt(E.target, 1) + '°. Ta maison gagne environ ' + fmt(E.rate, 1) + '° par heure de chauffe (mesuré sur tes 7 derniers jours).</small>' +
+      (ok ? '' : '<small class="rc-adv">Pour avoir ' + fmt(E.target, 1) + '° en arrivant, relance vers <b>' + hmTxt(adv2.getHours() * 60 + Math.floor(adv2.getMinutes() / 15) * 15) + '</b>.</small>') + '</div>';
+  }
   function retSave() {
     var at = retAt(); if (at < Date.now() + 60000 || retBusy) return;
     retBusy = true; render();
-    api({ action: 'nt.return', at: at, sched: RET.sched }).then(function (j) {
+    api({ action: 'nt.return', at: at, sched: RET.sched, arr: at + RET.a * 60000 }).then(function (j) {
       NT = j; RET = null; retBusy = false;
-      try { localStorage.setItem('maison-ret', JSON.stringify({ at: at, sched: j.presence && j.presence.ret && j.presence.ret.sched, setAt: Date.now() })); } catch (e) {}
-      render(); toast('Chauffage relancé ' + retWhen(at));
+      try { localStorage.setItem('maison-ret', JSON.stringify({ at: at, arr: at + RET.a * 60000, sched: j.presence && j.presence.ret && j.presence.ret.sched, setAt: Date.now() })); } catch (e) {}
+      render(); toast('Relance programmée ' + retWhen(at));
     }).catch(function () { retBusy = false; render(); toast('Pas enregistré, réessaie', true); });
   }
   // Planning Netatmo en cours (« Défaut · jusqu'à 18:00 ») et choix du planning
@@ -4477,6 +4527,7 @@
     if (e.target.closest('[data-ret-close]')) { RET = null; return render(); }
     if ((b = e.target.closest('[data-ret-day]')) && RET) { RET.d = day0(day0(Date.now()) + (+b.dataset.retDay) * 86400000 + 43200000); return render(); }
     if ((b = e.target.closest('[data-ret-step]')) && RET) { RET.m = (RET.m + (+b.dataset.retStep) + 1440) % 1440; return render(); }
+    if ((b = e.target.closest('[data-ret-arr]')) && RET) { RET.a = Math.max(0, Math.min(12 * 60, RET.a + (+b.dataset.retArr))); return render(); }
     if (e.target.closest('[data-ret-save]')) return retSave();
     if (e.target.closest('[data-ret-cancel]')) {
       if (!confirmed(e.target.closest('[data-ret-cancel]'))) return;

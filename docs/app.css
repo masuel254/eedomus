@@ -1605,3 +1605,14 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .hero .rc-days small{display:block}
 .hero .rc-time b{font:600 30px var(--f-mono);display:block}
 .retcard .act.rc-go{display:flex;justify-content:center}
+.hero .rc-time.sm b{font-size:24px}
+.rc-time.sm button{width:34px;height:34px;font-size:18px}
+.rc-est{margin-top:10px;padding:11px 12px;border-radius:12px;background:rgba(124,178,255,.08);border:1px solid rgba(124,178,255,.25)}
+.rc-est.ok{background:rgba(74,222,128,.07);border-color:rgba(74,222,128,.28)}
+.hero .rc-est .rc-e1{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hero .rc-est .rc-e1 span{font:700 13.5px var(--f-ui);color:var(--tx)}
+.hero .rc-est .rc-e1 b{font:600 24px var(--f-mono);color:var(--cool);display:inline}
+.hero .rc-est.ok .rc-e1 b{color:var(--ok)}
+.hero .rc-est small{font-size:12px;margin-top:5px}
+.hero .rc-est .rc-adv{color:var(--amber)}
+.hero .rc-est .rc-adv b{display:inline;font:800 12.5px var(--f-ui);color:var(--amber)}

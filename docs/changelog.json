@@ -1,7 +1,18 @@
 {
-  "version": "2.106.0",
+  "version": "2.107.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.107.0",
+      "date": "2026-12-07",
+      "time": "10:04",
+      "title": "Température estimée à l'arrivée",
+      "changes": [
+        "Relance du chauffage : indique l'heure où tu arrives, l'appli estime la température qu'il fera à ce moment.",
+        "Calcul fait avec la vitesse de chauffe réelle de ta maison (mesurée sur les 7 derniers jours) et la consigne du planning remis.",
+        "Si ce n'est pas assez chaud, l'appli te dit à quelle heure relancer."
+      ]
+    },
     {
       "version": "2.106.0",
       "date": "2026-12-07",
@@ -3118,5 +3129,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:59"
+  "time": "10:04"
 }
