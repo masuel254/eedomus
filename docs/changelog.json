@@ -1,7 +1,16 @@
 {
-  "version": "2.116.0",
+  "version": "2.116.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.116.1",
+      "date": "2026-12-07",
+      "time": "15:51",
+      "title": "Enquête sur l'alarme",
+      "changes": [
+        "Le serveur sait lire les macros d'un appareil et l'historique de chaque règle, pour comprendre ce qui s'est passé lors d'une alarme."
+      ]
+    },
     {
       "version": "2.116.0",
       "date": "2026-12-07",
@@ -3322,5 +3331,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:44"
+  "time": "15:51"
 }

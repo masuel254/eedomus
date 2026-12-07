@@ -1517,8 +1517,8 @@ async function healthWatch() {
 // Alarme de la maison : notification dès qu'elle sonne (sirène), rappel toutes les 3 min, puis message de fin
 // historique du site eedomus : chaque changement avec sa source (Règle, Macro, Web…), et les lancements d'une règle avec leur déclencheur
 function ewJsonp(t) { const a = t.indexOf('('), b = t.lastIndexOf(')'); return JSON.parse(a >= 0 && b > a ? t.slice(a + 1, b) : t); }
-async function ewHisto(pid, n) {
-  const j = ewJsonp(ewDec(await ewGet('json/periph_histo.php?controller_module_id=' + pid + '&start=0&limit=' + n + '&sort=value_time&dir=DESC&callback=cb')));
+async function ewHisto(pid, n, st) {
+  const j = ewJsonp(ewDec(await ewGet('json/periph_histo.php?controller_module_id=' + pid + '&start=' + (Math.round(Number(st) || 0)) + '&limit=' + n + '&sort=value_time&dir=DESC&callback=cb')));
   return (j.lines || []).map((x) => ({ v: String(x.value || ''), at: String(x.value_time || ''), src: String(x.source_name || ''), det: String(x.source_detail || '') }));
 }
 async function ewRuleHisto(id, n) {
@@ -2986,7 +2986,17 @@ try {
   if (body.action === 'eedweb.histo') {
     // lecture seule : historique d'un appareil avec la source de chaque changement (comme l'onglet Historique du site)
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
-    return reply(200, { ok: true, lines: await ewHisto(pid, Math.min(100, Math.max(5, Number(body.n) || 30))) });
+    return reply(200, { ok: true, lines: await ewHisto(pid, Math.min(100, Math.max(5, Number(body.n) || 30)), Math.max(0, Number(body.start) || 0)) });
+  }
+  if (body.action === 'eedweb.macros') {
+    // lecture seule : macros d'un appareil (étapes et délais), comme l'onglet Macros du site
+    const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+    return reply(200, { ok: true, raw: ewDec(await ewGet('macro_select.php?macro_controller_module_id=' + pid)).slice(0, 30000) });
+  }
+  if (body.action === 'eedweb.rulehisto') {
+    // lecture seule : derniers lancements d'une règle et l'appareil qui l'a déclenchée
+    const id = Math.round(Number(body.id) || 0); if (!(id > 0)) throw fail(400, 'bad_rule');
+    return reply(200, { ok: true, lines: await ewRuleHisto(id, Math.min(100, Math.max(5, Number(body.n) || 20))) });
   }
   if (body.action === 'alarm.recent') {
     let hist = null;
