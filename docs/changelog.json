@@ -1,7 +1,16 @@
 {
-  "version": "2.125.0",
+  "version": "2.125.1",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.125.1",
+      "date": "2026-12-07",
+      "time": "21:55",
+      "title": "Compteur d'eau : texte plus juste",
+      "changes": [
+        "Compteur d'eau : indique qu'il envoie un relevé chaque heure, avec l'heure du dernier"
+      ]
+    },
     {
       "version": "2.125.0",
       "date": "2026-12-07",

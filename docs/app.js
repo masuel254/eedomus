@@ -911,7 +911,7 @@
       var kind = { smallLeak: 'Petite fuite', mediumLeak: 'Fuite', largeLeak: 'Grosse fuite' }[d.leak] || 'Fuite';
       var sub = d.leak ? kind + (d.flow ? ' · ' + fmt(d.flow, 0) + ' L/h' : '') + (d.since ? ' · ' + sinceDate(ymd(new Date(d.since)) + ' ' + new Date(d.since).toTimeString().slice(0, 8)) : '')
         : d.offline ? 'Hors ligne depuis ' + (d.seen ? new Date(d.seen).toLocaleString('fr-FR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '…') + ' · surveillance arrêtée'
-        : 'Aucune fuite' + (d.temp != null ? ' · eau à ' + fmt(d.temp, 1) + '°' : '') + ' · surveillé chaque minute';
+        : 'Aucune fuite' + (d.temp != null ? ' · eau à ' + fmt(d.temp, 1) + '°' : '') + ' · relevé envoyé chaque heure' + (d.seen ? ' (dernier à ' + new Date(d.seen).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) + ')' : '');
       return '<div class="card2 water' + (d.leak ? ' leak' : d.offline ? ' off' : '') + '" data-water><div class="row"><span class="ic">' + icon('drop') + '</span><span><b>Compteur d’eau</b><small>' + esc(sub) + '</small></span>' +
         '<span class="' + (d.leak ? 'bad' : d.offline ? 'warn2' : 'ok') + '">' + (d.leak ? 'FUITE' : d.offline ? 'Hors ligne' : 'OK') + ' ›</span></div>' +
         (d.leak ? '<p class="wl-txt">Le Water Grip voit de l’eau couler en continu. Vérifie robinets, chasse d’eau, arrosage, piscine… et coupe l’arrivée d’eau au compteur si besoin.</p>' +
