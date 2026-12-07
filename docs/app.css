@@ -1733,3 +1733,7 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .er-sum td.ok { color: var(--ok); } .er-sum td.n { color: var(--cool); } .er-sum td.w { color: var(--amber); } .er-sum td.z { color: var(--s3); }
 .er-sum tfoot td { font-weight: 800; background: var(--s2); }
 .er-blk, .er-blk .er-it, .er-h { text-align: left; justify-content: flex-start; }
+.er-i { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--mu); color: var(--mu); font: italic 700 14px Georgia, serif; text-align: center; line-height: 22px; padding: 0; }
+.er-i.on { background: var(--cool); border-color: var(--cool); color: #0B1424; }
+.er-desc { background: var(--s2); margin: 0 10px 10px; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; }
+.er-desc p { margin: 0 0 6px; } .er-desc p:last-child { margin: 0; }

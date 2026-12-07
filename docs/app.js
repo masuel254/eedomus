@@ -2793,7 +2793,7 @@
   var TNAME = { sch5: 'Filtration 1', sch6: 'Filtration 2', sch7: 'Filtration 3', sch8: 'Filtration 4', sch1: 'Électrolyseur 1', sch2: 'Électrolyseur 2', sch9: 'Aux 1', sch10: 'Aux 2' };
   function tByKey() { var m = {}; ((IQ && IQ.exo && IQ.exo.schedules) || []).forEach(function (s) { m[s.key] = s; }); return m; }
   // ---------- Règles eedomus : liste, lecture en français, activer / désactiver ----------
-  var EDR = (pcGet('eedr') || {}).v || null, edrBusy = false, ER = { view: 'list', f: 'sum', q: '', id: null, g: null }, ERULE = {}, erTog = {};
+  var EDR = (pcGet('eedr') || {}).v || null, edrBusy = false, ER = { view: 'list', f: 'sum', q: '', id: null, g: null, op: {} }, ERULE = {}, erTog = {};
   try { ERULE = JSON.parse(localStorage.getItem('maison-eedrule') || '{}'); } catch (e) {}
   function edrLoad(fresh) {
     if (edrBusy) return; edrBusy = true;
@@ -2813,9 +2813,11 @@
   function erNorm(t) { t = String(t || '').toLowerCase(); try { t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} return t.trim(); }
   function erGroup(g) { return String(g || 'Sans groupe').replace(/^\[(.*)\]$/, 'Menu · $1').replace(/ \[Invisible\]/, ''); }
   function erRowHTML(x) {
-    var d = erDays(x.l), bd = d === null ? '<span class="erb n">jamais</span>' : d > 365 ? '<span class="erb w">' + Math.floor(d / 365) + ' an' + (d >= 730 ? 's' : '') + '</span>' : '';
+    var d = erDays(x.l), bd = d === null ? '' : d > 365 ? '<span class="erb w">' + Math.floor(d / 365) + ' an' + (d >= 730 ? 's' : '') + '</span>' : '';
     return '<div class="er-row"><button class="er-open" data-er-open="' + x.id + '"><b>' + esc(x.n) + '</b><small>' + esc(erWhen(x.l)) + bd + '</small></button>' +
-      '<button class="er-tg' + (x.a ? ' on' : '') + (erTog[x.id] ? ' busy' : '') + '" data-er-tog="' + x.id + '" aria-label="' + (x.a ? 'Désactiver' : 'Activer') + '"></button></div>';
+      '<button class="er-i' + (ER.op[x.id] ? ' on' : '') + '" data-er-i="' + x.id + '" aria-label="Ce que fait cette règle">i</button>' +
+      '<button class="er-tg' + (x.a ? ' on' : '') + (erTog[x.id] ? ' busy' : '') + '" data-er-tog="' + x.id + '" aria-label="' + (x.a ? 'Désactiver' : 'Activer') + '"></button></div>' +
+      (ER.op[x.id] ? '<div class="er-desc">' + (ERULE[x.id] ? erExplain(ERULE[x.id]) : ER.op[x.id] === 2 ? 'Lecture impossible pour l\'instant, réessaie.' : 'Lecture de la règle dans eedomus…') + '</div>' : '');
   }
   function erListHTML() {
     var L = (EDR && EDR.list) || [], q = erNorm(ER.q);
@@ -2846,7 +2848,7 @@
   // une condition, une action, l'heure : en français
   function erHm(v) { v = String(v); if (!/^[0-9]{3,4}$/.test(v)) return v; v = ('0' + v).slice(-4); return Number(v.slice(0, 2)) + 'h' + v.slice(2); }
   function erVal(c) { return /horloge/i.test(c.pn) ? erHm(c.t) : (c.tt != null ? c.tt : c.t); }
-  function erPn(n) { return String(n).replace(/ Ephemeride$/, '').replace(/^(.+) (\S+) \2$/, '$1 $2'); }
+  function erPn(n) { return String(n).replace(/ Ephemeride$/, '').replace(/^(.+) (\S+) \2$/, '$1 $2').replace(/^(\S+) \1$/, '$1'); }
   var ER_TRIG = { u: 'vient de passer à', d: 'devient', c: 'vient de changer', i: 'était' };
   function erCritTxt(c) {
     var clock = /horloge/i.test(c.pn), v = esc(erVal(c));
@@ -2865,11 +2867,28 @@
     var al = R.act.length ? R.act.map(function (a) { return erActTxt(a).replace(/<[^>]+>/g, ''); }).join(', ') : (R.notif ? 'envoie une notification' : 'ne fait rien');
     return '<b>' + q.charAt(0).toUpperCase() + q.slice(1) + '</b>' + si + ', alors <b>' + al + '</b>.';
   }
+  // explication complète en phrases simples (petit « i » de la liste)
+  function erExplain(R) {
+    var plain = function (h) { return h.replace(/<[^>]+>/g, ''); };
+    var trig = R.crit.filter(function (c) { return ER_TRIG[c.k] && c.k !== 'i'; }), cond = R.crit.filter(function (c) { return trig.indexOf(c) < 0; });
+    var hasOr = R.crit.some(function (c, i) { return i && c.o === 'OR'; }), h = '';
+    h += '<p><b>Elle se lance</b> ' + (R.cron.length ? R.cron.map(erCronTxt).join(', ') : trig.length ? 'au moment où ' + trig.map(function (c) { return plain(erCritTxt(c)); }).join(', ou au moment où ') : 'dès qu\'un des appareils de ses conditions change') + '.</p>';
+    if (cond.length) h += '<p><b>À condition que</b> ' + (hasOr ? '(au moins une) ' : '') + cond.map(function (c) { return plain(erCritTxt(c)); }).join(hasOr ? ' ; ou ' : ' ; et ') + '.</p>';
+    h += '<p><b>Elle fait</b> : ' + (R.act.length ? R.act.map(function (a) {
+      var n = esc(erPn(a.pn));
+      if (a.macro) return 'lance sur « ' + n + ' » une suite d\'ordres programmée dans eedomus (une macro)';
+      if (/telegram|notification/i.test(a.pn)) return 'envoie le message « ' + esc(String(a.vt != null ? a.vt : a.v).replace(/\[\/?[A-Z]+\]/g, '').trim()) + ' »';
+      return 'met « ' + n + ' » sur « ' + esc(a.vt != null ? a.vt : a.v) + ' »';
+    }).join(' ; ') : 'rien (aucune action)') + (R.notif ? ', et envoie une notification' : '') + '.</p>';
+    if (R.retrigger) h += '<p>Ensuite, elle attend ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : Math.round(R.retrigger / 60) + ' min') + ' avant de pouvoir se relancer.</p>';
+    if (!R.cron.length && !trig.length && !cond.length) h = '<p><b>Elle ne se lance jamais toute seule</b> : pas d\'heure ni de condition. Elle ne part que si on l\'appelle à la main ou depuis une autre règle.</p>' + h.replace(/^<p>.*?<\/p>/, '');
+    return h;
+  }
   function erRuleLoad(id, again) {
     api({ action: 'eedweb.rule', id: id }).then(function (j) {
-      ERULE[id] = j.rule; try { var keep = {}; Object.keys(ERULE).slice(-40).forEach(function (k) { keep[k] = ERULE[k]; }); localStorage.setItem('maison-eedrule', JSON.stringify(keep)); } catch (e) {}
-      if (sheet.dataset.view === 'eedr' && ER.view === 'rule' && ER.id === id) renderEedr();
-    }).catch(function () { if (!again) return setTimeout(function () { erRuleLoad(id, true); }, 1500); if (ER.id === id) { ER.err = true; renderEedr(); } });
+      ERULE[id] = j.rule; try { var keep = {}; Object.keys(ERULE).slice(-260).forEach(function (k) { keep[k] = ERULE[k]; }); localStorage.setItem('maison-eedrule', JSON.stringify(keep)); } catch (e) {}
+      if (sheet.dataset.view === 'eedr' && ((ER.view === 'rule' && ER.id === id) || (ER.view === 'list' && ER.op[id]))) erRefresh();
+    }).catch(function () { if (!again) return setTimeout(function () { erRuleLoad(id, true); }, 1500); if (ER.op[id]) { ER.op[id] = 2; erRefresh(); } if (ER.id === id) { ER.err = true; renderEedr(); } });
   }
   function erRuleHTML() {
     var x = ((EDR && EDR.list) || []).filter(function (y) { return y.id === ER.id; })[0] || {}, R = ERULE[ER.id];
@@ -2911,12 +2930,13 @@
     }
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
+  function erRefresh() { var el = document.getElementById('er-list'); if (ER.view === 'list' && el) el.innerHTML = erListHTML(); else renderEedr(); }
   function erToggle(id) {
     var x = ((EDR && EDR.list) || []).filter(function (y) { return y.id === id; })[0]; if (!x || erTog[id]) return;
     var want = !x.a; erTog[id] = 1; renderEedr();
     api({ action: 'eedweb.toggle', ids: [id], active: want }).then(function (j) {
       delete erTog[id]; EDR = { list: j.list, at: Date.now() }; pcSet('eedr', EDR);
-      if (ERULE[id]) ERULE[id].active = want; renderEedr(); toast('« ' + x.n + ' » ' + (want ? 'activée' : 'désactivée'));
+      if (ERULE[id]) ERULE[id].active = want; erRefresh(); toast('« ' + x.n + ' » ' + (want ? 'activée' : 'désactivée'));
     }).catch(function () { delete erTog[id]; renderEedr(); toast('eedomus ne répond pas, réessaie', true); });
   }
   // ---------- Agenda : journées eedomus (travail / maison / absence) ----------
@@ -4945,7 +4965,8 @@
       api({ action: 'agenda.notes', notes: nn, at: nat }).then(function (j) { agKeep(j); renderAgenda(); toast('Textes enregistrés'); }).catch(function () { toast('Pas enregistré sur le serveur, nouvel essai plus tard', true); });
       return;
     }
-    if (e.target.closest('[data-eedr]')) { ER = { view: 'list', f: 'sum', q: '', id: null, g: null }; sheet.scrollTop = 0; openSheet('eedr'); return; }
+    if (e.target.closest('[data-eedr]')) { ER = { view: 'list', f: 'sum', q: '', id: null, g: null, op: {} }; sheet.scrollTop = 0; openSheet('eedr'); return; }
+    if ((b = e.target.closest('[data-er-i]'))) { var ii = Number(b.dataset.erI); if (ER.op[ii]) delete ER.op[ii]; else { ER.op[ii] = 1; if (!ERULE[ii]) erRuleLoad(ii); } erRefresh(); return; }
     if ((b = e.target.closest('[data-er-tog]'))) { erToggle(Number(b.dataset.erTog)); return; }
     if ((b = e.target.closest('[data-er-open]'))) { ER.view = 'rule'; ER.id = Number(b.dataset.erOpen); ER.err = false; ER.y = sheet.scrollTop; sheet.scrollTop = 0; renderEedr(); erRuleLoad(ER.id); return; }
     if (e.target.closest('[data-er-back]')) { ER.view = 'list'; renderEedr(); sheet.scrollTop = ER.y || 0; return; }
