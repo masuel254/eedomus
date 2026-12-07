@@ -859,7 +859,9 @@ async function ewSave(b) {
   });
   const crit = [].concat(b.crit || []).slice(0, 30).map((c) => {
     const p = okP(c.p);
-    if (!EW_OPS.includes(c.op) || !EW_TYPES.includes(c.k)) throw fail(400, 'bad_crit');
+    // « n'a pas changé depuis N minutes » : type a, opérateur ch, durée parmi celles du site
+    if (c.k === 'a') { if (c.op !== 'ch' || !['1', '5', '10', '15', '30', '60', '120', '720', '1440'].includes(String(c.t))) throw fail(400, 'bad_crit'); }
+    else if (!EW_OPS.includes(c.op) || !EW_TYPES.includes(c.k)) throw fail(400, 'bad_crit');
     return { p, op: c.op, k: c.k, o: c.o === 'OR' ? 'OR' : 'AND', t: str(c.t, 60), vt: P[p].vt === 'list' ? 'list' : P[p].vt || 'float' };
   });
   const act = [].concat(b.act || []).slice(0, 30).map((a) => {

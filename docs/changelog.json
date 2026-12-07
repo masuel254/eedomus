@@ -1,7 +1,18 @@
 {
-  "version": "2.116.1",
+  "version": "2.117.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.117.0",
+      "date": "2026-12-07",
+      "time": "16:03",
+      "title": "Double détection au cellier",
+      "changes": [
+        "L'alarme ne se déclenche plus sur un seul mouvement dans le cellier : il en faut deux en moins de 5 minutes (évite les fausses alertes du volet).",
+        "La règle d'armement automatique en cas d'absence ne peut plus couper une alarme qui sonne.",
+        "Les règles avec une durée (« n'a pas changé depuis 5 min ») s'affichent correctement."
+      ]
+    },
     {
       "version": "2.116.1",
       "date": "2026-12-07",
@@ -3331,5 +3342,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:51"
+  "time": "16:03"
 }

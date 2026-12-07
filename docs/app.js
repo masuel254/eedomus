@@ -2900,8 +2900,10 @@
   function erHm(v) { v = String(v); if (!/^[0-9]{3,4}$/.test(v)) return v; v = ('0' + v).slice(-4); return Number(v.slice(0, 2)) + 'h' + v.slice(2); }
   function erVal(c) { return /horloge/i.test(c.pn) ? erHm(c.t) : (c.tt != null ? c.tt : c.t); }
   function erPn(n) { return String(n).replace(/ Ephemeride$/, '').replace(/^(.+) (\S+) \2$/, '$1 $2').replace(/^(\S+) \1$/, '$1'); }
-  var ER_TRIG = { u: 'devient', d: 'devient à l\'instant', c: 'change de valeur', i: 'était' };
+  var ER_TRIG = { u: 'devient', d: 'devient à l\'instant', c: 'change de valeur', i: 'était', a: 'n\'a pas changé depuis' };
+  function erDur(m) { m = Number(m) || 0; return m >= 60 ? (m / 60) + ' h' : m + ' min'; }
   function erCritTxt(c) {
+    if (c.k === 'a') return esc(erPn(c.pn)) + ' <b>' + (c.op === 'hb' ? 'n\'a pas contacté le serveur depuis' : ER_TRIG.a) + '</b> ' + erDur(c.t);
     var clock = /horloge/i.test(c.pn), v = esc(erVal(c));
     if (ER_TRIG[c.k] && c.op === '==') return esc(erPn(c.pn)) + ' <b>' + ER_TRIG[c.k] + '</b> ' + v;
     var op = { '==': 'est', '!=': 'n\'est pas', '>': clock ? 'est après' : 'est supérieur à', '<': clock ? 'est avant' : 'est inférieur à', '>=': clock ? 'est à partir de' : 'est au moins', '<=': clock ? 'est jusqu\'à' : 'est au plus' }[c.op] || c.op;
@@ -5216,7 +5218,7 @@
     }
     if (e.target.closest('[data-eedr]')) { ER = { view: 'list', f: 'sum', q: '', id: null, g: null, op: {} }; sheet.scrollTop = 0; openSheet('eedr'); return; }
     if (e.target.closest('[data-ed-new]')) { ER.gid = 0; var gg = ER.g && EP && (EP.groups || []).filter(function (g) { return erGroup(g.n) === ER.g; })[0]; if (gg) ER.gid = gg.id; edStart(null); return; }
-    if (e.target.closest('[data-ed-edit]')) { if (ERULE[ER.id]) edStart(ERULE[ER.id]); return; }
+    if (e.target.closest('[data-ed-edit]')) { if (ERULE[ER.id] && (ERULE[ER.id].crit || []).some(function (c) { return c.k === 'a'; })) { toast('Cette règle utilise une durée : elle se modifie dans eedomus.', true); return; } if (ERULE[ER.id]) edStart(ERULE[ER.id]); return; }
     if (e.target.closest('[data-ed-menu]')) { if (ERULE[ER.id]) edMenuStart(ERULE[ER.id]); return; }
     if (e.target.closest('[data-ed-cancel]')) { if (EDP) { EDP = null; return renderEedr(); } var wasId = ED && ED.id; ED = null; ER.view = wasId ? 'rule' : 'list'; renderEedr(); return; }
     if (e.target.closest('[data-ed-unpick]')) { EDP = null; renderEedr(); sheet.scrollTop = EDP_Y || 0; return; }
