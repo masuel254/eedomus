@@ -1,7 +1,16 @@
 {
-  "version": "2.122.1",
+  "version": "2.122.2",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.122.2",
+      "date": "2026-12-07",
+      "time": "17:53",
+      "title": "Piscine : pause en hivernage",
+      "changes": [
+        "Pas d'alerte de pH ni de redox quand l'eau de la piscine est sous 15° (hivernage). Elles reprennent toutes seules au printemps."
+      ]
+    },
     {
       "version": "2.122.1",
       "date": "2026-12-07",
@@ -3486,5 +3495,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:52"
+  "time": "17:53"
 }

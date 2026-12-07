@@ -1501,6 +1501,9 @@ async function poolRedoxWatch() {
   if (!isFinite(v) || String(b.last_value) === '' || v <= 0) return;
   const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(String(b.last_value_change).replace(' ', 'T') + 'Z');
   if (!(age < 12 * 3600000)) return; // sonde muette : mesure trop vieille
+  // hivernage : eau sous 15° (sonde Ico) → électrolyseur arrêté, le redox ne veut plus rien dire, pas d'alerte
+  const rt = await eedomus('get', 'action=periph.caract&periph_id=3557562'), bt = rt.success === 1 ? [].concat(rt.body)[0] || {} : {}, wt = Number(bt.last_value);
+  if (String(bt.last_value) !== '' && isFinite(wt) && wt < 15) { X.n = 0; if (X.on) X.on = false; return; }
   const hm = localNow().slice(11, 16), day = hm >= '09:00' && hm < '21:00', mv = Math.round(v) + ' mV';
   const bad = v < 550 ? 'low' : v > 740 ? 'high' : '';
   if (bad) {
@@ -1531,6 +1534,7 @@ async function poolChemWatch() {
   const h = Number(localNow().slice(11, 13)), day = h >= 9 && h < 21;
   const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   const sp = x.phSp || 7.4, water = x.water != null ? x.water : (d.hp && d.hp.water);
+  if (water != null && water < 15) return; // hivernage (eau sous 15°) : le pH ne veut plus rien dire, pas d'alerte
   const checks = [
     { k: 'phlow', bad: x.ph != null && x.ph < 6.8, good: x.ph != null && x.ph >= 7.0, title: () => '🧪 pH de la piscine trop bas : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · eau acide : vérifier le bidon de pH et la sonde', end: () => 'pH revenu à ' + fr(x.ph) },
     { k: 'phhigh', bad: x.ph != null && x.ph > 7.8, good: x.ph != null && x.ph <= 7.6, title: () => '🧪 pH de la piscine trop haut : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · le chlore agit mal : vérifier le bidon de pH moins', end: () => 'pH revenu à ' + fr(x.ph) },
