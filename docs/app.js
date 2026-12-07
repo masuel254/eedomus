@@ -2379,7 +2379,7 @@
     var pis = findRoom('piscine'), sdb = findRoom('sdb'), h = '';
     // raccourcis en haut de la page vers chaque partie
     var wh = waterHTML();
-    h += '<div class="seg3 jump">' + [['m-meteo', 'Météo'], wh ? ['m-eau', 'Eau'] : null, ['m-energie', 'Énergie'], ['m-piscine', 'Piscine'], ['m-regles', 'Règles']].filter(Boolean).map(function (x) { return '<button data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    h += '<div class="rfilt jump">' + [['m-meteo', 'Météo'], wh ? ['m-eau', 'Eau'] : null, ['m-energie', 'Énergie'], ['m-piscine', 'Piscine'], ['m-regles', 'Règles']].filter(Boolean).map(function (x, i) { return '<button data-jump="' + x[0] + '"' + ((jumpOn || 'm-meteo') === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>';
     h += '<div class="lbl" id="m-meteo">Météo</div>' + meteoHTML() + outTempHTML();
     if (wh) h += '<div class="lbl" id="m-eau">Eau</div>' + wh;
     h += '<div class="lbl" id="m-energie">Énergie</div><div class="card2 flat">' +
@@ -5154,6 +5154,18 @@
   }
 
   // ---------- Interactions ----------
+  // Plus : le bouton du haut suit la partie de la page affichée (Météo, Eau, Énergie…)
+  var jumpOn = null, jumpLock = 0;
+  function jumpSet(id) {
+    jumpOn = id;
+    Array.prototype.forEach.call(app.querySelectorAll('.rfilt.jump [data-jump]'), function (x) { x.classList.toggle('on', x.dataset.jump === id); });
+  }
+  app.addEventListener('scroll', function () {
+    if (Date.now() - jumpLock < 900 || !app.querySelector('.rfilt.jump')) return;
+    var top = app.getBoundingClientRect().top + 90, cur = null;
+    Array.prototype.forEach.call(app.querySelectorAll('.rfilt.jump [data-jump]'), function (x) { var el = document.getElementById(x.dataset.jump); if (el && el.getBoundingClientRect().top <= top) cur = x.dataset.jump; });
+    cur = cur || 'm-meteo'; if (cur !== jumpOn) jumpSet(cur);
+  }, { passive: true });
   function appClick(e) {
     var b;
     if ((b = e.target.closest('[data-camat]'))) { var ca = b.dataset.camat.split('|'); return camAt(ca[0], ca[1], ca.slice(2).join('|')); }
@@ -5201,7 +5213,7 @@
     if ((b = e.target.closest('[data-choice]'))) { if (b.classList.contains('on')) return; var cp = b.dataset.choice.split(':'); return send(+cp[0], +cp[1]); }
     if ((b = e.target.closest('[data-graph]'))) return openGraph(b.dataset.graph);
     if ((b = e.target.closest('[data-nt-homeroom]'))) return resetRoom(b.dataset.ntHomeroom);
-    if ((b = e.target.closest('[data-jump]'))) { var jt = document.getElementById(b.dataset.jump); if (jt) app.scrollTo({ top: Math.max(0, app.scrollTop + jt.getBoundingClientRect().top - app.getBoundingClientRect().top - 8), behavior: 'smooth' }); return; }
+    if ((b = e.target.closest('[data-jump]'))) { jumpSet(b.dataset.jump); jumpLock = Date.now(); var jt = document.getElementById(b.dataset.jump); if (jt) app.scrollTo({ top: Math.max(0, app.scrollTop + jt.getBoundingClientRect().top - app.getBoundingClientRect().top - 8), behavior: 'smooth' }); return; }
     if ((b = e.target.closest('[data-qgo]'))) {
       var qg = b.dataset.qgo;
       if (b.classList.contains('on') || qBusy[qg]) return; // déjà dans cet état / déjà envoyé

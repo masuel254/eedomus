@@ -1,7 +1,17 @@
 {
-  "version": "2.125.1",
+  "version": "2.125.2",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.125.2",
+      "date": "2026-12-07",
+      "time": "22:01",
+      "title": "Plus : onglets comme dans Pièces",
+      "changes": [
+        "Plus : les boutons du haut (Météo, Eau, Énergie, Piscine, Règles) sont sur une seule ligne, comme dans Pièces",
+        "Plus : le bouton de la partie affichée s'allume pendant qu'on fait défiler"
+      ]
+    },
     {
       "version": "2.125.1",
       "date": "2026-12-07",
@@ -3602,5 +3612,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "21:55"
+  "time": "22:01"
 }
