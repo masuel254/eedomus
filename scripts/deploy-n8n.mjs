@@ -1561,8 +1561,9 @@ async function intrusionOrigin(t) {
       for (const y of hits) {
         // règle relancée par l'armement (état de l'alarme ou zone) : c'est le détecteur de la règle, encore en mouvement, qui compte
         if (y.p === String(W.status) || (W.zones || []).includes(y.p)) {
-          const R = await ewRule(x.id), c = R.crit.find((z) => z.k !== 'e' && z.k !== 'i' && String(z.p) !== String(W.status) && !(W.zones || []).includes(String(z.p)));
-          if (c) add(c.p, c.pn, y.at, true);
+          // une règle qui surveille plusieurs détecteurs ne dit pas lequel : on laisse alors l'historique des détecteurs trancher
+          const R = await ewRule(x.id), cs = R.crit.filter((z) => z.k !== 'e' && z.k !== 'i' && String(z.p) !== String(W.status) && !(W.zones || []).includes(String(z.p)));
+          if (cs.length === 1) add(cs[0].p, cs[0].pn, y.at, true);
         } else add(y.p, y.pn, y.at);
       }
     }

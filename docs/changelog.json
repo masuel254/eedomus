@@ -1,7 +1,17 @@
 {
-  "version": "2.117.3",
+  "version": "2.118.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.118.0",
+      "date": "2026-12-07",
+      "time": "16:47",
+      "title": "Règles d'intrusion regroupées",
+      "changes": [
+        "Les 6 règles de détection d'intrusion sont regroupées en 2 : une pour les portes, une pour les détecteurs du rez-de-chaussée. Elles marchent exactement pareil.",
+        "L'origine d'une alerte reste indiquée précisément (quelle porte, quel détecteur)."
+      ]
+    },
     {
       "version": "2.117.3",
       "date": "2026-12-07",
@@ -3369,5 +3379,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:17"
+  "time": "16:47"
 }
