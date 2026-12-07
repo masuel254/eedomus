@@ -1,7 +1,18 @@
 {
-  "version": "2.111.2",
+  "version": "2.112.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.112.0",
+      "date": "2026-12-07",
+      "time": "14:06",
+      "title": "Alertes piscine et fumée",
+      "changes": [
+        "Nouvelle alerte « Qualité de l'eau de la piscine » : pH trop bas ou trop haut, eau trop chaude (mesures prises quand la filtration tourne).",
+        "L'alerte fumée de Maison surveille aussi le détecteur de l'étage.",
+        "Les vieilles règles eedomus de la piscine sont supprimées."
+      ]
+    },
     {
       "version": "2.111.2",
       "date": "2026-12-07",
@@ -3250,5 +3261,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:55"
+  "time": "14:06"
 }

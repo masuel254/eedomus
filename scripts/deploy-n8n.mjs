@@ -1248,6 +1248,41 @@ async function poolFrostWatch() {
     F.on = false;
   }
 }
+// Qualité de l'eau (électrolyseur iAquaLink) : pH trop bas / trop haut, eau trop chaude. Les mesures ne valent que pompe en marche
+// depuis 20 min (eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
+// rappel une fois par jour tant que ça dure, message quand ça revient dans la normale (avec une marge pour éviter les allers-retours).
+async function poolChemWatch() {
+  const C = SD.poolChem = SD.poolChem || {};
+  if (C.at && C.at > Date.now() - 10 * 60000) return;
+  C.at = Date.now();
+  if (!CFG.iq || !CFG.iq.exo) return;
+  const d = await iqState(false), x = d && d.exo;
+  if (!x || !x.online) return;
+  if (x.pump !== 1) { C.pumpSince = 0; return; }
+  if (!C.pumpSince) C.pumpSince = Date.now();
+  if (Date.now() - C.pumpSince < 20 * 60000) return;
+  const h = Number(localNow().slice(11, 13)), day = h >= 9 && h < 21;
+  const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+  const sp = x.phSp || 7.4, water = x.water != null ? x.water : (d.hp && d.hp.water);
+  const checks = [
+    { k: 'phlow', bad: x.ph != null && x.ph < 6.8, good: x.ph != null && x.ph >= 7.0, title: () => '🧪 pH de la piscine trop bas : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · eau acide : vérifier le bidon de pH et la sonde', end: () => 'pH revenu à ' + fr(x.ph) },
+    { k: 'phhigh', bad: x.ph != null && x.ph > 7.8, good: x.ph != null && x.ph <= 7.6, title: () => '🧪 pH de la piscine trop haut : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · le chlore agit mal : vérifier le bidon de pH moins', end: () => 'pH revenu à ' + fr(x.ph) },
+    { k: 'hot', bad: water != null && water >= 32, good: water != null && water <= 30, title: () => '🌡️ Eau de la piscine trop chaude : ' + fr(water) + '°', body: () => 'Risque d’algues : filtrer plus longtemps et vérifier le chlore', end: () => 'Eau redescendue à ' + fr(water) + '°' },
+  ];
+  for (const c of checks) {
+    const P = C[c.k] = C[c.k] || {};
+    if (c.bad) {
+      P.n = (P.n || 0) + 1;
+      if (P.n >= 2 && day && (!P.on || Date.now() - (P.remind || 0) > 22 * 3600000)) {
+        await pushNotify({ tag: 'poolchem', title: c.title(), body: (P.on ? 'Toujours · ' : '') + c.body() });
+        P.on = true; P.remind = Date.now();
+      }
+    } else {
+      P.n = 0;
+      if (P.on && c.good && day) { await pushNotify({ tag: 'poolchem', title: 'Piscine revenue à la normale', body: c.end() }); P.on = false; }
+    }
+  }
+}
 // ---- Services en panne : alerte quand un service ne répond plus depuis 1 h (rappel toutes les 6 h, message quand il revient) ----
 // eedomus, Netatmo, Tuya : dernier appel réussi / raté (on n'alerte que si les appels échouent, pas s'il n'y a eu aucun appel).
 // Relais caméras : dernier signal reçu. Caméras Imou : état envoyé par le relais (enregistrement arrêté).
@@ -2566,6 +2601,7 @@ try {
     try { await battWatch(); } catch (e) {}
     try { await elecWatch(); } catch (e) {}
     try { await poolFrostWatch(); } catch (e) {}
+    try { await poolChemWatch(); } catch (e) {}
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
     try { await linkySync(false); } catch (e) {}
@@ -2857,7 +2893,7 @@ try {
     if (body.action === 'push.testall') {
       if (!body.token || !CFG.tokens.includes(body.token)) return reply(401, { ok: false, error: 'unauthorized' });
       if (body.fmt === 'decl' || body.fmt === 'plain') SD.push.fmt = body.fmt === 'decl' ? 'decl' : null;
-      const tg = /^(test|garage|water|meteo|smoke|boiler|alarm|batt|pool|poolfrost|health|presence)$/.test(String(body.tag || '')) ? body.tag : 'test';
+      const tg = /^(test|garage|water|meteo|smoke|boiler|alarm|batt|pool|poolfrost|poolchem|health|presence)$/.test(String(body.tag || '')) ? body.tag : 'test';
       const n = await pushNotify({ tag: tg, title: String(body.title || 'Maison').slice(0, 60), body: String(body.text || 'Test des notifications').slice(0, 120), badge: null });
       return reply(200, { ok: true, sent: n });
     }

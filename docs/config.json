@@ -476,6 +476,13 @@
         "sub": "Alarme Incendie 1",
         "type": "smoke",
         "group": "smoke"
+      },
+      {
+        "id": 3538741,
+        "name": "Étage",
+        "sub": "Alarme Incendie 2",
+        "type": "smoke",
+        "group": "smoke"
       }
     ]
   },

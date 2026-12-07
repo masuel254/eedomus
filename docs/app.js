@@ -4473,11 +4473,11 @@
   sheet.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.alr) ALR_OPEN[t.dataset.alr] = t.open; }, true);
   var ALR_GROUPS = [
     { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'batt', 'health'] },
-    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost'] },
+    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost', 'poolchem'] },
     { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['wind', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -4531,6 +4531,11 @@
       'L’eau de la piscine (sonde Ico) est à 2° ou moins : risque de gel, faire tourner la pompe (filtration).',
       'Vérifié toutes les 10 min ; rappel toutes les 3 h tant que l’eau reste froide.',
       'Message de fin quand l’eau remonte à 3,5° ou plus.'] },
+    { k: 'poolchem', ic: 'drop', t: 'Qualité de l’eau de la piscine', w: '9h à 21h', s: 'pH hors 6,8 – 7,8 ou eau à 32° et plus', c: [
+      'Mesures de l’électrolyseur iAquaLink, prises seulement quand la filtration tourne depuis 20 min (eau qui circule).',
+      'pH sous 6,8 (trop bas) ou au-dessus de 7,8 (trop haut), ou eau à 32° ou plus : alerte après 2 relevés de suite (10 min d’écart).',
+      'Rappel une fois par jour tant que ça dure ; message quand ça revient dans la normale (pH entre 7,0 et 7,6, eau à 30° ou moins).',
+      'Notifications seulement entre 9h et 21h. Le risque de gel a sa propre alerte, juste au-dessus.'] },
     { k: 'health', ic: 'gear', t: 'Service en panne', w: 'Toujours', s: 'Sans réponse depuis 1 h', c: [
       'Box eedomus, Netatmo ou Tuya : alerte quand leurs réponses échouent depuis plus d’une heure.',
       'Relais caméras de la Freebox : alerte s’il n’a pas donné de nouvelles depuis plus d’une heure.',
