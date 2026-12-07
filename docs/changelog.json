@@ -1,7 +1,17 @@
 {
-  "version": "2.121.3",
+  "version": "2.122.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.122.0",
+      "date": "2026-12-07",
+      "time": "17:50",
+      "title": "Piscine : redox dans Maison",
+      "changes": [
+        "Le redox de la piscine (sonde Ico) est surveillé par Maison : notification sur l'iPhone s'il est trop bas ou trop haut.",
+        "Les anciens messages Telegram d'eedomus pour l'eau de la piscine sont supprimés."
+      ]
+    },
     {
       "version": "2.121.3",
       "date": "2026-12-07",
@@ -3467,5 +3477,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:38"
+  "time": "17:50"
 }

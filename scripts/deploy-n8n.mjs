@@ -1473,6 +1473,33 @@ async function poolFrostWatch() {
     F.on = false;
   }
 }
+// Redox de la piscine (sonde Ico, dans eedomus) : sous 550 mV (pas assez désinfectée) ou au-dessus de 740 mV.
+// Vérifié toutes les 10 min, 2 relevés de suite hors limites, notifications entre 9h et 21h, rappel une fois par jour,
+// message quand ça revient entre 570 et 720 mV. Remplace les messages Telegram d'eedomus.
+async function poolRedoxWatch() {
+  const X = SD.poolRedox = SD.poolRedox || {};
+  if (X.at && X.at > Date.now() - 10 * 60000) return;
+  X.at = Date.now();
+  const r = await eedomus('get', 'action=periph.caract&periph_id=3557563');
+  if (r.success !== 1) return;
+  const b = [].concat(r.body)[0] || {}, v = Number(b.last_value);
+  if (!isFinite(v) || String(b.last_value) === '' || v <= 0) return;
+  const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(String(b.last_value_change).replace(' ', 'T') + 'Z');
+  if (!(age < 12 * 3600000)) return; // sonde muette : mesure trop vieille
+  const hm = localNow().slice(11, 16), day = hm >= '09:00' && hm < '21:00', mv = Math.round(v) + ' mV';
+  const bad = v < 550 ? 'low' : v > 740 ? 'high' : '';
+  if (bad) {
+    X.n = X.kind === bad ? (X.n || 0) + 1 : 1; X.kind = bad;
+    if (X.n >= 2 && day && (!X.on || Date.now() - (X.remind || 0) > 23 * 3600000)) {
+      await pushNotify({ tag: 'poolchem', title: bad === 'low' ? '🧪 Redox de la piscine trop bas : ' + mv : '🧪 Redox de la piscine trop haut : ' + mv,
+        body: (X.on ? 'Toujours · ' : '') + (bad === 'low' ? 'Eau pas assez désinfectée (normal : 650 à 750 mV) : vérifier l’électrolyseur et le sel' : 'Trop de chlore (au-dessus de 740 mV) : baisser la production de l’électrolyseur') });
+      Object.assign(X, { on: true, remind: Date.now() });
+    }
+  } else {
+    X.n = 0;
+    if (X.on && v >= 570 && v <= 720 && day) { await pushNotify({ tag: 'poolchem', title: 'Redox de la piscine revenu à la normale', body: mv }); X.on = false; }
+  }
+}
 // Qualité de l'eau (électrolyseur iAquaLink) : pH trop bas / trop haut, eau trop chaude. Les mesures ne valent que pompe en marche
 // depuis 20 min (eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
 // rappel une fois par jour tant que ça dure, message quand ça revient dans la normale (avec une marge pour éviter les allers-retours).
@@ -2941,6 +2968,7 @@ try {
     try { await elecWatch(); } catch (e) {}
     try { await poolFrostWatch(); } catch (e) {}
     try { await poolChemWatch(); } catch (e) {}
+    try { await poolRedoxWatch(); } catch (e) {}
     try { await presWatch(); } catch (e) {}
     try { await routeWatch(); } catch (e) {}
     try { await linkySync(false); } catch (e) {}
