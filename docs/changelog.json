@@ -1,7 +1,16 @@
 {
-  "version": "2.124.2",
+  "version": "2.124.3",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.124.3",
+      "date": "2026-12-07",
+      "time": "21:27",
+      "title": "Historique des portes : icône caméra",
+      "changes": [
+        "Historique des portes : une petite icône caméra à droite des lignes du garage et du portail, à toucher pour voir la vidéo"
+      ]
+    },
     {
       "version": "2.124.2",
       "date": "2026-12-07",
@@ -3574,5 +3583,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "21:23"
+  "time": "21:27"
 }

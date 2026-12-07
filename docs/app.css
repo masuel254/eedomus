@@ -1785,3 +1785,7 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .rfilt::-webkit-scrollbar { display: none; }
 .rfilt button { flex: 1 0 auto; min-width: 0; padding: 9px 10px; border-radius: 11px; font-size: 13px; font-weight: 700; color: var(--mu); text-align: center; white-space: nowrap; transition: background .15s, color .15s; }
 .rfilt button.on { background: var(--s3); color: var(--tx); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+/* lignes de l'historique qui ouvrent une caméra : icône caméra à droite */
+.lg.gatel { grid-template-columns: 46px 22px 1fr 34px; }
+.lg .lcam { display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; border-radius: 9px; background: var(--s3); }
+.lg .lcam svg.i { width: 17px; height: 17px; color: var(--cool); }

@@ -1226,9 +1226,9 @@
       var cur = '';
       evs.forEach(function (e) {
         var dl = dayLabel(e.date); if (dl !== cur) { if (cur) h += '</div>'; h += '<div class="lday">' + esc(dl) + '</div><div class="card2 flat logs">'; cur = dl; }
-        if (e.gate) { h += '<button class="lg gatel ' + (e.gate.close ? 'mu' : 'warnc') + '" data-camat="portail|' + esc(e.gate.date) + '|' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon('gate') + '</span><span>' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + ' <small>(feu vu par la caméra) ▶ caméra</small></span></button>'; return; }
+        if (e.gate) { h += '<button class="lg gatel ' + (e.gate.close ? 'mu' : 'warnc') + '" data-camat="portail|' + esc(e.gate.date) + '|' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon('gate') + '</span><span>' + (e.gate.close ? 'Portail refermé' : 'Portail ouvert') + ' <small>(feu vu par la caméra)</small></span><span class="lcam">' + icon('cam') + '</span></button>'; return; }
         var l = logLine(kind, e), cw = kind === 'doors' ? (/garage/i.test(e.name) ? 'garage' : /portail/i.test(e.name) ? 'portail' : '') : '';
-        if (cw) h += '<button class="lg gatel ' + l.cls + '" data-camat="' + cw + '|' + esc(e.date) + '|' + esc(l.txt) + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + ' <small>▶ caméra</small></span></button>';
+        if (cw) h += '<button class="lg gatel ' + l.cls + '" data-camat="' + cw + '|' + esc(e.date) + '|' + esc(l.txt) + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + '</span><span class="lcam">' + icon('cam') + '</span></button>';
         else h += '<div class="lg ' + l.cls + '"><span class="lt">' + esc(e.date.slice(11, 16)) + '</span><span class="li">' + icon(l.ic) + '</span><span>' + esc(l.txt) + '</span></div>';
       });
       if (cur) h += '</div>';
