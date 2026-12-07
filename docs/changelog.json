@@ -1,7 +1,17 @@
 {
-  "version": "2.121.2",
+  "version": "2.121.3",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.121.3",
+      "date": "2026-12-07",
+      "time": "17:38",
+      "title": "Planning : la page ne remonte plus",
+      "changes": [
+        "Dans le planning, choisir Travail, Maison ou Absence ne fait plus remonter la page en haut.",
+        "Après « Enregistrer », la page montre la période ajoutée."
+      ]
+    },
     {
       "version": "2.121.2",
       "date": "2026-12-07",
@@ -3457,5 +3467,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:37"
+  "time": "17:38"
 }

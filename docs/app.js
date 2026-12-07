@@ -3373,7 +3373,9 @@
     }).join('') + '</div>';
     if (!AGE) h += '<button class="act wide" data-ag-new>+ Ajouter une période</button>';
     h += '</div><p class="ag-hint">Les jours ajoutés ici sont envoyés à eedomus la veille (journée de demain) puis juste après minuit. Le reste suit la semaine type d\'eedomus.</p>';
+    // garder la position (l'iPhone remet parfois la page en haut quand son contenu est remplacé)
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
+    requestAnimationFrame(function () { if (Math.abs(sheet.scrollTop - keep) > 2) sheet.scrollTop = keep; });
   }
   function agEdRead() { var f = document.getElementById('ag-from'), t = document.getElementById('ag-to'), n = document.getElementById('ag-name'); if (f) AGE.from = f.value; if (t) AGE.to = t.value; if (n) AGE.name = n.value.trim(); }
   function agSaveList(per, msg) {
@@ -5318,7 +5320,11 @@
     if ((b = e.target.closest('[data-ag-pick]'))) { var pd = b.dataset.agPick, pt = agTypeOf(pd); AGE = { i: -1, from: pd, to: pd, type: pt === 3 ? 2 : 3, name: '' }; renderAgenda(); var ed = sheet.querySelector('.ag-ed'); if (ed) ed.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if (e.target.closest('[data-ag-new]')) { var dn = agDay(1); AGE = { i: -1, from: dn, to: dn, type: 3, name: '' }; renderAgenda(); var ed2 = sheet.querySelector('.ag-ed'); if (ed2) ed2.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     if ((b = e.target.closest('[data-ag-edit]'))) { var ei = Number(b.dataset.agEdit), ex0 = AG.per[ei]; if (!ex0) return; AGE = { i: ei, from: ex0.from, to: ex0.to, type: ex0.type, name: ex0.name || '' }; renderAgenda(); var ed3 = sheet.querySelector('.ag-ed'); if (ed3) ed3.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
-    if ((b = e.target.closest('[data-ag-et]'))) { if (AGE) { agEdRead(); AGE.type = Number(b.dataset.agEt); renderAgenda(); } return; }
+    if ((b = e.target.closest('[data-ag-et]'))) {
+      // choix Travail / Maison / Absence : on change seulement les boutons, sans redessiner la page (elle ne bouge plus)
+      if (AGE) { AGE.type = Number(b.dataset.agEt); [].forEach.call(sheet.querySelectorAll('[data-ag-et]'), function (x) { var t = Number(x.dataset.agEt); x.className = AGE.type === t ? 'on ' + AGC[t] : ''; }); }
+      return;
+    }
     if (e.target.closest('[data-ag-cancel]')) { AGE = null; return renderAgenda(); }
     if (e.target.closest('[data-ag-save]')) {
       if (!AGE) return; agEdRead();
@@ -5327,6 +5333,7 @@
       var np = (AG.per || []).slice(), item = { from: AGE.from, to: AGE.to, type: AGE.type, name: AGE.name };
       if (AGE.i >= 0) np[AGE.i] = item; else np.push(item);
       agSaveList(np, 'Période enregistrée');
+      var li = sheet.querySelector('.ag-list'); if (li) li.scrollIntoView({ block: 'center', behavior: 'smooth' }); // montrer la période ajoutée
       return;
     }
     if ((b = e.target.closest('[data-ag-del]'))) {
