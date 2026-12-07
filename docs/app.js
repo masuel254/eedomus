@@ -1376,9 +1376,9 @@
       loadRoomHist(r.id);
       var sp = ntPend && String(ntPend.room) === String(r.id) ? ntPend.temp : r.setpoint, hp = freshHist(r.id);
       h += '<div class="hcard"><button class="hc-top" data-graph="' + esc(r.id) + '"><span>Chauffage · ' + esc(r.name) + '</span><span class="' + (roomHeat(r) ? 'heat' : 'mu') + '">' + icon('flame') + (roomHeat(r) ? 'Chauffe' : NT.boiler ? 'Chaudière en marche' : 'Au repos') + '</span></button>' +
-        '<button class="hc-mid" data-graph="' + esc(r.id) + '"><div class="big">' + fmt(r.temp, 1) + '°<em id="ntsp">Consigne ' + fmt(sp, 1) + '°</em>' + hcOut() + '</div>' +
-        '<div class="hc-sp">' + spark(lastHours(livePts(hp, r), 6), { w: 180, h: 66, ref: sp, spLine: spHist(hp, r), hours: 2, axis: true, zoom: true }) + '</div></button>' + manualHTML(r) + presenceHTML() +
-        '<div class="hc-plan"><span><b>' + esc(NT.schedule || 'Planning') + '</b> · ' + esc(schedWhen()) + '</span>' +
+        '<button class="hc-mid" data-graph="' + esc(r.id) + '"><div class="big">' + fmt(r.temp, 1) + '°<em id="ntsp">Consigne ' + fmt(sp, 1) + '°</em>' + planNext(r) + hcOut() + '</div>' +
+        '<div class="hc-sp">' + spark(lastHours(livePts(hp, r), 6), { w: 180, h: 66, ref: sp, spLine: spHist(hp, r), hours: 2, axis: true, zoom: true }) + '</div></button>' + planStrip(r) + manualHTML(r) + presenceHTML() +
+        '<div class="hc-plan"><span><b>' + esc(NT.schedule || 'Planning') + '</b> · ' + esc(planNext(r) && NT.slot.zone ? NT.slot.zone : schedWhen()) + '</span>' +
         '<span class="stp2"><button data-nt-step="-0.5" aria-label="Baisser">−</button><button data-nt-step="0.5" aria-label="Monter">+</button></span></div></div>';
     } else {
       h += '<div class="hcard"><div class="hc-top"><span>Chauffage</span><span class="mu">' + (ntErr ? 'Netatmo indisponible' : 'Connexion…') + '</span></div></div>';
@@ -1423,6 +1423,29 @@
   function findRoom(id) { var f = null; CFG.groups.forEach(function (g) { g.rooms.forEach(function (r) { if (r.id === id) f = r; }); }); return f; }
 
   // Consigne manuelle : bien visible, avec un bouton pour revenir au planning
+  // Planning des prochaines heures pour la pièce affichée (donné par le serveur : plage en cours puis changements)
+  function planSeq(r) {
+    var sl = NT && NT.slot, q = sl && sl.seq;
+    if (!q || !q.length || !r || NT.mode === 'away' || NT.mode === 'hg' || r.mode === 'manual' || r.mode === 'max') return null;
+    var age = sl.at ? Math.max(0, Math.round((Date.now() - sl.at) / 60000)) : 0; // minutes écoulées depuis la lecture
+    return q.map(function (x) { return { d: Math.max(0, x.d - age), at: x.at, zone: x.zone, t: x.t ? x.t[r.id] : null }; })
+      .filter(function (x, i) { return i === 0 || x.d > 0; });
+  }
+  function planNext(r) {
+    var q = planSeq(r); if (!q || q.length < 2 || q[1].t == null) return '';
+    return '<span class="hc-next">' + esc(q[1].at) + ' → ' + fmt(q[1].t, 1) + '°' + (q[1].zone ? ' (' + esc(q[1].zone) + ')' : '') + '</span>';
+  }
+  function planStrip(r) {
+    var q = planSeq(r); if (!q || q.length < 2) return '';
+    var W = 12 * 60, segs = [], soon = q[1].d / W < 0.16, lab = '<span style="left:0">' + (soon ? esc(q[1].at) : 'maintenant') + '</span>', lastL = soon ? q[1].d / W : 0;
+    for (var i = 0; i < q.length && q[i].d < W; i++) {
+      var end = i + 1 < q.length ? Math.min(W, q[i + 1].d) : W, w = end - q[i].d; if (w <= 0) continue;
+      var warm = q[i].t != null && q[i].t >= 19;
+      segs.push('<i class="' + (warm ? 'w' : 'c') + '" style="flex:' + w + '">' + (w >= 80 ? (q[i].t != null ? fmt(q[i].t, 1) + '°' : '') + (w >= 170 && q[i].zone ? ' ' + esc(q[i].zone) : '') : '') + '</i>');
+      if (i > 0 && q[i].d / W < 0.88 && q[i].d / W - lastL >= 0.16) lastL = q[i].d / W, lab += '<span style="left:' + (q[i].d / W * 100).toFixed(1) + '%">' + esc(q[i].at) + '</span>';
+    }
+    return '<div class="hc-strip"><div class="hs-bar">' + segs.join('') + '</div><div class="hs-lab">' + lab + '</div></div>';
+  }
   function manualHTML(r) {
     if (!r || (r.mode !== 'manual' && r.mode !== 'max')) return '';
     return '<div class="manual"><span>' + icon('hand') + '<b>' + (r.mode === 'max' ? 'Boost' : 'Manuel') + ' ' + fmt(r.setpoint, 1) + '°</b>' +

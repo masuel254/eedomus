@@ -1,7 +1,17 @@
 {
-  "version": "2.124.3",
+  "version": "2.125.0",
   "date": "2026-12-07",
   "releases": [
+    {
+      "version": "2.125.0",
+      "date": "2026-12-07",
+      "time": "21:55",
+      "title": "Chauffage : la suite du planning",
+      "changes": [
+        "Chauffage : sous la consigne, l'heure du prochain changement et la température qui suivra (ex. 22:00 → 18,5° Nuit)",
+        "Chauffage : une frise montre les 12 prochaines heures du planning de la pièce"
+      ]
+    },
     {
       "version": "2.124.3",
       "date": "2026-12-07",
@@ -3583,5 +3593,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "21:27"
+  "time": "21:55"
 }

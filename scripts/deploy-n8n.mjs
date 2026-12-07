@@ -395,6 +395,19 @@ function ntSlot(sched, tz) {
   }
   const zone = (sched.zones || []).find((z) => z.id === cur.z) || {};
   const out = { zone: zone.name || ZONE_TYPE[zone.type] || null, until: null, untilDay: null };
+  // les prochaines 24 h, pour la frise de l'appli : plage en cours puis chaque changement (nom, heure, consigne de chaque pièce)
+  const zInfo = (zid) => { const z = (sched.zones || []).find((x) => x.id === zid) || {}; const t = {}; (z.rooms || []).forEach((r) => { t[r.id] = r.t; }); return { zone: z.name || ZONE_TYPE[z.type] || null, t }; };
+  const seq = [Object.assign({ d: 0, at: null }, zInfo(cur.z))];
+  let lastZ = cur.z;
+  for (let i = 0; i < tt.length * 2; i++) {
+    const t = tt[i % tt.length], off = t.o + (i >= tt.length ? 10080 : 0);
+    if (off <= now || t.z === lastZ) continue;
+    if (off - now > 1440) break;
+    const mins = off % 1440;
+    seq.push(Object.assign({ d: off - now, at: String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0') }, zInfo(t.z)));
+    lastZ = t.z;
+  }
+  out.seq = seq; out.at = Date.now();
   if (next) {
     const o = next.o % 10080, d = Math.floor(o / 1440), mins = o % 1440;
     out.until = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');

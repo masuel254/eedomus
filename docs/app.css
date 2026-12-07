@@ -1789,3 +1789,13 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .lg.gatel { grid-template-columns: 46px 22px 1fr 34px; }
 .lg .lcam { display: flex; align-items: center; justify-content: center; width: 34px; height: 30px; border-radius: 9px; background: var(--s3); }
 .lg .lcam svg.i { width: 17px; height: 17px; color: var(--cool); }
+/* Carte Chauffage : prochain changement du planning et frise des 12 prochaines heures */
+.hc-mid .big .hc-next { display: inline-flex; align-items: center; margin-top: 7px; padding: 4px 10px; border-radius: 999px; background: var(--s3); color: var(--cool); font-size: 12px; font-weight: 700; letter-spacing: 0; white-space: nowrap; }
+.hc-strip { margin: 12px 0 10px; }
+.hs-bar { display: flex; height: 26px; border-radius: 9px; overflow: hidden; gap: 2px; }
+.hs-bar i { display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; min-width: 3px; }
+.hs-bar i.w { background: rgba(255, 138, 91, .2); color: var(--heat); }
+.hs-bar i.c { background: rgba(124, 178, 255, .15); color: var(--cool); }
+.hs-lab { position: relative; height: 15px; margin-top: 4px; font-family: var(--f-mono); font-size: 10.5px; color: var(--mu); }
+.hs-lab span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.hs-lab span:first-child { transform: none; }
