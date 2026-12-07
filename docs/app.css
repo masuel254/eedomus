@@ -1737,6 +1737,7 @@ video.hdpre { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-e
 .er-i.on { background: var(--cool); border-color: var(--cool); color: #0B1424; }
 .er-desc { background: var(--s2); margin: 0 10px 10px; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; line-height: 1.5; }
 .er-desc p { margin: 0 0 6px; } .er-desc p:last-child { margin: 0; }
+.er-desc .er-ul { margin: 0 0 8px; padding-left: 18px; } .er-desc .er-ul li { margin: 2px 0; } .er-desc .er-ul:last-child { margin-bottom: 0; }
 /* Éditeur de règles */
 .ed-new { width: 100%; text-align: center; font-weight: 800; font-size: 15px; color: #0B1424; background: var(--cool); border-radius: 14px; padding: 12px; margin: 4px 0 8px; }
 .ed-t { font-size: 20px; margin: 4px 0 8px; }

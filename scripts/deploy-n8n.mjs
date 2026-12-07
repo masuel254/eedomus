@@ -776,6 +776,22 @@ async function ewValues(ids) {
   }
   return V;
 }
+// macros d'un appareil (nom et étapes), gardées 1 jour : pour expliquer ce que fait une règle
+async function ewMacroList(pid) {
+  const E = SD.eedweb; E.mac = E.mac || {};
+  const c = E.mac[pid]; if (c && c.at > Date.now() - 86400000) return c.list;
+  let list = [];
+  try { const j = JSON.parse(ewDec(await ewGet('macro_select.php?macro_controller_module_id=' + pid))); list = (j.macros || []).map((m) => ({ id: String(m.macro_id), n: String(m.name || ''), d: (m.detail || []).map((x) => [Number(x[0]) || 0, String(x[1] || ''), String(x[3] == null ? '' : x[3])]) })); } catch (e) { if (c) return c.list; }
+  E.mac[pid] = { at: Date.now(), list };
+  const ks = Object.keys(E.mac); if (ks.length > 150) ks.sort((x, y) => E.mac[x].at - E.mac[y].at).slice(0, ks.length - 150).forEach((k) => { delete E.mac[k]; });
+  return list;
+}
+// condition « inférieur / supérieur à » sur une liste de valeurs : les valeurs qui la remplissent (ex. Couché ou Se couche)
+function ewMatch(m, op, t) {
+  if (!m || (op !== '<' && op !== '>' && op !== '!=') || !isFinite(Number(t))) return null;
+  const ks = Object.keys(m).filter((k) => isFinite(Number(k)) && (op === '<' ? Number(k) < Number(t) : op === '>' ? Number(k) > Number(t) : String(k) !== String(t)));
+  return ks.length && ks.length < Object.keys(m).length ? ks.sort((x, y) => Number(x) - Number(y)).map((k) => m[k]) : null;
+}
 async function ewRule(id) {
   const t = await ewGet('rules_select.php?rule_id=' + id);
   const names = await ewNames();
@@ -787,8 +803,22 @@ async function ewRule(id) {
     id: Number(id), type: ewStr(t, 'rule_type_id'), group: ewGroupOf(t), name: ewStr(t, 'name'), active: ewStr(t, 'active') === '1', retrigger: Number(ewStr(t, 'retrigger_delay')) || 0, last: ewStr(t, 'last_exec'),
     notif: !!(ewStr(t, 'push_to') || ewStr(t, 'sms_to') || ewStr(t, 'mail_to')),
     cron: (ewStr(t, 'cron') === '1' ? cron : []).map((c) => ({ d: Number(c.day_of_week), h: Number(c.hour), m: Number(c.minute) })),
-    crit: crit.map((c) => ({ p: Number(c.controller_module_id), pn: names[c.controller_module_id] || ('appareil ' + c.controller_module_id), op: c.criteria, t: c.target, tt: vt(String(c.controller_module_id), c.target), k: c.type || 'e', o: c.operation || 'AND', vt: c.value_type || 'list' })),
-    act: act.map((a) => ({ p: Number(a.controller_module_id), pn: names[a.controller_module_id] || ('appareil ' + a.controller_module_id), v: a.action, vt: /^macro/.test(String(a.action)) ? null : vt(String(a.controller_module_id), a.action), macro: /^macro/.test(String(a.action)) })),
+    crit: crit.map((c) => ({ p: Number(c.controller_module_id), pn: names[c.controller_module_id] || ('appareil ' + c.controller_module_id), op: c.criteria, t: c.target, tt: vt(String(c.controller_module_id), c.target), tm: ewMatch(V[String(c.controller_module_id)], c.criteria, c.target), k: c.type || 'e', o: c.operation || 'AND', vt: c.value_type || 'list' })),
+    act: await Promise.all(act.map(async (a) => {
+      const pid = String(a.controller_module_id), v = String(a.action), o = { p: Number(pid), pn: names[pid] || ('appareil ' + pid), v: a.action, vt: /^macro/.test(v) ? null : vt(pid, a.action), macro: /^macro/.test(v) };
+      const m = v.match(/^macro[|]([0-9]+)$/);
+      if (m && m[1] !== '0') {
+        try {
+          const mc = (await ewMacroList(pid)).find((x) => x.id === m[1]);
+          if (mc) {
+            if (!V[pid]) Object.assign(V, await ewValues([pid]));
+            const U = { sec: 's', min: 'min', heu: 'h', jou: 'j' };
+            o.mname = mc.n; o.steps = mc.d.map((x) => ({ w: x[0] ? x[0] + ' ' + (U[x[1]] || x[1]) : '', v: vt(pid, x[2]) != null ? vt(pid, x[2]) : x[2] }));
+          }
+        } catch (e) {}
+      }
+      return o;
+    })),
   };
 }
 function ewGroupOf(t) { const m = t.match(/"controller_rule_group_id"[ ]*:[ ]*"?([0-9]+)/); return m ? Number(m[1]) : 0; }

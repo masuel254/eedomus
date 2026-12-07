@@ -2904,12 +2904,13 @@
   function erDur(m) { m = Number(m) || 0; return m >= 60 ? (m / 60) + ' h' : m + ' min'; }
   function erCritTxt(c) {
     if (c.k === 'a') return esc(erPn(c.pn)) + ' <b>' + (c.op === 'hb' ? 'n\'a pas contacté le serveur depuis' : ER_TRIG.a) + '</b> ' + erDur(c.t);
+    if (c.tm && c.tm.length && c.op !== '!=') return esc(erPn(c.pn)) + ' <b>est</b> ' + c.tm.map(esc).join(' ou ');
     var clock = /horloge/i.test(c.pn), v = esc(erVal(c));
     if (ER_TRIG[c.k] && c.op === '==') return esc(erPn(c.pn)) + ' <b>' + ER_TRIG[c.k] + '</b> ' + v;
     var op = { '==': 'est', '!=': 'n\'est pas', '>': clock ? 'est après' : 'est supérieur à', '<': clock ? 'est avant' : 'est inférieur à', '>=': clock ? 'est à partir de' : 'est au moins', '<=': clock ? 'est jusqu\'à' : 'est au plus' }[c.op] || c.op;
     return esc(erPn(c.pn)) + ' <b>' + op + '</b> ' + v + (c.k !== 'e' && ER_TRIG[c.k] ? ' <i>(' + ER_TRIG[c.k] + ')</i>' : '');
   }
-  function erActTxt(a) { return esc(erPn(a.pn)) + ' → <b>' + esc(a.vt != null ? a.vt : a.macro ? 'macro eedomus' : a.v) + '</b>'; }
+  function erActTxt(a) { return esc(erPn(a.pn)) + ' → <b>' + (a.macro ? erActDo(a) : esc(a.vt != null ? a.vt : a.v)) + '</b>'; }
   var ER_J = { '-1': 'tous les jours', 0: 'le dimanche', 1: 'le lundi', 2: 'le mardi', 3: 'le mercredi', 4: 'le jeudi', 5: 'le vendredi', 6: 'le samedi', 7: 'le dimanche' };
   function erCronTxt(c) { return (ER_J[c.d] || 'jour ' + c.d) + (c.h < 0 ? ', toutes les heures' : ' à ' + c.h + 'h' + (c.m < 0 ? '' : ('0' + c.m).slice(-2))); }
   function erPhrase(R) {
@@ -2920,20 +2921,45 @@
     var al = R.act.length ? R.act.map(function (a) { return erActTxt(a).replace(/<[^>]+>/g, ''); }).join(', ') : (R.notif ? 'envoie une notification' : 'ne fait rien');
     return '<b>' + q.charAt(0).toUpperCase() + q.slice(1) + '</b>' + si + ', alors <b>' + al + '</b>.';
   }
-  // explication complète en phrases simples (petit « i » de la liste)
+  // explication complète en phrases simples (petit « i » de la liste), en listes courtes
+  function erShort(n) { return erPn(n).replace(/^D[ée]tect(eur|ion) (de )?Mouvement /i, '').replace(/^Philips Hue - /i, 'Hue '); }
+  function erActDo(a) {
+    if (/telegram|notification/i.test(a.pn) && !a.macro) return 'envoie le message « ' + esc(String(a.vt != null ? a.vt : a.v).replace(/\[\/?[A-Z]+\]/g, '').replace(/\[[A-Z]+:[^\]]*\]/g, '').trim()) + ' »';
+    if (a.macro && String(a.v) === 'macro|0') return 'arrête la minuterie en cours';
+    if (a.macro && a.steps && a.steps.length) return a.steps.map(function (st, i) {
+      var v = '« ' + esc(st.v) + ' »';
+      return i ? 'puis ' + (st.w ? st.w + ' plus tard ' : '') + 'sur ' + v : (st.w ? 'au bout de ' + st.w + ', met sur ' : 'met sur ') + v;
+    }).join(', ');
+    if (a.macro) return 'lance une minuterie programmée dans eedomus' + (a.mname ? ' (« ' + esc(a.mname) + ' »)' : '');
+    return 'met sur « ' + esc(a.vt != null ? a.vt : a.v) + ' »';
+  }
   function erExplain(R) {
-    var plain = function (h) { return h.replace(/<[^>]+>/g, ''); };
+    var plain = function (h) { return h.replace(/<[^>]+>/g, ''); }, li = function (a) { return '<ul class="er-ul"><li>' + a.join('</li><li>') + '</li></ul>'; };
     var trig = R.crit.filter(function (c) { return ER_TRIG[c.k] && c.k !== 'i'; }), cond = R.crit.filter(function (c) { return trig.indexOf(c) < 0; });
-    var hasOr = R.crit.some(function (c, i) { return i && c.o === 'OR'; }), h = '';
-    h += '<p><b>Elle se lance</b> ' + (R.cron.length ? R.cron.map(erCronTxt).join(', ') : trig.length ? 'au moment où ' + trig.map(function (c) { return plain(erCritTxt(c)); }).join(', ou au moment où ') : 'dès qu\'un des appareils de ses conditions change') + '.</p>';
-    if (cond.length) h += '<p><b>À condition que</b> ' + (hasOr ? '(au moins une) ' : '') + cond.map(function (c) { return plain(erCritTxt(c)); }).join(hasOr ? ' ; ou ' : ' ; et ') + '.</p>';
-    h += '<p><b>Elle fait</b> : ' + (R.act.length ? R.act.map(function (a) {
-      var n = esc(erPn(a.pn));
-      if (a.macro) return 'lance sur « ' + n + ' » une suite d\'ordres programmée dans eedomus (une macro)';
-      if (/telegram|notification/i.test(a.pn)) return 'envoie le message « ' + esc(String(a.vt != null ? a.vt : a.v).replace(/\[\/?[A-Z]+\]/g, '').trim()) + ' »';
-      return 'met « ' + n + ' » sur « ' + esc(a.vt != null ? a.vt : a.v) + ' »';
-    }).join(' ; ') : 'rien (aucune action)') + (R.notif ? ', et envoie une notification' : '') + '.</p>';
-    if (R.retrigger) h += '<p>Ensuite, elle attend ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : Math.round(R.retrigger / 60) + ' min') + ' avant de pouvoir se relancer.</p>';
+    var condOr = cond.some(function (c, i) { return i && c.o === 'OR'; }), h = '';
+    // QUAND : on regroupe les déclencheurs qui attendent la même valeur (« passe à Mouvement »)
+    if (R.cron.length) h += '<p><b>Elle se lance</b> ' + R.cron.map(erCronTxt).join(', ') + '.</p>';
+    else if (trig.length) {
+      var grp = {}, order = [];
+      trig.forEach(function (c) {
+        var k = (c.k === 'u' || c.k === 'd') && c.op === '==' ? 'passe à « ' + erVal(c) + ' »' : '';
+        if (!k) { order.push({ one: plain(erCritTxt(c)) }); return; }
+        if (!grp[k]) { grp[k] = []; order.push({ k: k }); } grp[k].push(esc(erShort(c.pn)));
+      });
+      var parts = order.map(function (o) { return o.one ? o.one : grp[o.k].length > 1 ? 'un de ces appareils ' + esc(o.k) + ' : ' + grp[o.k].join(', ') : grp[o.k][0] + ' ' + esc(o.k); });
+      h += parts.length > 1 ? '<p><b>Elle se lance quand :</b></p>' + li(parts) : '<p><b>Elle se lance quand</b> ' + parts[0] + '.</p>';
+    } else h += '<p><b>Elle se lance</b> dès qu\'un des appareils de ses conditions change.</p>';
+    if (cond.length) {
+      var cs = cond.map(function (c) { return plain(erCritTxt(c)); });
+      h += cs.length > 1 ? '<p><b>Seulement si ' + (condOr ? 'au moins une de ces conditions est vraie' : 'tout ceci est vrai') + ' :</b></p>' + li(cs) : '<p><b>Seulement si</b> ' + cs[0] + '.</p>';
+    }
+    // ALORS : les appareils qui reçoivent le même ordre sont regroupés sur une ligne
+    if (R.act.length) {
+      var ag = {}, ao = [];
+      R.act.forEach(function (a) { var d = erActDo(a); if (!ag[d]) { ag[d] = []; ao.push(d); } ag[d].push(esc(erShort(a.pn))); });
+      h += '<p><b>Ce qu\'elle fait :</b></p>' + li(ao.map(function (d) { return '<b>' + ag[d].join(', ') + '</b> : ' + d; }).concat(R.notif ? ['envoie aussi une notification'] : []));
+    } else h += '<p><b>Ce qu\'elle fait :</b> rien (aucune action)' + (R.notif ? ', sauf envoyer une notification' : '') + '.</p>';
+    if (R.retrigger) h += '<p>Ensuite, elle attend ' + (R.retrigger >= 3600 ? Math.round(R.retrigger / 3600) + ' h' : R.retrigger >= 60 ? Math.round(R.retrigger / 60) + ' min' : R.retrigger + ' s') + ' avant de pouvoir se relancer.</p>';
     if (!R.cron.length && !trig.length && !cond.length) h = '<p><b>Elle ne se lance jamais toute seule</b> : pas d\'heure ni de condition. Elle ne part que si on l\'appelle à la main ou depuis une autre règle.</p>' + h.replace(/^<p>.*?<\/p>/, '');
     return h;
   }
