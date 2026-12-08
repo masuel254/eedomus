@@ -852,7 +852,7 @@
       // au plus 5 graduations (sinon les degrés se chevauchent sur les grands écarts)
       var stp = [0.5, 1, 2, 5, 10, 20].filter(function (x) { return (y1 - y0) / x <= 4.5; })[0] || 20; if (!o.zoom && stp < 1) stp = 1;
       var gv0 = Math.ceil(y0 / stp) * stp;
-      for (var gv = gv0; gv <= y1; gv += stp) { var gy = Y(gv); s += '<line x1="' + pad + '" x2="' + (W - AX) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" class="sp-ax"/>'; lab(W - AX + 5, gy - 6, String(gv).replace('.', ',') + '°', 'start', 'ax'); }
+      for (var gv = gv0; gv <= y1; gv += stp) { var gy = Y(gv); s += '<line x1="' + pad + '" x2="' + (W - AX) + '" y1="' + gy.toFixed(1) + '" y2="' + gy.toFixed(1) + '" class="sp-ax"/>'; lab(W - AX + 5, gy - 6, String(gv).replace('.', ',') + (o.unit != null ? o.unit : '°'), 'start', 'ax'); }
     }
     if (spL.length) {
       // consigne heure par heure : marches d'escalier, limitées à la période de la courbe
@@ -2316,13 +2316,54 @@
     }
     return OUTH[k].pts;
   }
+  // Pluie et rafales des 7 derniers jours : gardées sur l'iPhone, redemandées au plus toutes les 30 min
+  var WXP = null; try { WXP = JSON.parse(localStorage.getItem('maison-wxpast') || 'null'); } catch (e) {}
+  var wxpBusy = false, OTAB = 'temp'; try { OTAB = localStorage.getItem('maison-outtab') || 'temp'; } catch (e) {}
+  function wxPast() {
+    if (!wxpBusy && (!WXP || Date.now() - WXP.at > 1800000)) {
+      wxpBusy = true;
+      api({ action: 'meteo.past' }).then(function (j) {
+        WXP = { at: Date.now(), hours: j.hours || [], days: j.days || [] };
+        try { localStorage.setItem('maison-wxpast', JSON.stringify(WXP)); } catch (e) {}
+        wxpBusy = false; if (!busy() && TAB === 'more') render();
+      }).catch(function () { wxpBusy = false; if (WXP) WXP.at = Date.now() - 1500000; });
+    }
+    return WXP;
+  }
+  var JC = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'], JL = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  function rainHTML(W) {
+    var D = (W && W.days) || [];
+    if (!D.length) return '<div class="spark-empty">Chargement de la pluie…</div>';
+    var mx = Math.max.apply(null, D.map(function (d) { return d.mm; }).concat([2]));
+    return '<div class="rbars">' + D.map(function (d) {
+      var dt = new Date(d.d + 'T12:00:00'), h = d.mm > 0 ? Math.max(3, d.mm / mx * 100) : 0;
+      return '<div class="rb"><span class="rv mono">' + (d.mm >= 0.1 ? fmt(d.mm, 1) : '–') + '</span><i style="height:' + h.toFixed(0) + '%"></i><small>' + JC[dt.getDay()] + '</small></div>';
+    }).join('') + '</div>';
+  }
   function outTempHTML() {
-    var now = Date.now() / 1000, pts = outsGet(now - 7 * 86400, now, function () { if (!busy() && TAB === 'more') render(); });
-    var n = METEO && METEO.now, cur = n && n.t != null ? n.t : (pts && pts.length ? pts[pts.length - 1][1] : null), mn = null, mx = null;
-    (pts || []).forEach(function (p) { if (mn == null || p[1] < mn) mn = p[1]; if (mx == null || p[1] > mx) mx = p[1]; });
-    return '<div class="card2"><div class="row-hd"><b>Température extérieure · 7 jours</b><span class="mono">' + (cur != null ? fmt(cur, 1) + '°' : '—') + '</span></div>' +
-      spark(pts, { w: 320, h: 80, color: '#F4B860', axis: true, zoom: true, labels: ['−7 j', '−5 j', '−3 j', '−1 j', 'auj.'] }) +
-      (mn != null ? '<p class="note-q">Mini ' + fmt(mn, 1) + '° · maxi ' + fmt(mx, 1) + '° sur la semaine</p>' : '') + '</div>';
+    var now = Date.now() / 1000, W = wxPast(), n = METEO && METEO.now, lab7 = ['−7 j', '−5 j', '−3 j', '−1 j', 'auj.'];
+    var tabs = '<div class="en-tabs">' + [['temp', 'Température'], ['rain', 'Pluie'], ['gust', 'Rafales']].map(function (t) { return '<button class="' + (OTAB === t[0] ? 'on' : '') + '" data-otab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var val = '—', body = '', foot = '';
+    if (OTAB === 'rain') {
+      var D = (W && W.days) || [], tot = 0, nd = 0; D.forEach(function (d) { tot += d.mm; if (d.mm >= 0.2) nd++; });
+      val = W ? fmt(tot, 1) + ' mm' : '—';
+      body = rainHTML(W);
+      if (W) foot = '<p class="outf">' + (tot >= 0.1 ? '💧 <b>' + fmt(tot, 1) + ' mm</b> sur 7 jours · ' + (nd ? nd + (nd > 1 ? ' jours' : ' jour') + ' de pluie' : 'quelques gouttes') : 'Pas de pluie sur 7 jours') + '</p>';
+    } else if (OTAB === 'gust') {
+      var G = ((W && W.hours) || []).filter(function (h) { return h[3] != null; }).map(function (h) { return [new Date(h[0] + ':00').getTime() / 1000, h[3]]; });
+      val = n && n.gust != null ? fmt(n.gust, 0) + ' km/h' : '—';
+      body = W ? spark(G, { w: 320, h: 80, color: '#A78BFA', axis: true, ref: 50, unit: '', labels: lab7 }) : '<div class="spark-empty">Chargement du vent…</div>';
+      if (G.length) { var pk = G.reduce(function (m, p) { return p[1] > m[1] ? p : m; }, G[0]), pd = new Date(pk[0] * 1000);
+        foot = '<p class="outf">💨 Plus forte rafale <b>' + fmt(pk[1], 0) + ' km/h</b> ' + JL[pd.getDay()] + ' à ' + pd.getHours() + 'h · pointillés = alerte à 50 km/h</p>'; }
+    } else {
+      var pts = outsGet(now - 7 * 86400, now, function () { if (!busy() && TAB === 'more') render(); }), mn = null, mx = null;
+      var cur = n && n.t != null ? n.t : (pts && pts.length ? pts[pts.length - 1][1] : null);
+      (pts || []).forEach(function (p) { if (mn == null || p[1] < mn) mn = p[1]; if (mx == null || p[1] > mx) mx = p[1]; });
+      val = cur != null ? fmt(cur, 1) + '°' : '—';
+      body = spark(pts, { w: 320, h: 80, color: '#F4B860', axis: true, zoom: true, labels: lab7 });
+      if (mn != null) foot = '<p class="outf">Mini ' + fmt(mn, 1) + '° · maxi ' + fmt(mx, 1) + '° sur la semaine</p>';
+    }
+    return '<div class="card2 outc"><div class="row-hd"><b>Dehors · 7 jours</b><span class="mono">' + val + '</span></div>' + tabs + body + foot + '</div>';
   }
   // Bandeau « Dehors » sous le graphique d'une pièce : même axe des heures (W 340, marges 30 et 8), échelle propre
   function outAt(pts, t) { var b = null, bd = Infinity; (pts || []).forEach(function (p) { var d = Math.abs(p[0] - t); if (d < bd) { bd = d; b = p; } }); return b; }
@@ -5291,6 +5332,7 @@
       if (qa === 'sauna') { if (tuOn('sauna')) { SLIDE = null; return saunaSet(false); } return openSlide('sauna-on', 'home'); }
     }
     if (e.target.closest('[data-waterack]')) { return api({ action: 'water.ack' }).then(function (j) { WATER = j.devices; render(); toast('Alarme du compteur arrêtée'); }).catch(function () { toast('Impossible pour le moment, réessaie', true); }); }
+    if ((b = e.target.closest('[data-otab]'))) { OTAB = b.dataset.otab; try { localStorage.setItem('maison-outtab', OTAB); } catch (x) {} return render(); }
     if (e.target.closest('[data-water]')) return openWater();
     if (e.target.closest('[data-meteo]')) return openMeteo();
     if ((b = e.target.closest('[data-presence]'))) {

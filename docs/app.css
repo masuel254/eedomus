@@ -1812,3 +1812,13 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .wp-parts span { color: var(--mu); font-size: 10.5px; white-space: nowrap; }
 .hc-mid .big .hc-next.away { color: var(--mu); gap: 5px; white-space: normal; }
 .hc-mid .big .hc-next.away svg.i { width: 13px; height: 13px; }
+
+/* Carte « Dehors » : pluie par jour */
+.outc .en-tabs { margin: 4px 0 10px; }
+.rbars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 112px; align-items: end; }
+.rb { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 3px; }
+.rb i { display: block; width: 62%; background: #7CB2FF; opacity: .75; border-radius: 4px 4px 2px 2px; max-height: 72px; }
+.rb .rv { font-size: 10.5px; font-weight: 600; color: #A9C8FF; }
+.rb small { font-size: 10.5px; color: var(--mu); font-family: var(--f-mono); }
+.outf { margin: 8px 2px 0; font-size: 13.5px; color: var(--mu); }
+.outf b { color: var(--tx); }

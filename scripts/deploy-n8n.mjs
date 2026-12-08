@@ -1110,6 +1110,25 @@ function meteoWhen(iso, today) {
   const jours = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
   return (diff <= 0 ? 'aujourd’hui' : diff === 1 ? 'demain' : jours[d.getUTCDay()]) + ' vers ' + h;
 }
+// Pluie et vent des 7 derniers jours (même service météo), heure par heure jusqu'à maintenant ; gardé 30 min
+async function meteoPast() {
+  const M = SD.meteoPast = SD.meteoPast || {};
+  if (M.data && M.at > Date.now() - 1800000) return M.data;
+  const H = CFG.meteoPos ? {} : await ntHomes();
+  const c = CFG.meteoPos ? [CFG.meteoPos.lon, CFG.meteoPos.lat] : H.heat && H.heat.coord;
+  if (!c) throw fail(503, 'no_location');
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c[1] + '&longitude=' + c[0] + '&timezone=Europe%2FParis&past_days=7&forecast_days=1' +
+    '&hourly=precipitation,wind_speed_10m,wind_gusts_10m';
+  const j = await helpers.httpRequest({ method: 'GET', url, json: true, timeout: 15000 });
+  const P = parisParts(), nowIso = P.year + '-' + P.month + '-' + P.day + 'T' + P.hour + ':00';
+  const hh = j.hourly || {}, r1 = (v) => (v == null ? null : Math.round(v * 10) / 10), r0 = (v) => (v == null ? null : Math.round(v));
+  const hours = (hh.time || []).map((t, i) => [t, r1(hh.precipitation[i]), r0(hh.wind_speed_10m[i]), r0(hh.wind_gusts_10m[i])]).filter((x) => x[0] <= nowIso).slice(-168);
+  // cumul par jour calculé sur les heures déjà passées (pas la prévision de la fin de journée)
+  const by = {}; hours.forEach((x) => { const d = x[0].slice(0, 10); by[d] = (by[d] || 0) + (x[1] || 0); });
+  const days = Object.keys(by).sort().slice(-7).map((d) => ({ d, mm: Math.round(by[d] * 10) / 10 }));
+  M.data = { ok: true, hours, days }; M.at = Date.now();
+  return M.data;
+}
 async function meteo(force) {
   const M = SD.meteo = SD.meteo || {};
   if (!force && M.data && M.at > Date.now() - 600000) return M.data;
@@ -3759,6 +3778,7 @@ try {
     return reply(200, { ok: true, done: SD.todoDone });
   }
   if (body.action === 'meteo') return reply(200, await meteo(!!body.force));
+  if (body.action === 'meteo.past') return reply(200, await meteoPast());
   // piles faibles (pour l'appli) : relevé du jour, refait si plus vieux que 6 h
   if (body.action === 'batt.state') {
     const B = SD.batt = SD.batt || { sent: {} };
