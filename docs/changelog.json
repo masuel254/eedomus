@@ -1,7 +1,16 @@
 {
-  "version": "2.130.3",
+  "version": "2.130.4",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.130.4",
+      "date": "2026-12-08",
+      "time": "23:37",
+      "title": "Électricité en vert",
+      "changes": [
+        "Dans Énergie, l’électricité passe en vert, comme ses graphiques et sa puissance en direct ; l’eau reste bleue, le gaz orange."
+      ]
+    },
     {
       "version": "2.130.3",
       "date": "2026-12-08",
@@ -3774,5 +3783,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:34"
+  "time": "23:37"
 }
