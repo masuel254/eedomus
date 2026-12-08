@@ -4620,7 +4620,7 @@
       '<div><i style="background:#4ADE80"></i><small>Électricité</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span>' + tag('el') + '</div>' +
       (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span>' + tag('wa') + '</div>' :
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div>' +
-      '<p class="ce-bud">Budget : <b>' + eur(c.budget, 0) + ' par mois</b>' + (COST.tab === 'month' ? '' : ', soit ' + eur(budget, 0) + (COST.tab === 'day' ? ' par jour' : COST.tab === 'week' ? ' par semaine' : ' par an')) + ' · modifiable dans Réglages du calcul</p></div>';
+      '<p class="ce-bud">Budget : <b>' + eur(c.budget, 0) + ' par mois</b> (gaz, électricité et eau)' + (COST.tab === 'month' ? '' : ', soit ' + eur(budget, 0) + (COST.tab === 'day' ? ' par jour' : COST.tab === 'week' ? ' par semaine' : ' par an')) + ' · modifiable dans Réglages du calcul</p></div>';
     // Mois : gaz relevé par GRDF, comparé au même mois de l'année précédente
     if (COST.tab === 'month' && P.days.length) {
       // total du mois : tableau mensuel GRDF, sinon somme des relevés par quinzaine qui commencent dans le mois (le 1er et le 14)
@@ -4685,7 +4685,7 @@
       st('elecPrice', 'Prix de l’électricité', 'TTC, en €/kWh' + (c.elecDays && Object.keys(c.elecDays).length ? ' (moyenne heures pleines/creuses d’après EDF ✓)' : ''), fmt(c.elecPrice, 3), 0.005) +
       st('elecFixed', 'Abonnement électricité', 'en € par mois', fmt(c.elecFixed || 0, 2) + ' €', 1) +
       (D.water ? st('waterPrice', 'Prix de l’eau', 'en €/m³ (abonnement et taxes compris)', fmt(c.waterPrice, 2) + ' €', 0.05) : '') +
-      st('budget', 'Budget mensuel', 'pour la jauge', fmt(c.budget, 0) + ' €', 10) + '</div>';
+      st('budget', 'Budget mensuel', 'gaz, électricité et eau', fmt(c.budget, 0) + ' €', 10) + '</div>';
     // Factures de gaz réelles
     var GB = c.gasBills || [];
     if (GB.length) {
