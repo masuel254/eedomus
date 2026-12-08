@@ -4586,12 +4586,15 @@
     var estE = 0;
     items.forEach(function (it) { var s = costSum(D, P.days, it.k); tot[it.k] = s; total += s.eur; estE += s.est; if (it.water) { waE += s.eur; waL += s.l; } else if (it.gas) { gasE += s.eur; gasK += s.kwh; } else { elE += s.eur; elK += s.kwh; } });
     var budget = c.budget * (COST.tab === 'day' ? 1 / 30 : COST.tab === 'week' ? 7 / 30 : COST.tab === 'month' ? 1 : 12);
-    // Jauge : gaz puis électricité, par rapport au budget
-    var R = 70, CC = 2 * Math.PI * R, fg = Math.min(1, gasE / budget), fe = Math.min(1 - fg, elE / budget), fw = Math.min(1 - fg - fe, waE / budget);
-    var ring = '<svg viewBox="0 0 170 170" width="170" height="170"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s3)" stroke-width="14"/>' +
-      (fw > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#38BDF8" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe + fw)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
-      (fe > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#4ADE80" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
-      (fg > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#FF8A5B" stroke-width="14" stroke-dasharray="' + (CC * fg).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') + '</svg>';
+    // Anneau : part de chaque énergie dans le total de la période (gaz, électricité, eau), réelle ou estimée
+    var R = 70, CC = 2 * Math.PI * R, T = gasE + elE + waE, segs = [[gasE, '#FF8A5B'], [elE, '#4ADE80'], [waE, '#38BDF8']].filter(function (x) { return x[0] > 0; });
+    var ring = '<svg viewBox="0 0 170 170" width="170" height="170"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s3)" stroke-width="14"/>', acc = 0;
+    if (T > 0) segs.forEach(function (x) {
+      var f = x[0] / T, gap = segs.length > 1 ? Math.min(3, CC * f / 3) : 0, len = Math.max(0.5, CC * f - gap);
+      ring += '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="' + x[1] + '" stroke-width="14" stroke-dasharray="' + len.toFixed(1) + ' ' + CC.toFixed(1) + '" stroke-dashoffset="' + (-CC * acc).toFixed(1) + '" transform="rotate(-90 85 85)"/>';
+      acc += f;
+    });
+    ring += '</svg>';
     var nDays = P.days.length || 1;
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
       '<button data-coststep="1" aria-label="Période suivante"' + (COST.off >= 0 ? ' disabled' : '') + '>' + icon('down') + '</button></div>' +
