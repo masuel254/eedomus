@@ -1,7 +1,16 @@
 {
-  "version": "2.131.2",
+  "version": "2.131.3",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.131.3",
+      "date": "2026-12-09",
+      "time": "00:08",
+      "title": "Anneau plus clair",
+      "changes": [
+        "Vue Jour : la moyenne « par jour » n'est plus répétée au centre de l'anneau."
+      ]
+    },
     {
       "version": "2.131.2",
       "date": "2026-12-09",

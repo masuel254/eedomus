@@ -4614,7 +4614,7 @@
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
       '<button data-coststep="1" aria-label="Période suivante"' + (COST.off >= 0 ? ' disabled' : '') + '>' + icon('down') + '</button></div>' +
       (P.title.indexOf('projection') > 0 ? '<span class="est">≈ projection sur l’année (mois à venir estimés)</span>' : '') +
-      '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
+      '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b>' + (COST.tab === 'day' ? '' : '<small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small>') + '<small>budget ' + eur(budget, 0) + '</small></div></div>' +
       '<div class="ce-leg"><span><i class="ce-s"></i>relevé ' + eur(relE, 0) + '</span><span><i class="ce-h"></i>estimé ' + eur(estE, 0) + '</span></div>' +
       '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span>' + tag('gas') + '</div>' +
       '<div><i style="background:#4ADE80"></i><small>Électricité</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span>' + tag('el') + '</div>' +
