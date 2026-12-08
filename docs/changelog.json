@@ -1,7 +1,16 @@
 {
-  "version": "2.131.1",
+  "version": "2.131.2",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.131.2",
+      "date": "2026-12-09",
+      "time": "00:08",
+      "title": "Anneau plus clair",
+      "changes": [
+        "Vue Jour : la moyenne « par jour » n'est plus répétée au centre de l'anneau."
+      ]
+    },
     {
       "version": "2.131.1",
       "date": "2026-12-09",
@@ -3811,5 +3820,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "00:03"
+  "time": "00:08"
 }
