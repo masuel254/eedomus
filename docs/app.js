@@ -4351,7 +4351,7 @@
         var mk = measDay(D, COST_CUR), ok2 = Math.max(0, LK[0] - mk);
         out.kwh = ok2; out.eur = Math.max(0, LK[1] - LK[2] - mk * c.elecPrice); out.any = true; out.real = true; return out;
       }
-      out.kwh = applElecDay(D, COST_CUR) * elecCal(D); out.eur = out.kwh * c.elecPrice; out.any = true; out.est = true; return out;
+      out.kwh = applElecDay(D, COST_CUR) * elecCal(D) * dayFrac(COST_CUR); out.eur = out.kwh * c.elecPrice; out.any = true; out.est = true; return out;
     }
     if (k === 'water') {
       if (!D.water) return out;
@@ -4363,13 +4363,16 @@
       // relevé GRDF (Gazpar) du jour : gaz réel ; sinon heures de chauffe × puissance
       var gr = D.cfg.gasReal && D.cfg.gasReal[COST_CUR];
       if (gr != null) { out.kwh = gr; out.h = D.gas.days[COST_CUR] || 0; out.eur = gr * c.gasPrice; out.any = true; out.real = true; return out; }
-      var h = D.gas.days[COST_CUR]; if (h == null) { h = D.gas.days[(+COST_CUR.slice(0, 4) - 1) + COST_CUR.slice(4)]; est = h != null; }
+      var h = D.gas.days[COST_CUR], isToday = COST_CUR === ymdK(new Date());
+      // aujourd'hui sans chauffe encore relevée : 0 h (et non le même jour de l'an dernier)
+      if (h == null && isToday) h = 0;
+      if (h == null) { h = D.gas.days[(+COST_CUR.slice(0, 4) - 1) + COST_CUR.slice(4)]; est = h != null; }
       if (h != null) { out.h = h; out.kwh = h * c.kw * gasScale(D, COST_CUR); out.eur = out.kwh * c.gasPrice; out.any = true; out.est = est; }
     }
     else if (k === 'gasfix') { if (c.gasFixed) { out.eur = c.gasFixed * 12 / 365; out.any = true; } }
     // relevé GRDF réel : il compte déjà tout le gaz (chauffage, eau chaude, cuisson) ; pas d'ajout estimé
     else if (k === 'gasx' && D.cfg.gasReal && D.cfg.gasReal[COST_CUR] != null) { out.any = true; }
-    else if (k === 'gasx') { var o = 0; APPL.forEach(function (it) { if (it.gas) o += applDay(D, it, COST_CUR); }); o *= gasScale(D, COST_CUR); out.kwh = o; out.eur = o * c.gasPrice; out.any = true; }
+    else if (k === 'gasx') { var o = 0; APPL.forEach(function (it) { if (it.gas) o += applDay(D, it, COST_CUR); }); o *= gasScale(D, COST_CUR); o *= dayFrac(COST_CUR); out.kwh = o; out.eur = o * c.gasPrice; out.any = true; }
     else {
       var e = D.elec[k] && D.elec[k].days[COST_CUR]; if (e == null && D.elec[k]) { e = costAvgOf(D, k); est = e != null; }
       if (e != null) { out.kwh = e; out.eur = e * c.elecPrice; out.any = true; out.est = est; }
@@ -4377,6 +4380,8 @@
     return out;
   }
   var COST_CUR = '';
+  // aujourd'hui : les estimations ne comptent que la part de la journée déjà écoulée
+  function dayFrac(d) { if (d !== ymdK(new Date())) return 1; var nw = new Date(); return (nw.getHours() * 60 + nw.getMinutes()) / 1440; }
   function costPeriod(tab0, off0, proj) {
     // Liste des jours de la période affichée + découpage pour le graphique
     var t = new Date(), tab = tab0 || COST.tab, off = off0 != null ? off0 : COST.off, days = [], groups = [], title = '';

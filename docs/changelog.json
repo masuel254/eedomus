@@ -1,7 +1,17 @@
 {
-  "version": "2.131.3",
+  "version": "2.131.4",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.131.4",
+      "date": "2026-12-09",
+      "time": "00:15",
+      "title": "Coût du jour corrigé",
+      "changes": [
+        "Aujourd'hui, le gaz ne reprend plus le chauffage du même jour de l'an dernier : seules les heures de chauffe réelles comptent.",
+        "Les estimations du jour en cours (eau chaude, cuisson, appareils) ne comptent que les heures déjà passées."
+      ]
+    },
     {
       "version": "2.131.3",
       "date": "2026-12-09",
@@ -3829,5 +3839,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "00:08"
+  "time": "00:15"
 }
