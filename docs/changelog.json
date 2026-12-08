@@ -1,7 +1,17 @@
 {
-  "version": "2.130.5",
+  "version": "2.131.0",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.131.0",
+      "date": "2026-12-08",
+      "time": "23:50",
+      "title": "Énergie : relevé ou estimé",
+      "changes": [
+        "L’anneau montre la part du gaz, de l’électricité et de l’eau : plein quand c’est relevé par le compteur, rayé quand c’est estimé.",
+        "Chaque case porte « ✓ relevé », « ≈ estimé » ou « ≈ en partie » ; le budget mensuel est expliqué en bas."
+      ]
+    },
     {
       "version": "2.130.5",
       "date": "2026-12-08",
@@ -3792,5 +3802,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:42"
+  "time": "23:50"
 }

@@ -1824,3 +1824,14 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .outf b { color: var(--tx); }
 .walert.storm { background: #3A1416; color: #FFC2C2; }
 .walert.snow { background: #172633; color: #D6EEFF; }
+/* Énergie : relevé (plein) / estimé (rayé) */
+.cost-hero .ce-leg { display: flex; justify-content: center; gap: 16px; font-size: 12px; color: var(--mu); margin: 2px 0 4px; }
+.cost-hero .ce-leg i { display: inline-block; width: 18px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.cost-hero .ce-s { background: #C9D0DA; }
+.cost-hero .ce-h { background: repeating-linear-gradient(45deg, #C9D0DA 0 3px, #4B5260 3px 6px); }
+.cost-k em { display: inline-block; font-style: normal; font-size: 10.5px; margin-top: 6px; padding: 1px 7px; border-radius: 8px; white-space: nowrap; }
+.cost-k em.ce-re { background: #EEF0F3; color: #0C0E11; font-weight: 700; }
+.cost-k em.ce-es { border: 1px dashed #8B94A1; color: #C9D0DA; }
+.cost-hero .ce-bud { font-size: 12px; color: var(--mu); margin: 10px 2px 0; text-align: left; }
+.cost-hero .ce-bud b { color: var(--tx); }
+.cost-k em { align-self: flex-start; justify-self: start; width: auto; }

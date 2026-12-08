@@ -4586,34 +4586,41 @@
     var estE = 0;
     items.forEach(function (it) { var s = costSum(D, P.days, it.k); tot[it.k] = s; total += s.eur; estE += s.est; if (it.water) { waE += s.eur; waL += s.l; } else if (it.gas) { gasE += s.eur; gasK += s.kwh; } else { elE += s.eur; elK += s.kwh; } });
     var budget = c.budget * (COST.tab === 'day' ? 1 / 30 : COST.tab === 'week' ? 7 / 30 : COST.tab === 'month' ? 1 : 12);
-    // Anneau : part de chaque énergie dans le total de la période (gaz, électricité, eau), réelle ou estimée
-    var R = 70, CC = 2 * Math.PI * R, T = gasE + elE + waE, segs = [[gasE, '#FF8A5B'], [elE, '#4ADE80'], [waE, '#38BDF8']].filter(function (x) { return x[0] > 0; });
-    var ring = '<svg viewBox="0 0 170 170" width="170" height="170"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s3)" stroke-width="14"/>', acc = 0;
-    if (T > 0) segs.forEach(function (x) {
-      var f = x[0] / T, gap = segs.length > 1 ? Math.min(3, CC * f / 3) : 0, len = Math.max(0.5, CC * f - gap);
-      ring += '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="' + x[1] + '" stroke-width="14" stroke-dasharray="' + len.toFixed(1) + ' ' + CC.toFixed(1) + '" stroke-dashoffset="' + (-CC * acc).toFixed(1) + '" transform="rotate(-90 85 85)"/>';
-      acc += f;
+    // Relevé = chiffre du compteur officiel ce jour-là (Linky, GRDF, compteur d'eau) ; estimé = tout le reste
+    var SPL = { gas: [0, 0], el: [0, 0], wa: [0, 0] };
+    P.days.forEach(function (d) {
+      var off = { gas: !!(D.cfg.gasReal && D.cfg.gasReal[d] != null), el: !!linkyOf(D, d), wa: !!(D.water && D.water.days[d] != null) };
+      items.forEach(function (it) { COST_CUR = d; var v = costDay(D, it.k); if (!v.any) return; var g = it.water ? 'wa' : it.gas ? 'gas' : 'el'; SPL[g][off[g] ? 0 : 1] += v.eur; });
+    });
+    var relE = SPL.gas[0] + SPL.el[0] + SPL.wa[0]; estE = SPL.gas[1] + SPL.el[1] + SPL.wa[1];
+    // Anneau : part de chaque énergie dans le total ; partie relevée pleine, partie estimée rayée
+    var R = 70, CC = 2 * Math.PI * R, T = relE + estE, COLS = { gas: '#FF8A5B', el: '#4ADE80', wa: '#38BDF8' };
+    var ring = '<svg viewBox="0 0 170 170" width="170" height="170"><defs>' + ['gas', 'el', 'wa'].map(function (g) {
+      return '<pattern id="rh-' + g + '" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="' + COLS[g] + '" fill-opacity=".3"/><rect width="3" height="6" fill="' + COLS[g] + '"/></pattern>'; }).join('') +
+      '</defs><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s3)" stroke-width="14"/>', acc = 0;
+    var segs = []; ['gas', 'el', 'wa'].forEach(function (g) { if (SPL[g][0] + SPL[g][1] > 0) segs.push(g); });
+    if (T > 0) segs.forEach(function (g) {
+      var f = (SPL[g][0] + SPL[g][1]) / T, gap = segs.length > 1 ? Math.min(3, CC * f / 3) : 0, fr = SPL[g][0] / T, fe2 = SPL[g][1] / T;
+      [[fr, COLS[g]], [fe2, 'url(#rh-' + g + ')']].forEach(function (x, j) {
+        if (x[0] <= 0) return;
+        var len = CC * x[0] - (j === 1 || fe2 <= 0 ? gap : 0);
+        if (len > 0.3) ring += '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="' + x[1] + '" stroke-width="14" stroke-dasharray="' + len.toFixed(1) + ' ' + CC.toFixed(1) + '" stroke-dashoffset="' + (-CC * acc).toFixed(1) + '" transform="rotate(-90 85 85)"/>';
+        acc += x[0];
+      });
     });
     ring += '</svg>';
+    var tag = function (g) { var r = SPL[g][0], e = SPL[g][1]; return '<em class="' + (e < 0.005 ? 'ce-re">✓ relevé' : r < 0.005 ? 'ce-es">≈ estimé' : 'ce-es">≈ en partie') + '</em>'; };
     var nDays = P.days.length || 1;
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
       '<button data-coststep="1" aria-label="Période suivante"' + (COST.off >= 0 ? ' disabled' : '') + '>' + icon('down') + '</button></div>' +
-      // électricité réelle quand tous les jours de la période viennent du compteur Linky ; le gaz reste estimé (Gazpar pas encore relié)
-      (function () {
-        var n = P.days.length, lk = P.days.filter(function (d) { return linkyOf(D, d); }).length, gk = P.days.filter(function (d) { return D.cfg.gasReal && D.cfg.gasReal[d] != null; }).length;
-        // eau : mesurée à l'entrée de la maison par le Water Grip (réelle les jours où il a compté)
-        var wk = D.water ? P.days.filter(function (d) { return D.water.days[d] != null; }).length : 0;
-        if (P.title.indexOf('projection') > 0) return '<span class="est">≈ projection sur l’année</span>';
-        // chaque partie en vert quand elle est réelle ; le fond reste orange tant que tout n'est pas réel
-        var part = function (lab, k, fem) { var t = k === n ? lab + (fem ? ' réelle' : ' réel') : k ? lab + (fem ? ' réelle ' : ' réel ') + k + ' j sur ' + n : lab + (fem ? ' estimée' : ' estimé'); return '<b class="' + (k === n ? 'okp' : '') + '">' + t + '</b>'; };
-        return '<span class="est' + (lk === n && gk === n && (!D.water || wk === n) ? ' real' : '') + '">' + (lk || gk || wk ? part('Électricité', lk, true) + '&nbsp;· ' + part('gaz', gk) + (D.water ? '&nbsp;· ' + part('eau', wk, true) : '') : '≈ estimation') + '</span>';
-      })() +
-      (estE >= 1 ? '<p class="est-note">dont ' + eur(estE, 0) + (P.title.indexOf('projection') > 0 ? ' estimés (jours sans relevé et mois à venir)' : ' estimés (jours sans relevé)') + '</p>' : '') +
+      (P.title.indexOf('projection') > 0 ? '<span class="est">≈ projection sur l’année (mois à venir estimés)</span>' : '') +
       '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
-      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz' + (P.days.length && P.days.every(function (d) { return D.cfg.gasReal && D.cfg.gasReal[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
-      '<div><i style="background:#4ADE80"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
-      (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau' + (P.days.length && P.days.every(function (d) { return D.water.days[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
-      '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
+      '<div class="ce-leg"><span><i class="ce-s"></i>relevé ' + eur(relE, 0) + '</span><span><i class="ce-h"></i>estimé ' + eur(estE, 0) + '</span></div>' +
+      '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span>' + tag('gas') + '</div>' +
+      '<div><i style="background:#4ADE80"></i><small>Électricité</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span>' + tag('el') + '</div>' +
+      (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span>' + tag('wa') + '</div>' :
+      '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div>' +
+      '<p class="ce-bud">Budget : <b>' + eur(c.budget, 0) + ' par mois</b>' + (COST.tab === 'month' ? '' : ', soit ' + eur(budget, 0) + (COST.tab === 'day' ? ' par jour' : COST.tab === 'week' ? ' par semaine' : ' par an')) + ' · modifiable dans Réglages du calcul</p></div>';
     // Mois : gaz relevé par GRDF, comparé au même mois de l'année précédente
     if (COST.tab === 'month' && P.days.length) {
       // total du mois : tableau mensuel GRDF, sinon somme des relevés par quinzaine qui commencent dans le mois (le 1er et le 14)
