@@ -1433,7 +1433,7 @@
   }
   function planNext(r) {
     var q = planSeq(r); if (!q || q.length < 2 || q[1].t == null) return '';
-    return '<span class="hc-next">' + esc(q[1].at) + ' → ' + fmt(q[1].t, 1) + '°' + (q[1].zone ? ' (' + esc(q[1].zone) + ')' : '') + '</span>';
+    return '<span class="hc-next">' + esc(q[1].at) + ' → ' + fmt(q[1].t, 1) + '°</span>';
   }
   function planStrip(r) {
     var q = planSeq(r); if (!q || q.length < 2) return '';
