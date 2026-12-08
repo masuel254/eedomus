@@ -4258,7 +4258,7 @@
     { k: 'gasx', name: 'Eau chaude + cuisine (gaz, estimés)', icon: 'flame', color: '#FFB38F', gas: true },
     { k: 'gasfix', name: 'Abonnement gaz + taxes fixes', icon: 'cal', color: '#C9A38F', gas: true },
     { k: 'elecfix', name: 'Abonnement électricité', icon: 'cal', color: '#8FB3E0' },
-    { k: 'water', name: 'Eau', icon: 'drop', color: '#2DD4BF', water: true }
+    { k: 'water', name: 'Eau', icon: 'drop', color: '#38BDF8', water: true }
   ];
   function costLoad(body) {
     if (!COST) return;
@@ -4589,8 +4589,8 @@
     // Jauge : gaz puis électricité, par rapport au budget
     var R = 70, CC = 2 * Math.PI * R, fg = Math.min(1, gasE / budget), fe = Math.min(1 - fg, elE / budget), fw = Math.min(1 - fg - fe, waE / budget);
     var ring = '<svg viewBox="0 0 170 170" width="170" height="170"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--s3)" stroke-width="14"/>' +
-      (fw > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#2DD4BF" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe + fw)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
-      (fe > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#5BA8FF" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
+      (fw > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#38BDF8" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe + fw)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
+      (fe > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#FACC15" stroke-width="14" stroke-dasharray="' + (CC * (fg + fe)).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') +
       (fg > 0 ? '<circle cx="85" cy="85" r="' + R + '" fill="none" stroke="#FF8A5B" stroke-width="14" stroke-dasharray="' + (CC * fg).toFixed(1) + ' ' + CC.toFixed(1) + '" transform="rotate(-90 85 85)" stroke-linecap="round"/>' : '') + '</svg>';
     var nDays = P.days.length || 1;
     h += '<div class="en-card cost-hero"><div class="en-period"><button data-coststep="-1" aria-label="Période précédente">' + icon('down') + '</button><span>' + esc(P.title.charAt(0).toUpperCase() + P.title.slice(1)) + '</span>' +
@@ -4608,8 +4608,8 @@
       (estE >= 1 ? '<p class="est-note">dont ' + eur(estE, 0) + (P.title.indexOf('projection') > 0 ? ' estimés (jours sans relevé et mois à venir)' : ' estimés (jours sans relevé)') + '</p>' : '') +
       '<div class="cring">' + ring + '<div class="crc"><b class="mono">' + eur(total, 0) + '</b><small>' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + ' par jour</small><small>budget ' + eur(budget, 0) + '</small></div></div>' +
       '<div class="cost-k"><div><i style="background:#FF8A5B"></i><small>Gaz' + (P.days.length && P.days.every(function (d) { return D.cfg.gasReal && D.cfg.gasReal[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(gasE, 0) + '</b><span>' + fmt(gasK, 0) + ' kWh</span></div>' +
-      '<div><i style="background:#5BA8FF"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
-      (D.water ? '<div><i style="background:#2DD4BF"></i><small>Eau' + (P.days.length && P.days.every(function (d) { return D.water.days[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
+      '<div><i style="background:#FACC15"></i><small>Électricité' + (P.days.length && P.days.every(function (d) { return linkyOf(D, d); }) ? ' ✓' : '') + '</small><b class="mono">' + eur(elE, 0) + '</b><span>' + fmt(elK, 0) + ' kWh</span></div>' +
+      (D.water ? '<div><i style="background:#38BDF8"></i><small>Eau' + (P.days.length && P.days.every(function (d) { return D.water.days[d] != null; }) ? ' ✓' : ' ≈') + '</small><b class="mono">' + eur(waE, 0) + '</b><span>' + (waL >= 1000 ? fmt(waL / 1000, 1) + ' m³' : fmt(waL, 0) + ' L') + '</span></div>' :
       '<div><i style="background:var(--mu)"></i><small>Par jour</small><b class="mono">' + eur(total / nDays, total / nDays < 10 ? 2 : 0) + '</b><span>moyenne</span></div>') + '</div></div>';
     // Mois : gaz relevé par GRDF, comparé au même mois de l'année précédente
     if (COST.tab === 'month' && P.days.length) {
@@ -4631,12 +4631,12 @@
       vals.forEach(function (v, i) {
         var x = i * (bw + gap), hg = v[0] / max * (base - 10), he = v[1] / max * (base - 10), op = P.groups[i].fut ? ' opacity=".35"' : '';
         if (hg > 0) s += '<rect x="' + x.toFixed(1) + '" y="' + (base - hg).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + hg.toFixed(1) + '" rx="2"' + op + ' fill="#FF8A5B"/>';
-        if (he > 0) s += '<rect x="' + x.toFixed(1) + '" y="' + (base - hg - he).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(he, 1).toFixed(1) + '" rx="2"' + op + ' fill="#5BA8FF"/>';
-        var hw = v[2] / max * (base - 10); if (hw > 0) s += '<rect x="' + x.toFixed(1) + '" y="' + (base - hg - he - hw).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(hw, 1).toFixed(1) + '" rx="2"' + op + ' fill="#2DD4BF"/>';
+        if (he > 0) s += '<rect x="' + x.toFixed(1) + '" y="' + (base - hg - he).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(he, 1).toFixed(1) + '" rx="2"' + op + ' fill="#FACC15"/>';
+        var hw = v[2] / max * (base - 10); if (hw > 0) s += '<rect x="' + x.toFixed(1) + '" y="' + (base - hg - he - hw).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(hw, 1).toFixed(1) + '" rx="2"' + op + ' fill="#38BDF8"/>';
         if (P.groups[i].label) s += '<text x="' + (x + bw / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" class="lbl">' + P.groups[i].label + '</text>';
       });
       s += '<text x="' + W + '" y="10" text-anchor="end" class="lbl">' + eur(max, max < 10 ? 2 : 0) + '</text></svg>';
-      h += '<div class="lbl">Coût ' + (COST.tab === 'year' ? 'par mois' : 'par jour') + '</div><div class="card2">' + s + '<div class="legend"><span><i style="background:#FF8A5B"></i>Gaz</span><span><i style="background:#5BA8FF"></i>Électricité</span>' + (D.water ? '<span><i style="background:#2DD4BF"></i>Eau</span>' : '') + '</div></div>';
+      h += '<div class="lbl">Coût ' + (COST.tab === 'year' ? 'par mois' : 'par jour') + '</div><div class="card2">' + s + '<div class="legend"><span><i style="background:#FF8A5B"></i>Gaz</span><span><i style="background:#FACC15"></i>Électricité</span>' + (D.water ? '<span><i style="background:#38BDF8"></i>Eau</span>' : '') + '</div></div>';
     }
     // Détail par appareil
     var mx = Math.max.apply(null, items.map(function (it) { return tot[it.k].eur; }).concat([0.01]));

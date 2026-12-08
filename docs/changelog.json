@@ -1,7 +1,16 @@
 {
-  "version": "2.130.2",
+  "version": "2.130.3",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.130.3",
+      "date": "2026-12-08",
+      "time": "23:34",
+      "title": "Couleurs Énergie",
+      "changes": [
+        "Électricité en jaune, eau en bleu (comme partout ailleurs), gaz en orange."
+      ]
+    },
     {
       "version": "2.130.2",
       "date": "2026-12-08",
@@ -3765,5 +3774,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:31"
+  "time": "23:34"
 }
