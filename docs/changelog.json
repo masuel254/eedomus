@@ -1,7 +1,16 @@
 {
-  "version": "2.130.0",
+  "version": "2.130.1",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.130.1",
+      "date": "2026-12-08",
+      "time": "20:52",
+      "title": "Diagnostic présence",
+      "changes": [
+        "Le serveur garde le journal de ses corrections de présence, pour comprendre qui a changé quoi."
+      ]
+    },
     {
       "version": "2.130.0",
       "date": "2026-12-08",
@@ -3747,5 +3756,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:50"
+  "time": "20:52"
 }

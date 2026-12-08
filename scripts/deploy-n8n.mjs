@@ -3811,6 +3811,18 @@ try {
   }
   if (body.action === 'meteo') return reply(200, await meteo(!!body.force));
   if (body.action === 'meteo.past') return reply(200, await meteoPast());
+  // journal des corrections de présence faites par le serveur (absent : GPS loin ; présent : arrivée GPS)
+  // personnes reconnues par les caméras Netatmo : vue ou pas, dernière fois vue (diagnostic de présence)
+  if (body.action === 'nt.persons') {
+    const hd = await nt('GET', 'homesdata', {}), out = [];
+    for (const h of ((hd.body && hd.body.homes) || []).filter((x) => (x.persons || []).length)) {
+      const st = await nt('GET', 'homestatus', { home_id: h.id }), ps = {};
+      ((st.body && st.body.home && st.body.home.persons) || []).forEach((p) => { ps[p.id] = p; });
+      h.persons.forEach((p) => { const q = ps[p.id] || {}; out.push({ name: p.pseudo || null, away: q.out_of_sight == null ? null : !!q.out_of_sight, seen: q.last_seen ? q.last_seen * 1000 : null }); });
+    }
+    return reply(200, { ok: true, persons: out });
+  }
+  if (body.action === 'pres.log') return reply(200, { ok: true, absent: ((SD.presW || {}).log || []), present: ((SD.presA || {}).log || []) });
   // piles faibles (pour l'appli) : relevé du jour, refait si plus vieux que 6 h
   if (body.action === 'batt.state') {
     const B = SD.batt = SD.batt || { sent: {} };
