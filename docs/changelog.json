@@ -1,7 +1,16 @@
 {
-  "version": "2.127.1",
+  "version": "2.127.2",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.127.2",
+      "date": "2026-12-08",
+      "time": "13:29",
+      "title": "Chauffage : mode Absent visible",
+      "changes": [
+        "Chauffage : en mode Absent, une pastille sous la consigne l'indique (le planning reprend au retour de quelqu'un) ; idem en Hors-gel"
+      ]
+    },
     {
       "version": "2.127.1",
       "date": "2026-12-08",
@@ -3661,5 +3670,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:16"
+  "time": "13:29"
 }

@@ -1432,6 +1432,9 @@
       .filter(function (x, i) { return i === 0 || x.d > 0; });
   }
   function planNext(r) {
+    // la consigne ne vient pas du planning : on dit d'où elle vient
+    if (NT && NT.mode === 'away') return '<span class="hc-next away">' + icon('leave') + 'Mode Absent · le planning reprend au retour</span>';
+    if (NT && NT.mode === 'hg') return '<span class="hc-next away">Mode Hors-gel</span>';
     var q = planSeq(r); if (!q || q.length < 2 || q[1].t == null) return '';
     return '<span class="hc-next">' + esc(q[1].at) + ' → ' + fmt(q[1].t, 1) + '°</span>';
   }
