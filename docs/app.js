@@ -2223,7 +2223,7 @@
   function deg(v) { return v == null ? '—' : fmt(v, 0) + '°'; }
   function meteoAlertsHTML(M) {
     return (M.alerts || []).map(function (x) {
-      var ic = x.type === 'rain' ? '<path d="M7 13h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 6a3.5 3.5 0 0 0 0 7zM9 17l-1 3M13 17l-1 3M17 17l-1 3"/>' : x.type === 'wind' ? '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>' : '<path d="M12 2v20M4 6l16 12M20 6L4 18"/>';
+      var ic = x.type === 'rain' ? '<path d="M7 13h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 6a3.5 3.5 0 0 0 0 7zM9 17l-1 3M13 17l-1 3M17 17l-1 3"/>' : x.type === 'wind' ? '<path d="M3 8h11a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h8"/>' : x.type === 'storm' ? '<path d="M13 2L4 14h7l-2 8 9-12h-7z"/>' : '<path d="M12 2v20M4 6l16 12M20 6L4 18"/>';
       return '<div class="walert ' + x.type + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + ic + '</svg><span><b>' + esc(x.title) + '</b>' + esc(x.text) + '</span></div>';
     }).join('');
   }
@@ -4959,10 +4959,10 @@
   var ALR_GROUPS = [
     { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'depart', 'bell', 'guest', 'batt', 'health'] },
     { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost', 'poolchem'] },
-    { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['wind', 'morning', 'route'] }
+    { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['storm', 'wind', 'snow', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], storm: ['storm'], snow: ['snow'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -5048,6 +5048,12 @@
     { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de 50 km/h ou plus', c: [
       'Des rafales d’au moins 50 km/h sont prévues dans les 36 prochaines heures.',
       'Une seule alerte par épisode : replier la pergola et bien fermer le dôme de la piscine.'] },
+    { k: 'storm', ic: 'wind', t: 'Avis de tempête', w: 'Toujours', s: 'Rafales de 80 km/h ou plus, ou orage', c: [
+      'Des rafales d’au moins 80 km/h, ou un orage, sont prévus dans les 36 prochaines heures.',
+      'Une seule alerte par épisode (elle remplace alors celle du coup de vent).'] },
+    { k: 'snow', ic: 'thermo', t: 'Risque de neige', w: 'Toujours', s: 'Neige prévue dans les 36 h', c: [
+      'De la neige est prévue dans les 36 prochaines heures, avec la quantité quand elle est connue.',
+      'Une seule alerte par épisode, à toute heure et tous les jours.'] },
     { k: 'morning', ic: 'thermo', t: 'Gel et neige le matin', w: 'Semaine', s: 'Vers 7h30, du lundi au vendredi', c: [
       'Du lundi au vendredi, entre 7h30 et 8h, une seule fois par jour.',
       'Gel : 2° ou moins dehors, maintenant ou d’ici 9h.',

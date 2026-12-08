@@ -1139,7 +1139,7 @@ async function meteo(force) {
   const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c[1] + '&longitude=' + c[0] + '&timezone=Europe%2FParis&forecast_days=5' +
     '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,is_day' +
     '&minutely_15=precipitation&forecast_minutely_15=16' +
-    '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,is_day&forecast_hours=96' +
+    '&hourly=temperature_2m,precipitation_probability,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,is_day&forecast_hours=96' +
     '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset';
   // Modèle choisi automatiquement par Open-Meteo (« best match ») : comparé le 22/11/2026 à la station officielle
   // de l'aéroport voisin sur 7 jours, il est aussi juste que Météo-France seul (0,53° contre 0,51° d'écart moyen),
@@ -1149,7 +1149,7 @@ async function meteo(force) {
   const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10), r0 = (v) => (v == null ? null : Math.round(v));
   const cu = j.current || {}, hh = j.hourly || {}, dd = j.daily || {}, mm = j.minutely_15 || {};
   const now = { t: r1(cu.temperature_2m), feel: r1(cu.apparent_temperature), hum: r0(cu.relative_humidity_2m), rain: r1(cu.precipitation), code: cu.weather_code, wind: r0(cu.wind_speed_10m), gust: r0(cu.wind_gusts_10m), dir: r0(cu.wind_direction_10m), press: r0(cu.pressure_msl), day: cu.is_day ? 1 : 0, time: cu.time };
-  const hours = (hh.time || []).map((t, i) => ({ t: t, temp: r1(hh.temperature_2m[i]), prob: hh.precipitation_probability ? hh.precipitation_probability[i] : null, mm: r1(hh.precipitation[i]), code: hh.weather_code[i], wind: r0(hh.wind_speed_10m[i]), gust: r0(hh.wind_gusts_10m[i]), day: hh.is_day ? hh.is_day[i] : 1 }))
+  const hours = (hh.time || []).map((t, i) => ({ t: t, temp: r1(hh.temperature_2m[i]), prob: hh.precipitation_probability ? hh.precipitation_probability[i] : null, mm: r1(hh.precipitation[i]), code: hh.weather_code[i], snow: hh.snowfall ? r1(hh.snowfall[i]) : null, wind: r0(hh.wind_speed_10m[i]), gust: r0(hh.wind_gusts_10m[i]), day: hh.is_day ? hh.is_day[i] : 1 }))
     .filter((x) => x.t.slice(0, 13) >= nowIso.slice(0, 13));
   const days = (dd.time || []).map((t, i) => ({ d: t, code: dd.weather_code[i], min: r1(dd.temperature_2m_min[i]), max: r1(dd.temperature_2m_max[i]), mm: r1(dd.precipitation_sum[i]), prob: dd.precipitation_probability_max ? dd.precipitation_probability_max[i] : null, wind: r0(dd.wind_speed_10m_max[i]), gust: r0(dd.wind_gusts_10m_max[i]), rise: String(dd.sunrise[i] || '').slice(11, 16), set: String(dd.sunset[i] || '').slice(11, 16) }));
   const alerts = [];
@@ -1168,6 +1168,21 @@ async function meteo(force) {
   if (gh.length) {
     const mx = gh.reduce((m, x) => (x.gust > m.gust ? x : m), gh[0]);
     alerts.push({ type: 'wind', title: 'Rafales à ' + mx.gust + ' km/h ' + meteoWhen(mx.t, today), text: 'Replier la pergola et bien fermer le dôme de la piscine' + (gh[0].t !== mx.t ? ' (dès ' + meteoWhen(gh[0].t, today) + ')' : ''), key: gh[0].t.slice(0, 10), gust: mx.gust, first: gh[0].t });
+  }
+  // avis de tempête : rafales d'au moins 80 km/h, ou orage, dans les 4 jours
+  const th = hours.filter((x) => x.gust >= 80 || (x.code >= 95 && x.code <= 99));
+  if (th.length) {
+    const mx = th.reduce((m, x) => (x.gust > m.gust ? x : m), th[0]), orage = th.some((x) => x.code >= 95);
+    alerts.push({ type: 'storm', title: (mx.gust >= 80 ? 'Tempête : rafales à ' + mx.gust + ' km/h ' : 'Orage ') + meteoWhen(mx.gust >= 80 ? mx.t : th[0].t, today),
+      text: (orage && mx.gust >= 80 ? 'Avec orage · ' : '') + 'Replier la pergola, fermer le dôme de la piscine, rentrer ce qui peut s’envoler' + (th[0].t !== mx.t ? ' (dès ' + meteoWhen(th[0].t, today) + ')' : ''),
+      key: th[0].t.slice(0, 13), first: th[0].t, gust: mx.gust });
+  }
+  // neige dans les 4 jours (quantité prévue, ou temps « neige » : codes 71 à 77, 85, 86)
+  const sh = hours.filter((x) => (x.snow || 0) >= 0.1 || (x.code >= 71 && x.code <= 77) || x.code === 85 || x.code === 86);
+  if (sh.length) {
+    let cm = 0; sh.forEach((x) => { cm += x.snow || 0; });
+    alerts.push({ type: 'snow', title: 'Neige ' + meteoWhen(sh[0].t, today), text: (cm >= 0.5 ? 'Environ ' + String(Math.round(cm * 10) / 10).replace('.', ',') + ' cm · ' : '') + 'Prévoir la voiture et le chemin, protéger les plantes',
+      key: sh[0].t.slice(0, 13), first: sh[0].t, cm: Math.round(cm * 10) / 10 });
   }
   // gel dans les 4 jours
   const fh = hours.filter((x) => x.temp != null && x.temp <= 0);
@@ -1339,8 +1354,25 @@ async function meteoWatch() {
   M.tryAt = Date.now();
   const d = await meteo(true);
   try { await morningCheck(d); } catch (e) {}
+  const dayOf = d.hours.length ? d.hours[0].t.slice(0, 10) : null;
+  const near = (x) => x && x.first && (new Date(x.first + ':00Z') - new Date(d.now.time + ':00Z')) < 36 * 3600000; // on prévient au plus 36 h avant
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // avis de tempête (une seule notification par épisode ; remplace alors celle du coup de vent)
+  const st = (d.alerts || []).find((x) => x.type === 'storm');
+  let stormNow = false;
+  if (st && near(st)) {
+    stormNow = true;
+    if (M.stormKey !== st.key) { M.stormKey = st.key; M.windKey = (((d.alerts || []).find((x) => x.type === 'wind')) || {}).key || M.windKey;
+      await pushNotify({ tag: 'storm', title: '⚠️ ' + st.title, body: st.text }); }
+  }
+  // neige (une seule notification par épisode)
+  const sn = (d.alerts || []).find((x) => x.type === 'snow');
+  if (sn && near(sn) && M.snowKey !== sn.key) {
+    M.snowKey = sn.key;
+    await pushNotify({ tag: 'snow', title: '❄️ ' + sn.title, body: sn.text });
+  }
   const w = (d.alerts || []).find((x) => x.type === 'wind');
-  const soon = w && (new Date(w.first + ':00Z') - new Date(d.now.time + ':00Z')) < 36 * 3600000; // on prévient au plus 36 h avant
+  const soon = near(w) && !stormNow;
   if (w && soon && M.windKey !== w.key) {
     M.windKey = w.key;
     const when = meteoWhen(w.first, d.hours.length ? d.hours[0].t.slice(0, 10) : w.key);
@@ -2322,7 +2354,7 @@ async function pushNotify(item, onlyKey) {
       // si l'appli ne répond pas). Sans clé (ancienne inscription) : notification vide, l'iPhone vient chercher le texte.
       let hd = { TTL: '3600', Urgency: 'high', Authorization: 'vapid t=' + vapidJwt(s.endpoint, CFG.push) + ', k=' + CFG.push.pub };
       if (s.keys && s.keys.p256dh && s.keys.auth) {
-        const tg = it.tag || 'maison', path = tg === 'garage' || tg === 'depart' ? '#logs=doors' : /^water/.test(tg) ? '#water' : tg === 'meteo' ? '#meteo' : tg === 'smoke' ? '#smoke' : '#notifs';
+        const tg = it.tag || 'maison', path = tg === 'garage' || tg === 'depart' ? '#logs=doors' : /^water/.test(tg) ? '#water' : tg === 'meteo' || tg === 'snow' || tg === 'storm' ? '#meteo' : tg === 'smoke' ? '#smoke' : '#notifs';
         const n = { title: it.title || 'Maison', body: it.body || '', navigate: (s.app || 'https://localhost/') + path, tag: tg, silent: false };
         if (it.badge != null) n.app_badge = String(it.badge);
         // format classique (iOS 16.4+) : un JSON simple, lu et affiché par l'appli ; le format « déclaratif » d'Apple était ignoré

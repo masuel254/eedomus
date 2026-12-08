@@ -1822,3 +1822,5 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .rb small { font-size: 10.5px; color: var(--mu); font-family: var(--f-mono); }
 .outf { margin: 8px 2px 0; font-size: 13.5px; color: var(--mu); }
 .outf b { color: var(--tx); }
+.walert.storm { background: #3A1416; color: #FFC2C2; }
+.walert.snow { background: #172633; color: #D6EEFF; }
