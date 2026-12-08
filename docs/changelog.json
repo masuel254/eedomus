@@ -1,7 +1,16 @@
 {
-  "version": "2.127.2",
+  "version": "2.127.3",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.127.3",
+      "date": "2026-12-08",
+      "time": "13:29",
+      "title": "Chauffage : pastille Absent plus courte",
+      "changes": [
+        "Chauffage : la pastille du mode Absent est plus courte, pour ne pas gêner le graphique"
+      ]
+    },
     {
       "version": "2.127.2",
       "date": "2026-12-08",
