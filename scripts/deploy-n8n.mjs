@@ -1467,7 +1467,7 @@ async function elecWatch() {
   W.day = today; W.yKwh = row.kwh;
   if (row.kwh < 1) await pushNotify({ tag: 'pool', title: '🔎 Électrolyseur à vérifier', body: 'Seulement ' + String(row.kwh).replace('.', ',') + ' kWh consommés hier (moins de 1 kWh) · vérifier qu’il fonctionne bien (prise, filtration, chloration)' });
 }
-// Eau de la piscine (sonde Ico, eedomus) : à 2° ou moins, risque de gel → faire tourner la pompe. Relevé toutes les 10 min,
+// Eau de la piscine (sonde Ico, eedomus) : sous 3°, risque de gel (toute l'année) → faire tourner la pompe. Relevé toutes les 10 min,
 // rappel toutes les 3 h tant que ça dure, message de fin quand l'eau remonte à 3,5° ou plus (pour éviter les allers-retours).
 async function poolFrostWatch() {
   const F = SD.poolFrost = SD.poolFrost || {};
@@ -1480,10 +1480,10 @@ async function poolFrostWatch() {
   const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(String(b.last_value_change).replace(' ', 'T') + 'Z');
   if (!(age < 12 * 3600000)) return; // sonde muette : mesure trop vieille, on ne conclut rien
   const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
-  if (t <= 2 && (!F.on || Date.now() - F.remind > 3 * 3600000)) {
+  if (t < 3 && (!F.on || Date.now() - F.remind > 3 * 3600000)) {
     await pushNotify({ tag: 'poolfrost', title: '❄️ Eau de la piscine à ' + fr(t) + '°', body: (F.on ? 'Toujours froide · ' : '') + 'Risque de gel : faire tourner la pompe (filtration) pour éviter que l’eau gèle dans les tuyaux' });
     Object.assign(F, { on: true, remind: Date.now() });
-  } else if (F.on && t >= 3.5) {
+  } else if (F.on && t >= 4) {
     await pushNotify({ tag: 'poolfrost', title: 'Piscine : fin du risque de gel', body: 'L’eau est remontée à ' + fr(t) + '°' });
     F.on = false;
   }
@@ -1501,14 +1501,10 @@ async function towelSeason() {
   const b = [].concat(r.body)[0] || {};
   if (String(b.last_value) !== want) await eedomus('set', 'action=periph.value&periph_id=' + TOWEL_P + '&value=' + want);
 }
-// Piscine en hivernage : en hiver et au printemps (saison d'eedomus), pas d'alerte sur la qualité de l'eau (pH, redox).
+// Piscine en hivernage : pas d'alerte sur la qualité de l'eau (pH, redox, eau trop chaude) d'octobre à avril ; seulement de mai à septembre.
 async function poolOffSeason() {
-  const S = SD.poolSeason = SD.poolSeason || {};
-  if (!S.at || S.at < Date.now() - 3600000) {
-    const r = await eedomus('get', 'action=periph.caract&periph_id=836471');
-    if (r.success === 1) { S.v = String(([].concat(r.body)[0] || {}).last_value || ''); S.at = Date.now(); }
-  }
-  return S.v === 'Hiver' || S.v === 'Printemps';
+  const m = Number(localNow().slice(5, 7));
+  return m < 5 || m > 9;
 }
 // Sonnette et départ (vérifiés toutes les 30 s, une seule lecture eedomus) :
 // - on sonne pendant que la famille est absente (présence « Aucune ») → notification ;
@@ -1560,7 +1556,7 @@ async function poolRedoxWatch() {
   if (!isFinite(v) || String(b.last_value) === '' || v <= 0) return;
   const age = new Date(localNow().replace(' ', 'T') + 'Z') - new Date(String(b.last_value_change).replace(' ', 'T') + 'Z');
   if (!(age < 12 * 3600000)) return; // sonde muette : mesure trop vieille
-  if (await poolOffSeason()) { X.n = 0; X.on = false; return; } // hiver et printemps (hivernage) : pas d'alerte
+  if (await poolOffSeason()) { X.n = 0; X.on = false; return; } // octobre à avril (hivernage) : pas d'alerte
   const hm = localNow().slice(11, 16), day = hm >= '09:00' && hm < '21:00', mv = Math.round(v) + ' mV';
   const bad = v < 550 ? 'low' : v > 740 ? 'high' : '';
   if (bad) {
@@ -1591,7 +1587,7 @@ async function poolChemWatch() {
   const h = Number(localNow().slice(11, 13)), day = h >= 9 && h < 21;
   const fr = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
   const sp = x.phSp || 7.4, water = x.water != null ? x.water : (d.hp && d.hp.water);
-  if (await poolOffSeason()) return; // hiver et printemps (hivernage) : pas d'alerte sur l'eau
+  if (await poolOffSeason()) return; // octobre à avril (hivernage) : pas d'alerte sur l'eau
   const checks = [
     { k: 'phlow', bad: x.ph != null && x.ph < 6.8, good: x.ph != null && x.ph >= 7.0, title: () => '🧪 pH de la piscine trop bas : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · eau acide : vérifier le bidon de pH et la sonde', end: () => 'pH revenu à ' + fr(x.ph) },
     { k: 'phhigh', bad: x.ph != null && x.ph > 7.8, good: x.ph != null && x.ph <= 7.6, title: () => '🧪 pH de la piscine trop haut : ' + fr(x.ph), body: () => 'Réglage voulu ' + fr(sp) + ' · le chlore agit mal : vérifier le bidon de pH moins', end: () => 'pH revenu à ' + fr(x.ph) },

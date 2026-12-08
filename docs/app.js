@@ -4969,16 +4969,16 @@
     { k: 'pool', ic: 'drop', t: 'Électrolyseur de la piscine', w: 'Toujours', s: 'Coupé, ou moins de 1 kWh la veille', c: [
       'La prise de l’électrolyseur est coupée : alerte (vérifié toutes les 15 min environ), rappel toutes les 3 h, puis message quand il est rallumé.',
       'Chaque matin vers 9h : alerte si l’électrolyseur a consommé moins de 1 kWh la veille.'] },
-    { k: 'poolfrost', ic: 'thermo', t: 'Gel de la piscine', w: 'Toujours', s: 'Eau à 2° ou moins', c: [
-      'L’eau de la piscine (sonde Ico) est à 2° ou moins : risque de gel, faire tourner la pompe (filtration).',
+    { k: 'poolfrost', ic: 'thermo', t: 'Gel de la piscine', w: 'Toujours', s: 'Eau sous 3°', c: [
+      'L’eau de la piscine (sonde Ico) descend sous 3° : risque de gel, faire tourner la pompe (filtration).',
       'Vérifié toutes les 10 min ; rappel toutes les 3 h tant que l’eau reste froide.',
-      'Message de fin quand l’eau remonte à 3,5° ou plus.'] },
-    { k: 'poolchem', ic: 'drop', t: 'Qualité de l’eau de la piscine', w: 'Été et automne, 9h à 21h', s: 'pH hors 6,8 – 7,8, redox hors 550 – 740 mV, ou eau à 32° et plus', c: [
+      'Message de fin quand l’eau remonte à 4° ou plus.'] },
+    { k: 'poolchem', ic: 'drop', t: 'Qualité de l’eau de la piscine', w: 'Mai à septembre, 9h à 21h', s: 'pH hors 6,8 – 7,8, redox hors 550 – 740 mV, ou eau à 32° et plus', c: [
       'Mesures de l’électrolyseur iAquaLink (pas la sonde Ico), prises seulement quand la filtration tourne depuis 20 min (eau qui circule).',
       'pH sous 6,8 (trop bas) ou au-dessus de 7,8 (trop haut), ou eau à 32° ou plus : alerte après 2 relevés de suite (10 min d’écart).',
       'Rappel une fois par jour tant que ça dure ; message quand ça revient dans la normale (pH entre 7,0 et 7,6, eau à 30° ou moins).',
       'Redox (sonde Ico) : sous 550 mV ou au-dessus de 740 mV, après 2 relevés de suite ; rappel une fois par jour, message quand il revient entre 570 et 720 mV.',
-      'En pause en hiver et au printemps (hivernage) : aucune alerte de pH, redox ou eau trop chaude pendant ces saisons.',
+      'Active seulement de mai à septembre : d’octobre à avril (hivernage), aucune alerte de pH, redox ou eau trop chaude.',
       'Notifications seulement entre 9h et 21h. Le risque de gel a sa propre alerte, juste au-dessus.'] },
     { k: 'health', ic: 'gear', t: 'Service en panne', w: 'Toujours', s: 'Sans réponse depuis 1 h', c: [
       'Box eedomus, Netatmo ou Tuya : alerte quand leurs réponses échouent depuis plus d’une heure.',
