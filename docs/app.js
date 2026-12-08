@@ -4345,7 +4345,7 @@
   }
   function costDay(D, k) {
     var c = tariffAt(D.cfg, COST_CUR), out = { kwh: 0, eur: 0, h: 0, any: false }, est = false, LK = linkyOf(D, COST_CUR);
-    if (k === 'elecfix') { var fx = LK ? LK[2] : (c.elecFixed || 0) * 12 / 365; if (fx) { out.eur = fx; out.any = true; out.est = !LK; } return out; }
+    if (k === 'elecfix') { var fx = LK ? LK[2] : (c.elecFixed || 0) * 12 / 365 * dayFrac(COST_CUR); if (fx) { out.eur = fx; out.any = true; out.est = !LK; } return out; }
     if (k === 'other') {
       if (LK) {
         var mk = measDay(D, COST_CUR), ok2 = Math.max(0, LK[0] - mk);
@@ -4355,7 +4355,7 @@
     }
     if (k === 'water') {
       if (!D.water) return out;
-      var lt = D.water.days[COST_CUR]; if (lt == null) { lt = costAvgOf(D, 'water'); est = true; }
+      var lt = D.water.days[COST_CUR]; if (lt == null && COST_CUR === ymdK(new Date())) lt = 0; if (lt == null) { lt = costAvgOf(D, 'water'); est = true; }
       if (lt != null) { out.l = lt; out.kwh = 0; out.eur = lt / 1000 * (c.waterPrice || 5.13); out.any = true; out.est = est; }
       return out;
     }
@@ -4369,12 +4369,12 @@
       if (h == null) { h = D.gas.days[(+COST_CUR.slice(0, 4) - 1) + COST_CUR.slice(4)]; est = h != null; }
       if (h != null) { out.h = h; out.kwh = h * c.kw * gasScale(D, COST_CUR); out.eur = out.kwh * c.gasPrice; out.any = true; out.est = est; }
     }
-    else if (k === 'gasfix') { if (c.gasFixed) { out.eur = c.gasFixed * 12 / 365; out.any = true; } }
+    else if (k === 'gasfix') { if (c.gasFixed) { out.eur = c.gasFixed * 12 / 365 * dayFrac(COST_CUR); out.any = true; } }
     // relevé GRDF réel : il compte déjà tout le gaz (chauffage, eau chaude, cuisson) ; pas d'ajout estimé
     else if (k === 'gasx' && D.cfg.gasReal && D.cfg.gasReal[COST_CUR] != null) { out.any = true; }
     else if (k === 'gasx') { var o = 0; APPL.forEach(function (it) { if (it.gas) o += applDay(D, it, COST_CUR); }); o *= gasScale(D, COST_CUR); o *= dayFrac(COST_CUR); out.kwh = o; out.eur = o * c.gasPrice; out.any = true; }
     else {
-      var e = D.elec[k] && D.elec[k].days[COST_CUR]; if (e == null && D.elec[k]) { e = costAvgOf(D, k); est = e != null; }
+      var e = D.elec[k] && D.elec[k].days[COST_CUR]; if (e == null && D.elec[k] && COST_CUR === ymdK(new Date())) e = 0; if (e == null && D.elec[k]) { e = costAvgOf(D, k); est = e != null; }
       if (e != null) { out.kwh = e; out.eur = e * c.elecPrice; out.any = true; out.est = est; }
     }
     return out;

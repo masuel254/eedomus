@@ -1,7 +1,17 @@
 {
-  "version": "2.131.4",
+  "version": "2.131.5",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.131.5",
+      "date": "2026-12-09",
+      "time": "00:15",
+      "title": "Coût du jour au prorata",
+      "changes": [
+        "Aujourd'hui, les abonnements gaz et électricité ne comptent que les heures déjà passées.",
+        "Un appareil mesuré sans relevé aujourd'hui compte 0, et non sa moyenne d'un jour entier."
+      ]
+    },
     {
       "version": "2.131.4",
       "date": "2026-12-09",
