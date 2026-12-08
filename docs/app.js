@@ -1166,6 +1166,8 @@
     if (!LOC || !LOC.pass) { locLoad(true); return toast('Un instant, réessaie', true); }
     var nm = otUser(), tid = nm.replace(/[^A-Za-zÀ-ÿ]/g, '').slice(0, 2).toUpperCase() || 'ME';
     var conf = { _type: 'configuration', mode: 3, url: CFG.api, auth: true, username: nm, password: LOC.pass, tid: tid, monitoring: 1, extendedData: true, cmd: false, allowRemoteLocation: false, ranging: false };
+    // zone « Maison » (150 m) : l'iPhone prévient le serveur dès qu'il y entre, même sans bouger beaucoup
+    if (LOC.zone) conf.waypoints = [{ _type: 'waypoint', desc: 'Maison', lat: LOC.zone.lat, lon: LOC.zone.lon, rad: 150, tst: 1765000000 }];
     var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(conf))));
     location.href = 'owntracks:///config?inline=' + encodeURIComponent(b64);
     setTimeout(function () { if (!document.hidden) toast('Installe d’abord OwnTracks (App Store), puis touche à nouveau ce bouton'); }, 1800);

@@ -2040,7 +2040,8 @@ async function otIn() {
   try { const raw = Buffer.from(au.replace(/^Basic +/i, ''), 'base64').toString('utf8'), i = raw.indexOf(':'); user = raw.slice(0, i); pass = raw.slice(i + 1); } catch (e) {}
   const idx = CFG.tokens.findIndex((t) => otPass(t) === pass);
   if (idx < 0) { SD.otFail = { at: Date.now(), user: user.slice(0, 20), plen: pass.length, hasAuth: !!au, p4: pass.slice(0, 4) }; return reply(401, []); }
-  if (body._type === 'location' && isFinite(body.lat) && isFinite(body.lon)) {
+  // « transition » : l'iPhone entre dans la zone de la maison (ou en sort) ; elle porte aussi la position
+  if ((body._type === 'location' || body._type === 'transition') && isFinite(body.lat) && isFinite(body.lon)) {
     SD.loc = SD.loc || {};
     SD.loc['p' + idx] = { name: String(user || 'Moi').slice(0, 20), lat: Number(body.lat), lon: Number(body.lon), acc: Number(body.acc) || null,
       at: (Number(body.tst) || Math.floor(Date.now() / 1000)) * 1000, batt: isFinite(body.batt) ? Number(body.batt) : null, vel: isFinite(body.vel) ? Number(body.vel) : null };
@@ -2048,6 +2049,7 @@ async function otIn() {
     SD.locHist = SD.locHist || {};
     const lim = Date.now() - 7 * 86400000, x = SD.loc['p' + idx];
     SD.locHist['p' + idx] = (SD.locHist['p' + idx] || []).filter((q) => q[0] > lim).concat([[x.at, Math.round(x.lat * 1e5) / 1e5, Math.round(x.lon * 1e5) / 1e5, x.acc]]).sort((a, b) => a[0] - b[0]).slice(-4000);
+    try { await presArrive(x, body._type === 'transition' && body.event === 'enter'); } catch (e) {}
   }
   return reply(200, []);
 }
@@ -2096,6 +2098,25 @@ async function presWatch() {
     PW[c.id] = Date.now();
     PW.log = (PW.log || []).concat([{ at: Date.now(), id: c.id, km: Math.round(geoDist(c.x, home) / 100) / 10 }]).slice(-20); // sans notification
   }
+}
+// ---- Arrivée : l'iPhone (OwnTracks) arrive à la maison, eedomus la croit absente → on passe eedomus à « présent » ----
+// (choix de la famille : comme la caméra, la présence coupe l'alarme automatique). Position récente (moins de 10 min) :
+// signal « entrée dans la zone Maison », ou position précise (moins de 200 m) à moins de 200 m de la maison.
+async function presArrive(x, enter) {
+  const home = (SD.route && SD.route.from) || CFG.meteoPos || null;
+  if (!home || !CFG.people.length || Date.now() - x.at > 10 * 60000) return;
+  if (!enter && ((x.acc || 0) > 200 || geoDist(x, home) > 200)) return;
+  const PA = SD.presA = SD.presA || {};
+  const fold = (t) => String(t || '').normalize('NFD').replace(/[^A-Za-z]/g, '').toLowerCase();
+  const n = fold(x.name); if (n.length < 3) return;
+  if (PA[n] && PA[n] > Date.now() - 5 * 60000) return; // déjà fait il y a moins de 5 min
+  const r = await eedomus('get', 'action=periph.caract&periph_id=' + CFG.people.join(','));
+  if (r.success !== 1) return;
+  const m = [].concat(r.body).find((b) => fold(b.name).indexOf(n) >= 0);
+  if (!m || String(m.last_value) === '100') return;
+  PA[n] = Date.now();
+  await eedomus('set', 'action=periph.value&periph_id=' + m.periph_id + '&value=100');
+  PA.log = (PA.log || []).concat([{ at: Date.now(), id: String(m.periph_id), enter: !!enter }]).slice(-20);
 }
 // « AAAA-MM-JJ HH:MM:SS » à l'heure de Paris → secondes depuis 1970
 function parisEpoch(str) {
@@ -3691,7 +3712,8 @@ try {
       const atHome = d != null && d <= Math.max(150, Math.min(400, x.acc || 0));
       out.push({ k, me: k === me, name: x.name, at: x.at, batt: x.batt, acc: x.acc, dist: d, home: atHome, lat: x.lat, lon: x.lon, place: atHome ? null : await placeOf(x.lat, x.lon) });
     }
-    return reply(200, { ok: true, fail: SD.otFail || null, list: out.sort((a, b) => (b.me - a.me) || (a.name < b.name ? -1 : 1)), pass: otPass(body.token) });
+    return reply(200, { ok: true, fail: SD.otFail || null, list: out.sort((a, b) => (b.me - a.me) || (a.name < b.name ? -1 : 1)), pass: otPass(body.token),
+      zone: home ? { lat: Math.round(home.lat * 1e5) / 1e5, lon: Math.round(home.lon * 1e5) / 1e5 } : null });
   }
   // Température de l'eau de la chaudière (réglée à la main) : historique des réglages, au degré près
   if (body.action === 'flow.state' || body.action === 'flow.set') {
