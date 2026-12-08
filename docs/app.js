@@ -1475,7 +1475,13 @@
   }
   // Netatmo n'a pas donné le temps de marche de la chaudière : on garde les barres de chauffe déjà connues (même heure à 15 min près)
   function grKeepHeat(prev, j) {
-    if (!j || !j.heatMissing || !prev || !prev.rows) return j;
+    if (!j || !prev || !prev.rows) return j;
+    // consigne absente de la nouvelle lecture (Netatmo l'oublie parfois) : on reprend celle de la lecture précédente
+    if ((j.rows || []).length && j.rows.every(function (r) { return r[2] == null; })) {
+      var osp = prev.rows.filter(function (r) { return r[2] != null; });
+      if (osp.length) j.rows.forEach(function (r) { var best = null, bd = 1801; osp.forEach(function (o) { var dd = Math.abs(o[0] - r[0]); if (dd < bd) { bd = dd; best = o; } }); if (best) r[2] = best[2]; });
+    }
+    if (!j.heatMissing) return j;
     var old = prev.rows.filter(function (r) { return r[3] != null; });
     if (!old.length) return j;
     (j.rows || []).forEach(function (r) {

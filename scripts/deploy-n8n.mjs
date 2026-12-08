@@ -2920,6 +2920,16 @@ async function netatmo(b) {
     let rows, types = ['temperature', 'sp_temperature', 'heating_power_request'];
     try { rows = await read(types.join(',')); }
     catch (e) { types = ['temperature']; rows = await read('temperature'); }
+    // consigne vide (Netatmo ne la renvoie plus toujours avec la température) : demandée seule, puis rangée au plus près dans le temps
+
+    if (rows.length && rows.every((r) => r[2] == null)) {
+      try {
+        const sp = await read('sp_temperature');
+        const step = { '30min': 1800, '3hours': 10800, '1day': 86400, '1week': 604800 }[R[1]] || 1800;
+        rows.forEach((r) => { let best = null, bd = Infinity; sp.forEach((q) => { const d = Math.abs(q[0] - r[0]); if (q[1] != null && d < bd) { bd = d; best = q[1]; } }); if (best != null && bd <= step) r[2] = best; });
+        if (!types.includes('sp_temperature')) types = ['temperature', 'sp_temperature'];
+      } catch (e) { /* consigne indisponible */ }
+    }
     // Pièce du thermostat : % de chauffe = temps de marche de la chaudière (sum_boiler_on, en secondes par intervalle)
     const th = (H.heat.therm || []).find((t) => String(t.room) === String(room.id));
     let heatSrc = 'room', heatMissing = !!(th && th.bridge);

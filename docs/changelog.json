@@ -1,7 +1,16 @@
 {
-  "version": "2.127.3",
+  "version": "2.127.4",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.127.4",
+      "date": "2026-12-08",
+      "time": "13:35",
+      "title": "Chauffage : courbe de la consigne toujours visible",
+      "changes": [
+        "Courbes de chauffage : quand Netatmo oublie d'envoyer la consigne, le serveur la redemande à part, et l'appli garde celle déjà connue"
+      ]
+    },
     {
       "version": "2.127.3",
       "date": "2026-12-08",
@@ -3679,5 +3688,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:29"
+  "time": "13:35"
 }
