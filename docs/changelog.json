@@ -1,7 +1,16 @@
 {
-  "version": "2.128.0",
+  "version": "2.128.1",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.128.1",
+      "date": "2026-12-08",
+      "time": "20:13",
+      "title": "Présence plus fiable",
+      "changes": [
+        "Le serveur ne remet plus quelqu’un « absent » si eedomus l’a vu rentrer après sa dernière position GPS (cause de la sirène du 8/12)."
+      ]
+    },
     {
       "version": "2.128.0",
       "date": "2026-12-08",
@@ -3708,5 +3717,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:08"
+  "time": "20:13"
 }

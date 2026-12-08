@@ -2093,6 +2093,9 @@ async function presWatch() {
     const b = by[c.id]; if (!b || String(b.last_value) !== '100') continue;
     const since = parisEpoch(b.last_value_change) * 1000; // heure de Paris
     if (Date.now() - since < 10 * 60000) continue;
+    // arrivée vue par eedomus (Wi-Fi, téléphone) APRÈS la dernière position GPS : la position est périmée, on ne touche à rien
+    // (le 8/12 : dernière position à 600 m à 17h42, arrivée à 17h44, remise « absente » à tort à 17h55 → sirène)
+    if (since > c.x.at - 60000) continue;
     if (PW[c.id] && PW[c.id] > c.x.at - 60000) continue; // déjà corrigé pour ce départ
     await eedomus('set', 'action=periph.value&periph_id=' + c.id + '&value=0');
     PW[c.id] = Date.now();
