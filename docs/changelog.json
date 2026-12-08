@@ -1,7 +1,16 @@
 {
-  "version": "2.128.1",
+  "version": "2.128.2",
   "date": "2026-12-08",
   "releases": [
+    {
+      "version": "2.128.2",
+      "date": "2026-12-08",
+      "time": "20:19",
+      "title": "Détection Wi-Fi",
+      "changes": [
+        "La liste des téléphones vus par la box peut maintenant être mise à jour par Claude (nouvelle adresse, ancienne retirée)."
+      ]
+    },
     {
       "version": "2.128.1",
       "date": "2026-12-08",
@@ -3717,5 +3726,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:13"
+  "time": "20:19"
 }

@@ -964,7 +964,12 @@ async function ewMenuSave(b) {
   await ewNames();
   const P = {}; (E.periphs || []).forEach((p) => { P[p.id] = p; });
   const j = await ewMenuRaw(pid);
-  if (j.has_http == 1 || j.allow_action != 1) throw fail(403, 'menu_locked', 'cet appareil ne se modifie pas ici');
+  // capteur à liste de valeurs (ex. détection DHCP : une adresse → une action) : modifiable si demandé explicitement
+  if (j.has_http == 1 || (j.allow_action != 1 && !b.sensor)) throw fail(403, 'menu_locked', 'cet appareil ne se modifie pas ici');
+  // valeurs à retirer de la liste (ex. ancienne adresse d'un téléphone)
+  const drop = [].concat(b.drop || []).map(String);
+  if (drop.indexOf(String(b.v)) >= 0) throw fail(400, 'bad_drop');
+  j.value = j.value.filter((r) => drop.indexOf(String(r.value)) < 0);
   const row = j.value.find((r) => String(r.value) === String(b.v));
   if (!row) throw fail(404, 'value_not_found');
   // une macro ne peut qu'être gardée telle quelle : elle doit déjà exister dans ce menu pour le même appareil
