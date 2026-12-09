@@ -365,6 +365,8 @@ async function ntHomes() {
       // pièces équipées du thermostat (la chaudière y chauffe directement)
       thermRooms: (heat.modules || []).filter((m) => m.type === 'NATherm1' && m.room_id).map((m) => m.room_id),
       therm: (heat.modules || []).filter((m) => m.type === 'NATherm1').map((m) => ({ id: m.id, room: m.room_id, bridge: m.bridge || null })),
+      // modules à piles (thermostat, têtes thermostatiques) : pour l'alerte des piles
+      bmods: (heat.modules || []).filter((m) => m.type === 'NATherm1' || m.type === 'NRV').map((m) => ({ id: m.id, type: m.type, room: ((heat.rooms || []).find((r) => r.id === m.room_id) || {}).name || '' })),
       schedules: (heat.schedules || []).filter((s) => !s.type || s.type === 'therm').map((s) => ({
         id: s.id, name: s.name, selected: !!s.selected, isDefault: !!s.default,
         hg: s.hg_temp ?? null, away: s.away_temp ?? null,
@@ -439,6 +441,8 @@ async function ntHeating(fresh) {
   }
   if (SD.ntDown) { const dn = SD.ntDown; SD.ntDown = null; if (dn.alerted) { const mn = Math.round((Date.now() - dn.since) / 60000); pushNotify({ tag: 'ntrelay', title: 'Relais Netatmo revenu', body: 'Le chauffage répond de nouveau, après ' + (mn >= 120 ? Math.round(mn / 60) + ' h' : mn + ' min') + ' de coupure.' }).catch(() => {}); } }
   const byId = {}; (home.rooms || []).forEach((r) => { byId[r.id] = r; });
+  // niveau des piles Netatmo (full, high, medium, low, very_low), relu à chaque état complet
+  SD.ntBatt = { at: Date.now(), m: (home.modules || []).filter((m) => m.battery_state || m.battery_level != null).map((m) => ({ id: m.id, type: m.type, state: m.battery_state || null, level: m.battery_level ?? null, reach: m.reachable !== false })) };
   // Chaudière : le thermostat (NATherm1) indique si la chaudière est en marche (boiler_status)
   const mods = home.modules || [];
   const boiler = mods.some((m) => m.boiler_status === true);
@@ -1457,6 +1461,17 @@ async function battScan() {
     const lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     out.forEach((x) => { const d = x.ids.map((i) => last[i]).filter((v) => v)[0]; if (d && d.slice(0, 10) < lim) x.mute = d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4); });
   }
+  // Netatmo : thermostat et têtes thermostatiques (niveau donné en mots, converti en pourcentage)
+  try {
+    const H = await ntHomes(), NB = SD.ntBatt;
+    if (H.heat && NB && NB.at > Date.now() - 86400000) {
+      const PC = { full: 100, high: 75, medium: 40, low: 20, very_low: 5 };
+      NB.m.forEach((m) => {
+        const md = (H.heat.bmods || []).find((x) => x.id === m.id); if (!md || PC[m.state] == null) return;
+        out.push({ k: 'nt' + m.id, name: md.type === 'NATherm1' ? 'Thermostat Netatmo' : 'Tête Netatmo ' + md.room, kind: md.type === 'NATherm1' ? 'ntherm' : 'ntvalve', batt: PC[m.state], ids: [] });
+      });
+    }
+  } catch (e) {}
   return out.map((x) => ({ k: x.k, name: battWhat(x), kind: x.kind, batt: x.batt, mute: x.mute || null }));
 }
 // ce qu'il faut changer, en clair : « pile du détecteur de mouvement Jardin », « capteur de la porte cellier »…
@@ -1465,6 +1480,8 @@ function battWhat(x) {
   // références à racheter (données par le propriétaire)
   if (x.kind === 'motion') return 'pile du détecteur de mouvement ' + n + ' (pile CR123A)';
   if (x.kind === 'smoke') return 'pile du détecteur de fumée ' + n;
+  if (x.kind === 'ntherm') return 'piles du thermostat Netatmo (3 piles AAA)';
+  if (x.kind === 'ntvalve') return 'piles de la t' + n.slice(1) + ' (2 piles AA)';
   if (x.kind === 'siren') return 'pile de la ' + lo;
   if (x.kind === 'door') return 'capteur de la ' + lo + ' (Sensative Strips Guard 800, Z-Wave)';
   return 'pile : ' + n;
@@ -3842,7 +3859,7 @@ try {
     const B = SD.batt = SD.batt || { sent: {} };
     if (!B.at || B.at < Date.now() - 6 * 3600000 || body.force) { try { const all = await battScan(); battSplit(B, all); B.at = Date.now(); } catch (e) {} }
     if (body.resetSent) B.sent = {}; // la prochaine vérification renvoie l'alerte au nouveau format
-    return reply(200, { ok: true, at: B.at || null, low: B.low || [], next: B.next || [] });
+    return reply(200, { ok: true, at: B.at || null, low: B.low || [], next: B.next || [], nt: SD.ntBatt ? SD.ntBatt.m.map((m) => [m.type, m.state]) : null });
   }
   if (body.action === 'meteo.morning') { // diagnostic de l'alerte du matin
     const M = SD.meteo || {}, P = parisParts();

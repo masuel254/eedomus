@@ -1,7 +1,16 @@
 {
-  "version": "2.132.0",
+  "version": "2.133.0",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.133.0",
+      "date": "2026-12-09",
+      "time": "08:52",
+      "title": "Piles Netatmo surveillées",
+      "changes": [
+        "L'alerte des piles surveille aussi le thermostat Netatmo et les têtes thermostatiques des radiateurs."
+      ]
+    },
     {
       "version": "2.132.0",
       "date": "2026-12-09",
@@ -3869,5 +3878,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:18"
+  "time": "08:52"
 }

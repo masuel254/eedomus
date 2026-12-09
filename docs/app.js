@@ -5024,6 +5024,7 @@
       'Pas d’alerte pendant le délai d’entrée (le temps de désactiver en rentrant).'] },
     { k: 'batt', ic: 'batt', t: 'Piles faibles', w: 'Tous les jours', s: 'À 20 % ou moins, vers 10h', c: [
       'Chaque jour vers 10h, contrôle de la pile des modules sans fil d’eedomus utilisés dans l’appli (détecteurs, portes, sondes) et des sirènes.',
+      'Aussi le thermostat Netatmo (3 piles AAA) et les têtes thermostatiques (2 piles AA) : niveau « faible » = à changer, « moyen » = prochain changement.',
       'Les modules muets depuis plus de 6 mois (plus utilisés) sont ignorés.',
       'Pile à 20 % ou moins : alerte tout de suite la première fois, puis rappel une fois par semaine tant qu’elle n’est pas changée.',
       'Détecteurs de mouvement, de fumée et sirènes : changer la pile à 20 % ou moins, ou si le détecteur de mouvement ne donne plus de signal depuis 30 jours.',
