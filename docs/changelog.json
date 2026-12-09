@@ -1,7 +1,17 @@
 {
-  "version": "2.131.5",
+  "version": "2.131.6",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.131.6",
+      "date": "2026-12-09",
+      "time": "07:50",
+      "title": "Netatmo en panne : plus de fausse alerte",
+      "changes": [
+        "Quand Netatmo ne répond plus, l'alerte chaudière ne se déclenche plus sur une température figée.",
+        "La carte Chauffage indique « Netatmo ne répond pas » avec l'heure du dernier relevé."
+      ]
+    },
     {
       "version": "2.131.5",
       "date": "2026-12-09",
@@ -3849,5 +3859,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "00:15"
+  "time": "07:50"
 }

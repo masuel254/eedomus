@@ -1378,7 +1378,7 @@
       loadRoomHist(r.id);
       var sp = ntPend && String(ntPend.room) === String(r.id) ? ntPend.temp : r.setpoint, hp = freshHist(r.id);
       h += '<div class="hcard"><button class="hc-top" data-graph="' + esc(r.id) + '"><span>Chauffage · ' + esc(r.name) + '</span><span class="' + (roomHeat(r) ? 'heat' : 'mu') + '">' + icon('flame') + (roomHeat(r) ? 'Chauffe' : NT.boiler ? 'Chaudière en marche' : 'Au repos') + '</span></button>' +
-        '<button class="hc-mid" data-graph="' + esc(r.id) + '"><div class="big">' + fmt(r.temp, 1) + '°<em id="ntsp">Consigne ' + fmt(sp, 1) + '°</em>' + planNext(r) + hcOut() + '</div>' +
+        '<button class="hc-mid" data-graph="' + esc(r.id) + '"><div class="big">' + fmt(r.temp, 1) + '°<em id="ntsp">Consigne ' + fmt(sp, 1) + '°</em>' + planNext(r) + hcOut() + staleNote() + '</div>' +
         '<div class="hc-sp">' + spark(lastHours(livePts(hp, r), 6), { w: 180, h: 66, ref: sp, spLine: spHist(hp, r), hours: 2, axis: true, zoom: true }) + '</div></button>' + planStrip(r) + manualHTML(r) + presenceHTML() +
         '<div class="hc-plan"><span><b>' + esc(NT.schedule || 'Planning') + '</b> · ' + esc(planNext(r) && NT.slot.zone ? NT.slot.zone : schedWhen()) + '</span>' +
         '<span class="stp2"><button data-nt-step="-0.5" aria-label="Baisser">−</button><button data-nt-step="0.5" aria-label="Monter">+</button></span></div></div>';
@@ -1432,6 +1432,12 @@
     var age = sl.at ? Math.max(0, Math.round((Date.now() - sl.at) / 60000)) : 0; // minutes écoulées depuis la lecture
     return q.map(function (x) { return { d: Math.max(0, x.d - age), at: x.at, zone: x.zone, t: x.t ? x.t[r.id] : null }; })
       .filter(function (x, i) { return i === 0 || x.d > 0; });
+  }
+  // Netatmo ne donne plus l'état des pièces : on affiche le dernier relevé, en le disant
+  function staleNote() {
+    if (!NT || !NT.stale || !NT.at) return '';
+    var d = new Date(NT.at);
+    return '<em class="hc-stale">Netatmo ne répond pas · relevé de ' + String(d.getHours()).padStart(2, '0') + 'h' + String(d.getMinutes()).padStart(2, '0') + '</em>';
   }
   function planNext(r) {
     // la consigne ne vient pas du planning : on dit d'où elle vient

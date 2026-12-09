@@ -616,7 +616,8 @@ async function boilerWatch() {
   if (W.checkAt && W.checkAt > Date.now() - 120000) return; // toutes les 2 min (Netatmo limite les appels)
   W.checkAt = Date.now();
   const D = await ntHeating(false);
-  if (!D || !D.boilerKnown) return;
+  // Netatmo ne répond plus (dernier état gardé) : température figée, pas de fausse alerte
+  if (!D || !D.boilerKnown || D.stale) return;
   const H = await ntHomes(), tid = String(((H.heat && H.heat.thermRooms) || [])[0] || '');
   const room = (D.rooms || []).find((r) => String(r.id) === tid) || (D.rooms || [])[0];
   if (!room || room.temp == null) return;
