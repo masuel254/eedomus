@@ -4979,11 +4979,11 @@
   sheet.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.alr) ALR_OPEN[t.dataset.alr] = t.open; }, true);
   var ALR_GROUPS = [
     { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'depart', 'bell', 'guest', 'batt', 'health'] },
-    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'pool', 'poolfrost', 'poolchem'] },
+    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'ntrelay', 'pool', 'poolfrost', 'poolchem'] },
     { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['storm', 'wind', 'snow', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], wind: ['meteo'], storm: ['storm'], snow: ['snow'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], ntrelay: ['ntrelay'], wind: ['meteo'], storm: ['storm'], snow: ['snow'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -5066,6 +5066,10 @@
       'La chaudière chauffe depuis au moins 45 min sans que le séjour ne se réchauffe.',
       'Pas d’alerte si le séjour est déjà presque à sa consigne (elle chauffe alors d’autres pièces).',
       'Une période de chauffe se termine après 15 min d’arrêt complet.'] },
+    { k: 'ntrelay', ic: 'flame', t: 'Relais Netatmo', w: 'Toujours', s: 'Injoignable depuis 1 h', c: [
+      'Netatmo ne joint plus le relais du chauffage depuis au moins 1 h (Wi-Fi coupé ou relais débranché).',
+      'Le thermostat continue de chauffer, mais l’appli ne voit plus les températures.',
+      'Une deuxième alerte prévient quand le relais répond de nouveau.'] },
     { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de 50 km/h ou plus', c: [
       'Des rafales d’au moins 50 km/h sont prévues dans les 36 prochaines heures.',
       'Une seule alerte par épisode : replier la pergola et bien fermer le dôme de la piscine.'] },

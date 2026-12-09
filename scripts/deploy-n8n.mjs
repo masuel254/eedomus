@@ -431,10 +431,13 @@ async function ntHeating(fresh) {
   const home = (st.body && st.body.home) || {};
   // Netatmo répond parfois sans les pièces (incident chez eux) : on garde le dernier état connu plutôt que des « — »
   if (!(home.rooms || []).length) {
+    // relais injoignable : début de la panne noté (alerte après 1 h, voir relayWatch)
+    SD.ntDown = SD.ntDown || { since: Date.now() };
     SD.ntStatusErr = { at: Date.now(), detail: JSON.stringify({ home: Object.keys(home), errors: (st.body && st.body.errors) || null }).slice(0, 300) };
     if (SD.ntHeat && SD.ntHeat.data && SD.ntHeat.data.rooms.some((r) => r.temp != null)) return Object.assign({}, SD.ntHeat.data, { stale: true });
     throw fail(502, 'netatmo_status', SD.ntStatusErr.detail);
   }
+  if (SD.ntDown) { const dn = SD.ntDown; SD.ntDown = null; if (dn.alerted) { const mn = Math.round((Date.now() - dn.since) / 60000); pushNotify({ tag: 'ntrelay', title: 'Relais Netatmo revenu', body: 'Le chauffage répond de nouveau, après ' + (mn >= 120 ? Math.round(mn / 60) + ' h' : mn + ' min') + ' de coupure.' }).catch(() => {}); } }
   const byId = {}; (home.rooms || []).forEach((r) => { byId[r.id] = r; });
   // Chaudière : le thermostat (NATherm1) indique si la chaudière est en marche (boiler_status)
   const mods = home.modules || [];
@@ -610,6 +613,15 @@ async function grdfSync(force) {
     if (n) SD.gasAt = Date.now();
     G.err = null; G.ok = Date.now(); G.got = n;
   } catch (e) { G.err = String((e && e.message) || e).slice(0, 140); }
+}
+// Relais Netatmo injoignable depuis 1 h (Wi-Fi coupé, relais débranché) : une alerte, puis une autre quand il revient.
+// ntHeating est relu toutes les 2 min par boilerWatch : SD.ntDown reste en place tant qu'aucune lecture ne réussit.
+async function relayWatch() {
+  const dn = SD.ntDown;
+  if (!dn || dn.alerted || Date.now() - dn.since < 3600000) return;
+  dn.alerted = true;
+  const p = parisParts(new Date(dn.since));
+  await pushNotify({ tag: 'ntrelay', title: 'Relais Netatmo injoignable', body: 'Netatmo ne joint plus le relais du chauffage depuis ' + p.hour + 'h' + p.minute + '. Le thermostat chauffe toujours, mais l’appli ne voit plus les températures. Vérifier le Wi-Fi ou débrancher puis rebrancher le relais.', badge: 1 });
 }
 async function boilerWatch() {
   const W = SD.boilerW = SD.boilerW || {};
@@ -3164,6 +3176,7 @@ try {
     try { await returnWatch(); } catch (e) {}
     try { await agendaWatch(); } catch (e) {}
     try { await boilerWatch(); } catch (e) {}
+    try { await relayWatch(); } catch (e) {}
     try { await meteoWatch(); } catch (e) {}
     try { await secuWatch(); } catch (e) {}
     try { await healthWatch(); } catch (e) {}

@@ -1,7 +1,17 @@
 {
-  "version": "2.131.6",
+  "version": "2.132.0",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.132.0",
+      "date": "2026-12-09",
+      "time": "08:18",
+      "title": "Alerte relais Netatmo",
+      "changes": [
+        "Nouvelle alerte : le relais Netatmo du chauffage est injoignable depuis 1 heure.",
+        "Une deuxième alerte prévient quand il répond de nouveau."
+      ]
+    },
     {
       "version": "2.131.6",
       "date": "2026-12-09",
@@ -3859,5 +3869,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:50"
+  "time": "08:18"
 }
