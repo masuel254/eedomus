@@ -1,7 +1,17 @@
 {
-  "version": "2.133.0",
+  "version": "2.134.0",
   "date": "2026-12-09",
   "releases": [
+    {
+      "version": "2.134.0",
+      "date": "2026-12-09",
+      "time": "19:06",
+      "title": "Courbe du chauffage plus rapide",
+      "changes": [
+        "La courbe du séjour s'affiche tout de suite, avec les relevés des 3 dernières heures.",
+        "Le serveur prépare l'historique du séjour à l'avance, toutes les 8 minutes."
+      ]
+    },
     {
       "version": "2.133.0",
       "date": "2026-12-09",
@@ -3878,5 +3888,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:52"
+  "time": "19:06"
 }

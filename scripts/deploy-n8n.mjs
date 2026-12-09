@@ -492,6 +492,8 @@ async function ntHeating(fresh) {
     const a = LV[r.id] = (LV[r.id] || []).filter((q) => q[0] > sNow - 3 * 3600);
     if (!a.length || sNow - a[a.length - 1][0] >= 220) a.push([sNow, r.temp, r.setpoint, r.heating ? 1 : 0]);
   });
+  // relevés en direct de la pièce du thermostat : l'accueil complète sa courbe sans attendre l'historique
+  data.live = {}; thermRooms.forEach((id) => { if (LV[id]) data.live[id] = LV[id].map((q) => [q[0], q[1]]); });
   // Mode général de la maison : déduit des pièces (away / hg / schedule)
   const modes = data.rooms.map((r) => r.mode);
   data.mode = modes.length && modes.every((m) => m === 'away') ? 'away' : modes.length && modes.every((m) => m === 'hg') ? 'hg' : 'schedule';
@@ -627,11 +629,29 @@ async function relayWatch() {
   const p = parisParts(new Date(dn.since));
   await pushNotify({ tag: 'ntrelay', title: 'Relais Netatmo injoignable', body: 'Netatmo ne joint plus le relais du chauffage depuis ' + p.hour + 'h' + p.minute + '. Le thermostat chauffe toujours, mais l’appli ne voit plus les températures. Vérifier le Wi-Fi ou débrancher puis rebrancher le relais.', badge: 1 });
 }
+// Historique d'une pièce (Netatmo), gardé 10 min. La minuterie le relit d'avance pour le séjour : l'accueil l'a tout de suite.
+async function ntRoomHist(H, roomId, hours, force) {
+  SD.ntHist = SD.ntHist || {};
+  const key = roomId + '|' + hours, c = SD.ntHist[key];
+  if (!force && c && c.at > Date.now() - 600000) return c.data;
+  const end = Math.floor(Date.now() / 1000), begin = end - hours * 3600;
+  const r = await nt('GET', 'getroommeasure', { home_id: H.heat.id, room_id: roomId, scale: hours > 48 ? '1hour' : '30min', type: 'temperature', date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
+  const pts = [];
+  const bd = r.body;
+  if (Array.isArray(bd)) bd.forEach((blk) => (blk.value || []).forEach((v, i) => pts.push([blk.beg_time + i * (blk.step_time || 1800), v[0]])));
+  else if (bd && typeof bd === 'object') Object.keys(bd).forEach((ts) => pts.push([Number(ts), bd[ts][0]]));
+  pts.sort((a, b2) => a[0] - b2[0]);
+  const data = { ok: true, room: roomId, points: pts.filter((p) => p[1] != null) };
+  SD.ntHist[key] = { at: Date.now(), data };
+  return data;
+}
 async function boilerWatch() {
   const W = SD.boilerW = SD.boilerW || {};
   if (W.checkAt && W.checkAt > Date.now() - 120000) return; // toutes les 2 min (Netatmo limite les appels)
   W.checkAt = Date.now();
   const D = await ntHeating(false);
+  // historique du séjour relu d'avance (8 min, avant qu'il ne soit périmé pour l'appli)
+  try { const H0 = await ntHomes(), tr = String(((H0.heat && H0.heat.thermRooms) || [])[0] || ''); const hc = SD.ntHist && SD.ntHist[tr + '|24']; if (tr && D && !D.stale && !(hc && hc.at > Date.now() - 480000)) await ntRoomHist(H0, tr, 24, true); } catch (e) {}
   // Netatmo ne répond plus (dernier état gardé) : température figée, pas de fausse alerte
   if (!D || !D.boilerKnown || D.stale) return;
   const H = await ntHomes(), tid = String(((H.heat && H.heat.thermRooms) || [])[0] || '');
@@ -3068,20 +3088,7 @@ async function netatmo(b) {
     const H = await ntHomes();
     const room = H.heat && H.heat.rooms.find((r) => String(r.id) === String(b.room));
     if (!room) throw fail(403, 'not_allowed');
-    const hours = Math.max(1, Math.min(168, Number(b.hours) || 24));
-    SD.ntHist = SD.ntHist || {};
-    const key = room.id + '|' + hours, c = SD.ntHist[key];
-    if (c && c.at > Date.now() - 600000) return c.data;
-    const end = Math.floor(Date.now() / 1000), begin = end - hours * 3600;
-    const r = await nt('GET', 'getroommeasure', { home_id: H.heat.id, room_id: room.id, scale: hours > 48 ? '1hour' : '30min', type: 'temperature', date_begin: begin, date_end: end, optimize: 'false', real_time: 'true' });
-    const pts = [];
-    const bd = r.body;
-    if (Array.isArray(bd)) bd.forEach((blk) => (blk.value || []).forEach((v, i) => pts.push([blk.beg_time + i * (blk.step_time || 1800), v[0]])));
-    else if (bd && typeof bd === 'object') Object.keys(bd).forEach((ts) => pts.push([Number(ts), bd[ts][0]]));
-    pts.sort((a, b2) => a[0] - b2[0]);
-    const data = { ok: true, room: room.id, points: pts.filter((p) => p[1] != null) };
-    SD.ntHist[key] = { at: Date.now(), data };
-    return data;
+    return ntRoomHist(H, room.id, Math.max(1, Math.min(168, Number(b.hours) || 24)), false);
   }
   // Plannings complets (ambiances avec température par pièce, plages de la semaine)
   if (b.action === 'nt.schedules') {

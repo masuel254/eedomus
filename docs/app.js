@@ -826,6 +826,12 @@
   }
   function livePts(hp, r) {
     var pts = hp && hp.points ? hp.points.slice() : null;
+    // relevés en direct du serveur (toutes les 4 min, 3 dernières heures) : la courbe se complète sans attendre l'historique
+    var lv = r && NT && NT.live && NT.live[r.id];
+    if (lv && lv.length) {
+      if (!pts || !pts.length) pts = lv.length >= 3 ? lv.slice() : pts;
+      else { var t1 = pts[pts.length - 1][0], sc = t1 > 1e11 ? 1000 : 1; lv.forEach(function (q) { if (q[0] * sc > t1 + 60 * sc) pts.push([q[0] * sc, q[1]]); }); }
+    }
     if (!pts || !pts.length || !r || r.temp == null) return pts;
     var last = pts[pts.length - 1], ms = last[0] > 1e11, now = ms ? Date.now() : Date.now() / 1000;
     if (now - last[0] > (ms ? 60000 : 60)) pts.push([now, r.temp]); else pts[pts.length - 1] = [last[0], r.temp];
