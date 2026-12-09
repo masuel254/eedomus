@@ -1,5 +1,10 @@
 # Maison : instructions pour Claude
 
+## Pour commencer
+- Lis d'abord `PASSATION.md` : ce qui a été fait, où ça en est, et la procédure de publication.
+- Quand le propriétaire dit **« pousse »**, applique la procédure « pousse » de `PASSATION.md` (version, contrôle, commit, push sur `main`, et mise en ligne du serveur si `scripts/deploy-n8n.mjs` a changé).
+- Si le propriétaire te donne un fichier de notes privées, lis-le aussi : il complète `PASSATION.md` sans être dans le dépôt.
+
 ## Qui tu aides
 - Le propriétaire parle **français** et n'est **pas développeur**. Explique très simplement, étape par étape, sans jargon.
 - Il veut que **Claude fasse tout le travail** : modifier, tester, publier. Ne lui demande pas de taper des commandes.
