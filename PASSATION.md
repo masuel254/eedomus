@@ -59,7 +59,7 @@ Accueil (chauffage du séjour avec courbe, accès rapides portail / garage / sau
 
 Toujours : cache serveur, ne lire que le nouveau, dernier état gardé dans `localStorage` et affiché tout de suite.
 
-## 6. État au 9 décembre 2026 (version 2.134.0)
+## 6. État au 10 décembre 2026 (version 2.135.0)
 
 Fait récemment :
 - Présence : retour automatique à « présent » quand OwnTracks voit l'entrée dans la zone Maison (150 m) ; plus de fausse absence quand la position GPS est plus vieille que l'arrivée vue par eedomus.
@@ -67,6 +67,7 @@ Fait récemment :
 - Dehors : carte 7 jours à 3 onglets (température, pluie, rafales) ; alertes neige et tempête.
 - Énergie : couleurs gaz `#FF8A5B`, électricité `#4ADE80`, eau `#38BDF8` partout ; anneau par énergie, partie estimée rayée ; budget 400 €/mois (gaz + électricité + eau lissée) ; journée en cours comptée au prorata des heures passées.
 - Chauffage : pas d'alerte chaudière quand Netatmo ne répond plus (température figée) ; alerte « Relais Netatmo injoignable depuis 1 h » puis « revenu » ; piles du thermostat et des têtes Netatmo dans l'alerte piles ; courbe du séjour affichée tout de suite (relevés en direct + historique préparé par la minuterie).
+- Graphique du chauffage : l'ancien « indice € par degré » est remplacé par « Chauffe selon le froid » : heures de chauffe comparées (en %) à la médiane des jours au même écart dedans/dehors sur 45 jours (`hxExpect` dans `app.js`), avec un trait bleu à chaque changement de température de l'eau de la chaudière (réglage enregistré dans Climat, action `flow.set`). Essai en cours : eau de la chaudière à 60°.
 
 À surveiller ou en attente :
 - Fausses absences restantes : elles viennent des automatisations Raccourcis « Arrivée / Départ » des iPhone. À observer quelques jours.
