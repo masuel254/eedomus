@@ -1,7 +1,18 @@
 {
-  "version": "2.134.0",
-  "date": "2026-12-09",
+  "version": "2.135.0",
+  "date": "2026-12-10",
   "releases": [
+    {
+      "version": "2.135.0",
+      "date": "2026-12-10",
+      "time": "21:43",
+      "title": "Chauffe selon le froid",
+      "changes": [
+        "L'indice chauffage est remplacé par une comparaison simple : chaque jour, la chauffe par rapport aux jours aussi froids (en %).",
+        "Barre verte sous le trait : moins de chauffe que d'habitude ; orange au-dessus : plus.",
+        "Un trait bleu marque chaque changement de température de l'eau de la chaudière."
+      ]
+    },
     {
       "version": "2.134.0",
       "date": "2026-12-09",
@@ -3888,5 +3899,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "19:06"
+  "time": "21:43"
 }
