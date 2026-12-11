@@ -556,7 +556,7 @@
     var other = RET.d > t0 + 2.5 * 86400000, od = new Date(RET.d + 43200000);
     days += '<label class="' + (other ? 'on' : '') + '">' + (other ? JOURS[od.getDay()] + ' ' + od.getDate() : 'Autre…') + '<small>' + (other ? od.toLocaleDateString('fr-FR', { month: 'short' }) : 'calendrier') + '</small><input type="date" id="ret-date" min="' + new Date(t0 + 43200000).toISOString().slice(0, 10) + '"></label>';
     var plans = (NT.schedules || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(RET.sched) ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
-    var at = retAt(), arrM = RET.mode === 'arr', past = at < Date.now() + (arrM ? 300000 : 60000);
+    var at = retAt(), arrM = RET.mode === 'arr', past = at < Date.now() + 60000;
     var h = '<div class="retcard edit"><div class="rc-hd"><span><b>' + icon('flame') + 'Prévoir mon retour</b><small>' + (arrM ? 'La maison calcule seule quand relancer le chauffage, d’après la pièce et la température dehors.' : 'Le planning revient au jour et à l’heure choisis.') + '</small></span><button class="rc-x" data-ret-close aria-label="Fermer">×</button></div>' +
       '<div class="rc-mode"><button class="' + (arrM ? 'on' : '') + '" data-ret-mode="arr">J’arrive à</button><button class="' + (!arrM ? 'on' : '') + '" data-ret-mode="at">Relancer à</button></div>' +
       '<div class="rc-lbl">Jour</div><div class="rc-days">' + days + '</div>' +
@@ -564,8 +564,20 @@
     if (arrM) h += retAutoHTML(at, RET.sched);
     else h += '<div class="rc-lbl">J’arrive à</div><div class="rc-time sm"><button data-ret-arr="-15" aria-label="15 min plus tôt">−</button><b>' + hmTxt((RET.m + RET.a) % 1440) + '</b><button data-ret-arr="15" aria-label="15 min plus tard">+</button></div>' + retEstHTML(at, at + RET.a * 60000, RET.sched);
     return h + '<div class="rc-lbl">Planning remis</div><select id="ret-plan" class="rc-sel">' + plans + '</select>' +
-      (past ? '<p class="rc-warn">Cette heure est déjà passée ou trop proche : choisis plus tard.</p>' : '') +
-      '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>' + (arrM ? 'Prévoir mon arrivée · ' : 'Programmer · ') + esc(retWhen(at, true)) + '</button></div>';
+      (past ? '<p class="rc-warn">Cette heure est déjà passée : choisis plus tard, ou relance tout de suite.</p>' : '') +
+      '<button class="act primary rc-go' + (retBusy ? ' busy' : '') + '" data-ret-save' + (past ? ' disabled' : '') + '>' + (arrM ? 'Prévoir mon arrivée · ' : 'Programmer · ') + esc(retWhen(at, true)) + '</button>' +
+      '<button class="act rc-now' + (retBusy ? ' busy' : '') + '" data-ret-now>' + icon('flame') + 'Je rentre : relancer tout de suite</button></div>';
+  }
+  // retour imminent : le planning revient tout de suite (relance dans les 30 s par la minuterie du serveur)
+  function retNow() {
+    if (retBusy) return;
+    var body = { action: 'nt.return', sched: RET.sched, at: Date.now() + 15000, arr: Date.now() + 15 * 60000 };
+    retBusy = true; render();
+    api(body).then(function (j) {
+      NT = j; RET = null; retBusy = false;
+      try { localStorage.setItem('maison-ret', JSON.stringify(Object.assign({}, body, { action: undefined, setAt: Date.now() }))); localStorage.removeItem('maison-retx'); } catch (e) {}
+      render(); toast('Chauffage relancé : le planning revient maintenant');
+    }).catch(function () { retBusy = false; render(); toast('Pas enregistré, réessaie', true); });
   }
   // ---------- Vitesse de chauffe de la pièce, selon la température dehors ----------
   // 7 derniers jours (une mesure par demi-heure, gardés sur l'iPhone) + température dehors aux mêmes heures.
@@ -651,7 +663,7 @@
       (ok ? '' : '<small class="rc-adv">Pour avoir ' + fmt(E.target, 1) + '° en arrivant, relance vers <b>' + hmTxt(adv2.getHours() * 60 + Math.floor(adv2.getMinutes() / 15) * 15) + '</b>, ou choisis « J’arrive à ».</small>') + '</div>';
   }
   function retSave() {
-    var at = retAt(), arrM = RET.mode === 'arr'; if (at < Date.now() + (arrM ? 300000 : 60000) || retBusy) return;
+    var at = retAt(), arrM = RET.mode === 'arr'; if (at < Date.now() + 60000 || retBusy) return;
     var body = { action: 'nt.return', sched: RET.sched };
     if (arrM) {
       var A = retAuto(at, RET.sched); if (!A || A.wait) return toast('Calcul de la vitesse de chauffe en cours, réessaie dans quelques secondes', true);
@@ -5506,6 +5518,7 @@
     if ((b = e.target.closest('[data-ret-step]')) && RET) { RET.m = (RET.m + (+b.dataset.retStep) + 1440) % 1440; return render(); }
     if ((b = e.target.closest('[data-ret-arr]')) && RET) { RET.a = Math.max(0, Math.min(12 * 60, RET.a + (+b.dataset.retArr))); return render(); }
     if (e.target.closest('[data-ret-save]')) return retSave();
+    if (e.target.closest('[data-ret-now]')) return retNow();
     if (e.target.closest('[data-ret-cancel]')) {
       if (!confirmed(e.target.closest('[data-ret-cancel]'))) return;
       try { localStorage.removeItem('maison-ret'); localStorage.setItem('maison-retx', String(Date.now())); } catch (er) {}

@@ -1840,3 +1840,4 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .hx .hx-say { margin: 6px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--tx); opacity: .85; }
 .hx-flow { stroke: #7CB2FF; stroke-width: 1.2; stroke-dasharray: 2 3; }
 .hx-fl { font-family: var(--f-mono); font-size: 9.5px; font-weight: 700; fill: #7CB2FF; }
+.rc-now{width:100%;margin-top:8px;padding:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--heat)}

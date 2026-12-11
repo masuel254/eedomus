@@ -1,7 +1,17 @@
 {
-  "version": "2.135.2",
+  "version": "2.136.0",
   "date": "2026-12-11",
   "releases": [
+    {
+      "version": "2.136.0",
+      "date": "2026-12-11",
+      "time": "12:16",
+      "title": "Retour imminent",
+      "changes": [
+        "Prévoir mon retour : nouveau bouton « Je rentre : relancer tout de suite ».",
+        "On peut maintenant prévoir une arrivée jusqu'à 1 minute avant (au lieu de 5)."
+      ]
+    },
     {
       "version": "2.135.2",
       "date": "2026-12-11",
@@ -3917,5 +3927,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:21"
+  "time": "12:16"
 }
