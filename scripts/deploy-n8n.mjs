@@ -2446,7 +2446,7 @@ async function garageAlert() {
   const hm = (s) => String(s).slice(11, 16).replace(':', 'h');
   const dur = (m) => (m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'));
   if (g.state === 'open') {
-    const mins = Math.floor((ms(localNow()) - ms(g.date)) / 60000), delay = (SD.push && SD.push.delay) || 2;
+    const mins = Math.floor((ms(localNow()) - ms(g.date)) / 60000), delay = (SD.push && SD.push.delay) || 5;
     if (mins < delay) return;
     if (A.for !== g.date) {
       SD.garageAlert = { for: g.date, at: Date.now() };
@@ -3632,7 +3632,7 @@ try {
       return reply(200, { ok: true, sent: n });
     }
     if (body.action === 'push.test') { const n = k && SD.push.subs[k] ? await pushNotify({ tag: 'test', title: 'Maison', body: 'Les notifications fonctionnent sur cet iPhone 👍', badge: null }, k) : 0; if (!n) return reply(200, { ok: false, error: (k && SD.push.subs[k] && SD.push.subs[k].lastErr) || 'not_subscribed' }); }
-    return reply(200, { ok: true, on: !!(k && SD.push.subs[k]), keys: !!(k && SD.push.subs[k] && SD.push.subs[k].keys), route: !!(k && SD.push.subs[k] && SD.push.subs[k].route), off: (k && SD.push.subs[k] && SD.push.subs[k].off) || {}, delay: SD.push.delay || 2, count: Object.keys(SD.push.subs).length });
+    return reply(200, { ok: true, on: !!(k && SD.push.subs[k]), keys: !!(k && SD.push.subs[k] && SD.push.subs[k].keys), route: !!(k && SD.push.subs[k] && SD.push.subs[k].route), off: (k && SD.push.subs[k] && SD.push.subs[k].off) || {}, delay: SD.push.delay || 5, count: Object.keys(SD.push.subs).length });
   }
 
   // Historique d'un capteur eedomus (liste blanche « readable »), mis en cache 10 min

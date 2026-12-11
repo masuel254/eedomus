@@ -1,7 +1,16 @@
 {
-  "version": "2.135.0",
-  "date": "2026-12-10",
+  "version": "2.135.1",
+  "date": "2026-12-11",
   "releases": [
+    {
+      "version": "2.135.1",
+      "date": "2026-12-11",
+      "time": "08:19",
+      "title": "Garage : alerte après 5 min",
+      "changes": [
+        "L'alerte « porte de garage ouverte » part maintenant après 5 minutes au lieu de 2."
+      ]
+    },
     {
       "version": "2.135.0",
       "date": "2026-12-10",
@@ -3899,5 +3908,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "21:43"
+  "time": "08:19"
 }
