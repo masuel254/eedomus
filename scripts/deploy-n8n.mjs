@@ -1048,6 +1048,41 @@ async function ewMenuSave(b) {
   E.listAt = 0;
   return pid;
 }
+// texte d'une valeur de menu (ex. message Telegram) : remplace un morceau de texte, sans toucher au reste du menu ni aux actions
+async function ewMenuLabel(b) {
+  const E = SD.eedweb; if (!E || !E.user) throw fail(400, 'no_account');
+  const pid = Math.round(Number(b.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
+  const from = String(b.from || ''), to = String(b.to == null ? '' : b.to);
+  if (!from || from.length > 200 || to.length > 200 || (from + to).indexOf('[') >= 0 || (from + to).indexOf(']') >= 0) throw fail(400, 'bad_text');
+  const j = await ewMenuRaw(pid);
+  const row = j.value.find((r) => String(r.value) === String(b.v));
+  if (!row) throw fail(404, 'value_not_found');
+  const st = String(row.state || ''); if (st.indexOf(from) < 0) throw fail(404, 'text_not_found');
+  const ns = st.split(from).join(to);
+  const bs = String.fromCharCode(92), nl = String.fromCharCode(10), cr = String.fromCharCode(13);
+  const clean = (h) => String(h || '').replace(bs, '%5C').split(cr + nl).join('<br>').split(nl).join('<br>');
+  const F = [], add = (k, v) => F.push(encodeURIComponent(k) + '=' + encodeURIComponent(v == null ? '' : String(v)));
+  j.value.forEach((r, i) => {
+    add('value[' + i + ']', String(r.value).split("'").join('_'));
+    add('mobile_action[' + i + ']', r.mobile_action == 1 || r.mobile_action === true ? 1 : 0);
+    add('state_img[' + i + ']', r.state_img || 'default.png');
+    add('state[' + i + ']', r === row ? ns : (r.state || ''));
+    add('http_url[' + i + ']', r.http_url == null ? '' : r.http_url);
+    add('http_type[' + i + ']', r.http_type || 'GET');
+    add('http_params[' + i + ']', clean(r.http_params));
+  });
+  const path = 'json/icon_value_update.php?controller_module_id=' + pid + '&show_hidden_value=false';
+  let ok = false;
+  for (let i = 0; i < 2 && !ok; i++) {
+    const jar = E.jar && E.jarAt > Date.now() - 15 * 60000 ? E.jar : await ewLogin(E);
+    const r = await ewHttp(jar, 'POST', path, F.join('&'));
+    if (r.status === 200) { try { JSON.parse(ewDec(r.text)); ok = true; } catch (e) { E.jar = null; } } else E.jar = null;
+  }
+  if (!ok) throw fail(502, 'save_failed');
+  const after = await ewMenuRaw(pid), row2 = after.value.find((r) => String(r.value) === String(b.v));
+  if (!row2 || String(row2.state) !== ns || after.value.length !== j.value.length) throw fail(502, 'save_not_applied');
+  return { before: st, after: String(row2.state) };
+}
 async function ewToggle(ids, want) {
   const list = await ewList(true), todo = [];
   ids.forEach((id) => { const x = list.find((y) => String(y.id) === String(id)); if (x && !!x.a !== !!want) todo.push(x.id); });
@@ -3404,6 +3439,7 @@ try {
     const pid = Math.round(Number(body.p) || 0); if (!(pid > 0)) throw fail(400, 'bad_periph');
     return reply(200, { ok: true, menu: await ewMenu(pid) });
   }
+  if (body.action === 'eedweb.menulabel') return reply(200, Object.assign({ ok: true }, await ewMenuLabel(body)));
   if (body.action === 'eedweb.menusave') {
     const pid = await ewMenuSave(body);
     let list = null; try { list = await ewList(true); } catch (e) {}
