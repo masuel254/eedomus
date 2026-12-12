@@ -1,7 +1,16 @@
 {
-  "version": "2.136.3",
+  "version": "2.136.4",
   "date": "2026-12-12",
   "releases": [
+    {
+      "version": "2.136.4",
+      "date": "2026-12-12",
+      "time": "16:44",
+      "title": "Astuce compteur d'eau",
+      "changes": [
+        "Eau : rappel de ce qu'il faut faire si le compteur perd le Wi-Fi (bouton du Water Grip, lumière verte)."
+      ]
+    },
     {
       "version": "2.136.3",
       "date": "2026-12-12",
@@ -3955,5 +3964,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:15"
+  "time": "16:44"
 }

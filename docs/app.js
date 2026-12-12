@@ -4930,7 +4930,8 @@
         '<div class="' + (yFr > yYou ? 'good' : 'bad') + '"><small>' + (yFr > yYou ? 'Économie' : 'En plus') + '</small><b class="mono">' + eur(Math.abs(yFr - yYou) * price, 0) + '</b><span>par an</span></div></div></div>';
     }
     if (WAT.tab === 'day' && WAT.hours[P.days[0]] && WAT.hours[P.days[0]].loading) h += '<p class="muted">Lecture heure par heure…</p>';
-    h += '<p class="note-q">Mesuré par le compteur Quandify (Water Grip). Foyer de 3 personnes. Moyenne française : environ 145 litres par personne et par jour (douche, toilettes, linge, vaisselle, cuisine, ménage, jardin). La comparaison n’utilise que des journées complètes. Le prix du m³ se règle dans Énergie / Eau › Réglages du calcul.</p>';
+    h += '<p class="note-q">Mesuré par le compteur Quandify (Water Grip). Foyer de 3 personnes. Moyenne française : environ 145 litres par personne et par jour (douche, toilettes, linge, vaisselle, cuisine, ménage, jardin). La comparaison n’utilise que des journées complètes. Le prix du m³ se règle dans Énergie / Eau › Réglages du calcul.</p>' +
+      '<p class="note-q">Si le compteur passe hors ligne (coupure du Wi-Fi) : appuie une fois sur le bouton du Water Grip, attends que la lumière devienne verte, et il se reconnecte tout seul.</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   function stepEnergy(dir) {
