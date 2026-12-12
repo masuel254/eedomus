@@ -44,6 +44,8 @@ VAPID_PUBLIC  VAPID_PRIVATE
 ```
 
 Sans `N8N_API_KEY` et `MAISON_TOKEN`, `deploy-n8n.mjs` s'arrête avec un message clair.
+
+**Si `deploy-n8n.mjs` répond « 401 unauthorized »** : la clé n8n du `.env` est périmée. Le 12/12/2026, une nouvelle clé a été créée et mise dans l'environnement cloud Claude, mais pas forcément dans le `.env` du PC. Rappelle au propriétaire de copier la clé depuis n8n (Settings › n8n API, ou en créer une nouvelle) sur la ligne `N8N_API_KEY=` du `.env`. Ne lui demande jamais de la coller dans le chat.
 Pour interroger le serveur pendant un diagnostic : POST JSON sur l'adresse `api` de `docs/config.json`, avec `token: MAISON_TOKEN` et `action` (ex. `nt.heating`, `cost`, `batt.state`, `loc.state`, `pres.log`, `eedweb.rules`).
 
 ## 4. Architecture du serveur (repères dans `deploy-n8n.mjs`)
