@@ -3,15 +3,14 @@
   "cameras": {
     "order": [
       "Presence",
+      "Caméra Extérieure",
       "Garage",
       "Salon",
       "Jardin",
       "Piscine",
       "Cellier"
     ],
-    "hidden": [
-      "Caméra Extérieure"
-    ]
+    "hidden": []
   },
   "heating": {
     "room": "Séjour",
