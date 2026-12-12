@@ -3651,7 +3651,7 @@
       var id = v.id.slice(2), card = v.closest('.camcard'), ov = document.createElement('div');
       ov.className = 'camwait'; ov.innerHTML = '<span class="spin"></span><span>' + (camTry[id] ? 'Nouvel essai (' + (camTry[id] + 1) + '/3)…' : 'Connexion à la caméra…') + '</span><b class="cwp">0 %</b>';
       // pourcentage de démarrage (estimé : ~2 s par la Freebox, ~8 s par Imou)
-      var est = v.dataset.fb ? (v.dataset.fb === 'fast' ? 2500 : 5000) : 8000, tp = Date.now();
+      var est = v.dataset.fb ? (v.dataset.fb === 'fast' ? 2500 : 5000) : 15000, tp = Date.now();
       var pt = setInterval(function () { var e = ov.querySelector('.cwp'); if (!e || !ov.isConnected) return clearInterval(pt); e.textContent = Math.min(95, Math.round((Date.now() - tp) / est * 100)) + ' %'; }, 150);
       if (card) card.appendChild(ov);
       var done = false, t0 = Date.now();
@@ -3668,13 +3668,15 @@
       };
       v.addEventListener('playing', ok); v.addEventListener('loadeddata', ok); liveWatch(v);
       v.addEventListener('error', fail);
-      setTimeout(function () { if (!done && v.isConnected) fail(); }, v.dataset.fb ? 12000 : 30000); // les caméras éloignées mettent jusqu'à 15 s à répondre
+      setTimeout(function () { if (!done && v.isConnected) fail(); }, v.dataset.fb ? 12000 : 45000); // les caméras éloignées mettent jusqu'à 15 s à répondre
     });
   }
   function camCardHTML(c) {
     var live = ((autoLive && TAB === 'cams') || liveCam === c.id) && c.live;
     var hd = camHd[c.id] !== undefined ? camHd[c.id] : (!autoLive && liveCam === c.id && !camSlow[c.id]);
     var src = c.src === 'imou' && hd && c.liveHd ? c.liveHd : c.live, hdNext = '', viaFb = false;
+    // Netatmo : qualité basse (moins lourde pour un Wi-Fi juste) dès qu'une caméra a été lente ou a échoué une fois
+    if (c.src !== 'imou' && c.liveLow && (camHd[c.id] === false || camSlow[c.id])) src = c.liveLow;
     // direct par la Freebox (réseau de la maison) : démarre en 1 à 2 s ; la HD reste au choix par Imou (bouton HD)
     if (live && c.src === 'imou' && RELAY && RELAY.url && camHd[c.id] !== true && !(camRelayBad[c.id] && Date.now() - camRelayBad[c.id] < 600000)) {
       viaFb = true; hd = false; src = relayUrl('/live/' + c.id.replace(/[^A-Za-z0-9_-]/g, '_') + '/index.m3u8' + (liveCam === c.id ? '' : '?m=c'));
