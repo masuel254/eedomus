@@ -2013,13 +2013,24 @@
           '<text x="' + X(i).toFixed(1) + '" y="34" text-anchor="middle" class="hx-cell">' + fmt(v[i], v[i] < 10 ? 1 : 0) + '</text>'; });
       return o + '<text x="' + (W - 2) + '" y="34" text-anchor="end" class="hx-ax">h</text></svg>';
     };
-    h += s + '<div class="hx-strips">' + hrow() + strip('room', '#7CB2FF', 'Pièce · moyenne', 0.5, false) + strip('out', '#5EEAD4', 'Dehors · moyenne', spread > 10 ? 4 : 2, true) + '</div>' +
+    var erow = function () {
+      // gaz estimé de chaque jour (ou semaine / mois), même grille que les heures de chauffe
+      var v = B.map(function (b) { return b.idx != null ? b.eur : null; }), vv = v.filter(function (x) { return x != null; }), mxe = Math.max.apply(null, vv) || 1;
+      var tt = HX.mode === 'day' ? 'Gaz estimé · € par jour' : HX.mode === 'week' ? 'Gaz estimé · € sur la semaine' : 'Gaz estimé · € sur le mois';
+      var o = '<svg class="hx-svg" viewBox="0 0 ' + W + ' 46"><text x="2" y="11" class="hx-st" fill="#4ADE80">' + tt + '</text>';
+      B.forEach(function (b, i) { if (v[i] == null) return; var w = bw - 3, x = X(i) - w / 2;
+        o += '<rect x="' + x.toFixed(1) + '" y="18" width="' + w.toFixed(1) + '" height="24" rx="5" fill="#4ADE80" opacity="' + (0.18 + 0.72 * v[i] / mxe).toFixed(2) + '"' + (i === si ? ' stroke="#EEF0F3" stroke-width="1.4"' : '') + '/>' +
+          '<text x="' + X(i).toFixed(1) + '" y="34" text-anchor="middle" class="hx-cell">' + fmt(v[i], v[i] < 10 ? 1 : 0) + '</text>'; });
+      return o + '<text x="' + (W - 2) + '" y="34" text-anchor="end" class="hx-ax">€</text></svg>';
+    };
+    h += s + '<div class="hx-strips">' + hrow() + erow() + strip('room', '#7CB2FF', 'Pièce · moyenne', 0.5, false) + strip('out', '#5EEAD4', 'Dehors · moyenne', spread > 10 ? 4 : 2, true) + '</div>' +
       '<div class="hx-leg"><span><i style="background:#4ADE80"></i>moins que d’habitude</span><span><i style="background:#F4B860"></i>pareil</span><span><i style="background:#FF8A5B"></i>plus</span></div>';
     var flow = FLOW && FLOW.log && FLOW.log.length ? FLOW.log[FLOW.log.length - 1].t : null, nm = { day: 'jour', week: 'semaine', month: 'mois' }[HX.mode];
     h += '<div class="hx-rows">' + (lo ? '<div><span>' + (HX.mode === 'week' ? 'Meilleure ' : 'Meilleur ') + nm + '</span><b>' + esc(lo.name) + ' · ' + pc(lo.pct) + '</b></div>' : '') +
       (hi && hi !== lo ? '<div><span>Moins bon</span><b>' + esc(hi.name) + ' · ' + pc(hi.pct) + '</b></div>' : '') +
       '<div><span>' + (S.cur && HX.mode === 'day' ? 'Chauffe depuis minuit' : 'Temps de chauffe') + '</span><b>' + durTxt(S.sec) + (S.n > 1 ? ' · ' + durTxt(S.sec / S.n) + ' par jour' : '') + '</b></div>' +
       '<div><span>Gaz estimé · écart</span><b>' + fmt(S.eur, 2) + ' € · ' + fmt(S.gap, 1) + '°</b></div>' +
+      (S.sec > 0 ? '<div><span>Coût par heure de chauffe</span><b>' + fmt(S.eur / (S.sec / 3600), 2) + ' €/h</b></div>' : '') +
       '<div><span>Coût par degré d’écart</span><b>' + fmt(S.idx, 2) + ' €</b></div>' +
       (flow ? '<div><span>Eau chaudière (réglage actuel)</span><b>' + flow + '°</b></div>' : '') + '</div>';
     return h + '<details class="nq"' + (IDX_OPEN ? ' open' : '') + ' data-idxinfo><summary><span class="nq-i">i</span>Comment c’est calculé</summary><p class="note-q nq-in">' +
