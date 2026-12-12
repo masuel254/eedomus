@@ -2713,7 +2713,7 @@ async function waterWatch(force) {
       cur.offAlert = true;
       await pushNotify({ tag: 'wateroff', title: 'Compteur d’eau hors ligne', body: 'Plus de nouvelles depuis ' + hmParis(cur.seen) + ' : la détection de fuite ne marche plus. Vérifie le Wi-Fi ou l’alimentation du Water Grip.', badge: null });
     }
-    if (!mute) cur.offAlert = false;
+    if (!mute && cur.offAlert) { cur.offAlert = false; await pushNotify({ tag: 'wateroff', title: 'Compteur d’eau de nouveau en ligne', body: 'Il répond de nouveau (' + hmParis(cur.seen || Date.now()) + ') : la détection de fuite marche.', badge: 0 }); }
     SD.ww.devs[dev.id] = cur;
   }
   return SD.ww;
