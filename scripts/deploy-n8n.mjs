@@ -2711,7 +2711,7 @@ async function waterWatch(force) {
     const mute = cur.offline || (cur.seen && Date.now() - cur.seen > 3 * 3600000);
     if (mute && !cur.offAlert && cur.seen && Date.now() - cur.seen > 3 * 3600000) {
       cur.offAlert = true;
-      await pushNotify({ tag: 'wateroff', title: 'Compteur d’eau hors ligne', body: 'Plus de nouvelles depuis ' + hmParis(cur.seen) + ' : la détection de fuite ne marche plus. Vérifie le Wi-Fi ou l’alimentation du Water Grip.', badge: null });
+      await pushNotify({ tag: 'wateroff', title: 'Compteur d’eau hors ligne', body: 'Plus de nouvelles depuis ' + hmParis(cur.seen) + ' : la détection de fuite ne marche plus. Appuie une fois sur le bouton du Water Grip et attends que la lumière devienne verte.', badge: null });
     }
     if (!mute && cur.offAlert) { cur.offAlert = false; await pushNotify({ tag: 'wateroff', title: 'Compteur d’eau de nouveau en ligne', body: 'Il répond de nouveau (' + hmParis(cur.seen || Date.now()) + ') : la détection de fuite marche.', badge: 0 }); }
     SD.ww.devs[dev.id] = cur;

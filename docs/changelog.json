@@ -1,7 +1,16 @@
 {
-  "version": "2.136.4",
+  "version": "2.136.5",
   "date": "2026-12-12",
   "releases": [
+    {
+      "version": "2.136.5",
+      "date": "2026-12-12",
+      "time": "16:46",
+      "title": "Notification compteur d'eau",
+      "changes": [
+        "La notification « Compteur d'eau hors ligne » dit maintenant quoi faire : appuyer sur le bouton du Water Grip jusqu'à la lumière verte."
+      ]
+    },
     {
       "version": "2.136.4",
       "date": "2026-12-12",
@@ -3964,5 +3973,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:44"
+  "time": "16:46"
 }
