@@ -1,7 +1,17 @@
 {
-  "version": "2.142.5",
+  "version": "2.142.6",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.6",
+      "date": "2026-12-13",
+      "time": "17:19",
+      "title": "Caméras : plus de verrouillage par le relais",
+      "changes": [
+        "Le relais ne cherche plus ses caméras qu'une fois toutes les 5 minutes, et plus du tout sur l'adresse d'une autre caméra",
+        "Les essais avec un mauvais code ne bloquent plus les caméras Garage et Cellier"
+      ]
+    },
     {
       "version": "2.142.5",
       "date": "2026-12-13",
@@ -4089,5 +4099,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:00"
+  "time": "17:19"
 }

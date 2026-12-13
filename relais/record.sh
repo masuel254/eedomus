@@ -21,13 +21,21 @@ probe() { timeout 50 ffprobe -v error $NET -analyzeduration 10000000 -probesize 
   -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$1" 2>/dev/null | head -n1; }
 
 CODEC=$(probe "$URL")
-if [ -z "$CODEC" ] && [ "$FAILS" -ge 2 ] && [ "${URL#rtsp}" != "$URL" ]; then
+# Chaque essai avec un mauvais code sur une autre caméra compte comme une erreur de connexion pour elle, et trop d'erreurs la verrouillent
+# (« 403 Forbidden »). On cherche donc au plus toutes les 5 min (toutes les heures si la caméra est introuvable depuis longtemps),
+# et jamais sur l'adresse d'une autre caméra déjà connue.
+SCANF=$STATE/scan-$DIR; SCANGAP=300; [ "$FAILS" -ge 20 ] && SCANGAP=3600
+LASTSCAN=$(cat $SCANF 2>/dev/null || echo 0)
+if [ -z "$CODEC" ] && [ "$FAILS" -ge 2 ] && [ "${URL#rtsp}" != "$URL" ] && [ $(( $(date +%s) - LASTSCAN )) -ge $SCANGAP ]; then
+  date +%s > $SCANF
   # muette plusieurs fois : adresse changée ? on cherche une caméra qui accepte ce même code
+  USED=$(awk -F'|' -v d="$DIR" '{ id=$1; gsub(/[^A-Za-z0-9_-]/, "_", id); if (id != d) print $3 }' "$CONF" | sed -E 's#^rtsp://[^@]*@([^:/]+).*#\1#')
   IP=$(echo "$URL" | sed -E 's#^rtsp://[^@]*@([^:/]+).*#\1#')
   NET=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | cut -d. -f1-3)
   CANDS=$(for i in $(seq 2 253); do ( timeout 2 bash -c "exec 3<>/dev/tcp/$NET.$i/554" 2>/dev/null && echo "$NET.$i" ) & done; wait)
   for C in $CANDS; do
     [ "$C" = "$IP" ] && continue
+    echo "$USED" | grep -qx "$C" && continue
     NEW=$(echo "$URL" | sed -E "s#@[^:/]+#@$C#")
     CODEC=$(probe "$NEW")
     if [ -n "$CODEC" ]; then
