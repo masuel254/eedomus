@@ -1,7 +1,17 @@
 {
-  "version": "2.139.0",
+  "version": "2.140.0",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.140.0",
+      "date": "2026-12-13",
+      "time": "10:39",
+      "title": "Piscine : bouton Enregistrer",
+      "changes": [
+        "Électrolyseur et pompe à chaleur : les réglages à chiffre (chloration, pH, consigne eau) se préparent puis s'enregistrent avec un bouton « Enregistrer » (ou « Annuler »).",
+        "L'appli relit l'appareil quelques secondes après l'envoi et affiche « Enregistré, confirmé par l'appareil » ou un avertissement si ce n'est pas pris."
+      ]
+    },
     {
       "version": "2.139.0",
       "date": "2026-12-13",
@@ -4002,5 +4012,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "10:33"
+  "time": "10:39"
 }

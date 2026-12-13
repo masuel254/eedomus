@@ -1841,3 +1841,9 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .hx-flow { stroke: #7CB2FF; stroke-width: 1.2; stroke-dasharray: 2 3; }
 .hx-fl { font-family: var(--f-mono); font-size: 9.5px; font-weight: 700; fill: #7CB2FF; }
 .rc-now{width:100%;margin-top:8px;padding:11px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--heat)}
+
+.iq-save { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255,138,91,.1); border: 1px solid rgba(255,138,91,.35); }
+.iq-save span { flex: 1; font-size: 12.5px; color: #FF8A5B; }
+.iq-note { margin: 8px 2px 0; font-size: 12.5px; line-height: 1.45; color: var(--mu); }
+.iq-note.ok { color: #4ADE80; } .iq-note.bad { color: #F87171; }
+.stp b.chg { color: #FF8A5B; }

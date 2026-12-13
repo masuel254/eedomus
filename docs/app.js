@@ -202,17 +202,56 @@
   }
   // Smart Life (Tuya) : sauna et compteurs de la piscine
   // iAquaLink (Zodiac) : électrolyseur eXO et pompe à chaleur
-  var IQ = null, iqPend = {};
+  var IQ = null, iqPend = {}, iqStage = {}, iqNote = {};
   function refreshIq(fresh) {
     if (!token) return;
     api({ action: 'iq.state', fresh: fresh === true }).then(function (j) { IQ = j; pcSet('iq', j); if (!sheet.hidden && sheet.dataset.view === 'timers' && !TED) renderTimers(); if (!busy() && !Object.keys(iqPend).some(function (k) { return iqPend[k].timer; })) render(); }).catch(function () { if (!IQ) IQ = { error: true }; });
   }
-  function iqVal(dev, key, base) { var p = iqPend[dev + ':' + key]; return p && p.until > Date.now() ? p.v : base; }
+  function iqVal(dev, key, base) { var st = iqStage[dev + ':' + key]; if (st != null) return st; var p = iqPend[dev + ':' + key]; return p && p.until > Date.now() ? p.v : base; }
+  // Réglages à chiffre (chloration, pH, consigne eau) : on les prépare, puis on touche « Enregistrer » ; l'appli relit ensuite l'appareil et dit s'il a bien pris le réglage
+  function iqLabel(key, v) { return key === 'swc' ? 'Chloration ' + v + ' %' : key === 'ph_sp' ? 'Consigne pH ' + fmt(v, 1) : key === 'tsp' ? 'Consigne eau ' + fmt(v, 1) + '°' : key; }
+  function iqCur(dev, key) { var x = dev === 'exo' ? IQ.exo : IQ.hp; if (!x) return null; return dev === 'exo' ? (key === 'ph_sp' ? x.phSp : x[key]) : (key === 'tsp' ? x.setpoint : (x.on ? 1 : 0)); }
+  function iqStaged(dev) { return Object.keys(iqStage).some(function (k) { return k.indexOf(dev + ':') === 0; }); }
+  function iqHm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + 'h' + ('0' + d.getMinutes()).slice(-2); }
+  function iqBar(dev) {
+    var n = iqNote[dev], h = '';
+    if (iqStaged(dev)) h += '<div class="iq-save"><span>Modifié, pas encore enregistré</span><button class="act" data-iq-cancel="' + dev + '">Annuler</button><button class="act primary" data-iq-save="' + dev + '">Enregistrer</button></div>';
+    if (n && Date.now() - n.at < 180000) h += '<p class="iq-note ' + (n.ok === true ? 'ok' : n.ok === false ? 'bad' : 'wait') + '">' + esc(n.txt) + '</p>';
+    return h;
+  }
+  // relit l'appareil quelques secondes après l'envoi et compare avec ce qu'on a demandé
+  function iqCheck(dev, items) {
+    setTimeout(function () {
+      api({ action: 'iq.state', fresh: true }).then(function (j) {
+        IQ = j; pcSet('iq', j);
+        var bad = items.filter(function (it) { var c = iqCur(dev, it.key); return c == null || Math.abs(Number(c) - Number(it.v)) > 0.05; });
+        iqNote[dev] = bad.length
+          ? { ok: false, at: Date.now(), txt: '⚠️ Envoyé, mais l’appareil n’a pas encore confirmé (' + bad.map(function (it) { return it.label; }).join(', ') + '). Réessaie dans un instant.' }
+          : { ok: true, at: Date.now(), txt: '✅ Enregistré à ' + iqHm() + ', confirmé par l’appareil : ' + items.map(function (it) { return it.label; }).join(', ') + '.' };
+        if (!bad.length) toast('✅ Enregistré');
+        render();
+      }).catch(function () { iqNote[dev] = { ok: false, at: Date.now(), txt: '⚠️ Envoyé, mais impossible de vérifier pour le moment (iAquaLink ne répond pas).' }; render(); });
+    }, 8000);
+  }
+  function iqSave(dev) {
+    var items = [];
+    Object.keys(iqStage).forEach(function (k) { if (k.indexOf(dev + ':') === 0) { var ky = k.split(':')[1]; items.push({ dev: dev, key: ky, v: iqStage[k], label: iqLabel(ky, iqStage[k]) }); } });
+    if (!items.length) return;
+    items.forEach(function (it) { iqPend[dev + ':' + it.key] = { v: it.v, until: Date.now() + 25000 }; delete iqStage[dev + ':' + it.key]; });
+    iqNote[dev] = { ok: null, at: Date.now(), txt: 'Envoi à l’appareil…' }; render();
+    var chain = Promise.resolve();
+    items.forEach(function (it) { chain = chain.then(function () { return api({ action: 'iq.set', dev: dev, key: it.key, value: it.v }); }); });
+    chain.then(function () { toast('Envoyé, vérification…'); iqCheck(dev, items); }).catch(function (e) {
+      items.forEach(function (it) { delete iqPend[dev + ':' + it.key]; });
+      iqNote[dev] = { ok: false, at: Date.now(), txt: '⚠️ Pas enregistré : ' + (e && e.status === 403 ? 'réglage non autorisé.' : 'iAquaLink ne répond pas, réessaie.') };
+      render(); toast('Pas enregistré', true);
+    });
+  }
   function iqSend(dev, key, value, msg) {
     iqPend[dev + ':' + key] = { v: value, until: Date.now() + 20000 };
     return api({ action: 'iq.set', dev: dev, key: key, value: value }).then(function () {
-      toast(msg); setTimeout(function () { refreshIq(true); }, 4000); setTimeout(function () { refreshIq(true); }, 12000);
-    }).catch(function (e) { delete iqPend[dev + ':' + key]; render(); toast(e.status === 403 ? 'Réglage non autorisé' : 'iAquaLink ne répond pas, réessaie', true); });
+      toast(msg + ' · envoyé');
+    }).catch(function (e) { delete iqPend[dev + ':' + key]; iqNote[dev] = { ok: false, at: Date.now(), txt: '⚠️ Pas enregistré : ' + (e.status === 403 ? 'réglage non autorisé.' : 'iAquaLink ne répond pas, réessaie.') }; render(); toast('Pas enregistré', true); return false; });
   }
   var SCH = { vsp: 'Filtration', swc: 'Électrolyse', aux: 'Auxiliaire' };
   function poolExoHTML(it) {
@@ -229,12 +268,12 @@
       '<div class="pool-hd"><span class="ic">' + icon('drop') + '</span><span><b>' + esc(it.name) + '</b><small>' + esc(sub || '—') + '</small></span>' +
       '<span class="pill2 ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Hors ligne' : 'Connecté') + '</span></div>' +
       '<div class="pool-grid">' +
-      '<div class="ctl"><small>Chloration</small><div class="stp"><button data-iq-step="exo:swc:-10"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-swc">' + (swc == null ? '—' : swc + ' %') + '</b><button data-iq-step="exo:swc:10"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
-      '<div class="ctl"><small>Consigne pH</small><div class="stp"><button data-iq-step="exo:ph_sp:-0.1"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-ph_sp">' + (ph == null ? '—' : fmt(ph, 1)) + '</b><button data-iq-step="exo:ph_sp:0.1"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
+      '<div class="ctl"><small>Chloration</small><div class="stp"><button data-iq-step="exo:swc:-10"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-swc"' + (iqStage['exo:swc'] != null ? ' class="chg"' : '') + '>' + (swc == null ? '—' : swc + ' %') + '</b><button data-iq-step="exo:swc:10"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
+      '<div class="ctl"><small>Consigne pH</small><div class="stp"><button data-iq-step="exo:ph_sp:-0.1"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-ph_sp"' + (iqStage['exo:ph_sp'] != null ? ' class="chg"' : '') + '>' + (ph == null ? '—' : fmt(ph, 1)) + '</b><button data-iq-step="exo:ph_sp:0.1"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
       '<button class="ctl tog' + (boost ? ' is-on' : '') + '" data-iq-tog="exo:boost"' + (off ? ' disabled' : '') + '><small>Boost' + (boost && x.boostTime ? ' · ' + esc(x.boostTime) : '') + '</small><span class="sw"></span></button>' +
       '<button class="ctl tog' + (pump ? ' is-on' : '') + '" data-iq-tog="exo:pump"' + (off ? ' disabled' : '') + '><small>Filtration</small><span class="sw"></span></button>' +
       (x.aux1 != null ? '<button class="ctl tog wide' + (iqVal('exo', 'aux1', x.aux1) ? ' is-on light' : '') + '" data-iq-tog="exo:aux1"' + (off ? ' disabled' : '') + '><small>' + icon('bulb') + 'Éclairage piscine</small><span class="sw"></span></button>' : '') +
-      '</div>' +
+      '</div>' + iqBar('exo') +
       '<button class="pool-sched" data-timers>' + icon('cal') + '<span>' + (progs.length ? Object.keys(byKind).map(function (k) { return '<b>' + esc(k) + '</b> ' + esc(byKind[k].join(' · ')); }).join('<br>') : 'Aucun programme actif') +
       '</span><span class="pool-edit">Programmes' + icon('down') + '</span></button>' +
       '</div>';
@@ -249,24 +288,21 @@
       '<div class="pool-hd"><span class="ic">' + icon('flame') + '</span><span><b>' + esc(it.name) + '</b><small>' + esc(sub || '—') + '</small></span>' +
       '<span class="pill2 ' + (off ? 'bad' : on ? 'heat' : '') + '">' + esc(pill) + '</span></div>' +
       '<div class="pool-grid">' +
-      '<div class="ctl"><small>Consigne eau</small><div class="stp"><button data-iq-step="hp:tsp:-0.5"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-hp-tsp">' + (tsp == null ? '—' : fmt(tsp, 1) + '°') + '</b><button data-iq-step="hp:tsp:0.5"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
+      '<div class="ctl"><small>Consigne eau</small><div class="stp"><button data-iq-step="hp:tsp:-0.5"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-hp-tsp"' + (iqStage['hp:tsp'] != null ? ' class="chg"' : '') + '>' + (tsp == null ? '—' : fmt(tsp, 1) + '°') + '</b><button data-iq-step="hp:tsp:0.5"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
       '<button class="ctl tog' + (on ? ' is-on heat' : '') + '" data-iq-tog="hp:on"' + (off ? ' disabled' : '') + '><small data-label>' + (off ? 'Dernier état : ' + (on ? 'marche' : 'arrêt') : on ? 'En marche' : 'Arrêtée') + '</small><span class="sw"></span></button>' +
-      '</div>' +
+      '</div>' + iqBar('hp') +
       (off ? '<p class="note-q">La pompe à chaleur ne communique plus avec le cloud Zodiac. Rallume-la (ou vérifie son Wi-Fi) pour la piloter.</p>' : '') +
       '</div>';
   }
   var IQ_LIM = { swc: [0, 100], ph_sp: [6.8, 7.6], tsp: [15, 32] };
   function iqStep(dev, key, delta) {
-    var cur = dev === 'exo' ? (key === 'swc' ? IQ.exo.swc : IQ.exo.phSp) : IQ.hp.setpoint;
-    var p = iqPend[dev + ':' + key], base = p ? p.v : cur;
+    var cur = iqCur(dev, key), st = iqStage[dev + ':' + key], p = iqPend[dev + ':' + key];
+    var base = st != null ? st : (p && p.until > Date.now() ? p.v : cur);
     if (base == null) return;
     var lim = IQ_LIM[key], v = Math.round((base + delta) * 10) / 10;
     v = Math.max(lim[0], Math.min(lim[1], v));
-    if (p && p.timer) clearTimeout(p.timer);
-    var el = document.getElementById('iq-' + dev + '-' + key);
-    if (el) el.textContent = key === 'swc' ? v + ' %' : key === 'tsp' ? fmt(v, 1) + '°' : fmt(v, 1);
-    var label = key === 'swc' ? 'Chloration : ' + v + ' %' : key === 'ph_sp' ? 'Consigne pH : ' + fmt(v, 1) : 'Consigne eau : ' + fmt(v, 1) + '°';
-    iqPend[dev + ':' + key] = { v: v, until: Date.now() + 20000, timer: setTimeout(function () { iqPend[dev + ':' + key].timer = null; iqSend(dev, key, v, label); }, 1200) };
+    if (cur != null && Math.abs(v - cur) < 0.05) delete iqStage[dev + ':' + key]; else iqStage[dev + ':' + key] = v;
+    delete iqNote[dev]; render();
   }
 
   function refreshTuya(fresh) {
@@ -5665,6 +5701,8 @@
       var dp = (AG.per || []).slice(); dp.splice(Number(b.dataset.agDel), 1); agSaveList(dp, 'Période supprimée'); return;
     }
     if (e.target.closest('[data-timers]')) { TED = null; sheet.scrollTop = 0; openSheet('timers'); refreshIq(true); return; }
+    if ((b = e.target.closest('[data-iq-save]'))) return iqSave(b.dataset.iqSave);
+    if ((b = e.target.closest('[data-iq-cancel]'))) { Object.keys(iqStage).forEach(function (k) { if (k.indexOf(b.dataset.iqCancel + ':') === 0) delete iqStage[k]; }); render(); return; }
     if ((b = e.target.closest('[data-iq-step]'))) {
       var ps = b.dataset.iqStep.split(':'); return iqStep(ps[0], ps[1], parseFloat(ps[2]));
     }
@@ -5675,7 +5713,9 @@
       var nv = curV ? 0 : 1;
       var names = { 'exo:boost': 'Boost', 'exo:pump': 'Filtration', 'exo:aux1': 'Éclairage piscine', 'hp:on': 'Pompe à chaleur' };
       iqPend[dv + ':' + ky] = { v: nv, until: Date.now() + 20000 }; render();
-      return iqSend(dv, ky, nv, names[dv + ':' + ky] + (nv ? ' : marche' : ' : arrêt'));
+      var tl = names[dv + ':' + ky] + (nv ? ' : marche' : ' : arrêt');
+      iqNote[dv] = { ok: null, at: Date.now(), txt: 'Envoi à l’appareil…' };
+      return iqSend(dv, ky, nv, tl).then(function (okk) { if (okk !== false) iqCheck(dv, [{ dev: dv, key: ky, v: nv, label: tl }]); });
     }
     if ((b = e.target.closest('[data-energy]'))) return openEnergy(b.dataset.energy, b.dataset.ename);
     if ((b = e.target.closest('[data-tuya]'))) {
