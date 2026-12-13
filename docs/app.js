@@ -2017,9 +2017,7 @@
     h += metric('1 · Vitesse', 'temps de chauffe par degré d’écart, plus court = plus rapide', 'tpg', function (v) { return durTxt(v * 3600); }, true) +
       metric('2 · Gaz brûlé par heure de chauffe', 'kWh de gaz réel (compteur GRDF) ÷ heures de chauffe', 'kph', function (v) { return fmt(v, 1) + ' kWh/h'; }, false) +
       metric('3 · Coût par degré d’écart et par jour', 'gaz réel en €, le chiffre qui répond à « moins cher ? »', 'epg', function (v) { return fmt(v, 2) + ' €'; }, true);
-    return h + '<details class="nq"><summary><span class="nq-i">i</span>Comment c’est calculé</summary><p class="note-q nq-in">Seuls les jours où le réglage n’a pas bougé de minuit à minuit comptent, avec le séjour à 18,5° ou plus et au moins 30 min de chauffe. ' +
-      'Tout est ramené à l’écart entre le séjour et dehors, pour comparer un jour froid et un jour doux. Le gaz vient du compteur GRDF (avec environ 2 jours de retard) : il compte aussi l’eau chaude et la cuisine, pareil pour tous les réglages. ' +
-      'Avec moins de 5 jours par réglage, la comparaison reste indicative.</p></details></div>';
+    return h + '</div>';
   }
   function hidxHTML(rm) {
     var C = null; try { C = (JSON.parse(localStorage.getItem('maison-cost') || 'null') || {}).cfg; } catch (e) {}
@@ -2120,7 +2118,9 @@
       'La chauffe « d’habitude » est la valeur du milieu de ces jours-là (les jours d’absence ne comptent pas). ' +
       'Barre verte sous le trait : la chaudière a moins tourné que d’habitude pour ce froid. Barre orange au-dessus : elle a plus tourné. ' +
       'Un jour de relance après une absence paraît forcément plus coûteux. Les traits verticaux marquent un changement de température de l’eau de la chaudière : compare les barres avant et après. ' +
-      'Gaz estimé : heures de chauffe × ' + fmt(C.kw || 12.9, 1) + ' kW × prix du gaz à cette date.</p></details></div>';
+      'Gaz estimé : heures de chauffe × ' + fmt(C.kw || 12.9, 1) + ' kW × prix du gaz à cette date. ' +
+      '<br><br><b>Eau de la chaudière</b> : seuls les jours où le réglage n’a pas bougé de minuit à minuit comptent, avec le séjour à 18,5° ou plus et au moins 30 min de chauffe. Tout est ramené à l’écart entre le séjour et dehors, pour comparer un jour froid et un jour doux. ' +
+      'Là, le gaz vient du compteur GRDF (environ 2 jours de retard) : il compte aussi l’eau chaude et la cuisine, pareil pour tous les réglages. Avec moins de 5 jours par réglage, la comparaison reste indicative.</p></details></div>';
   }
   function graphPick(e) {
     var svg = e.target.closest('[data-gsvg]'); if (!svg || !GR || !GR.data) return;
