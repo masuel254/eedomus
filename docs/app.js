@@ -5054,11 +5054,11 @@
   sheet.addEventListener('toggle', function (e) { var t = e.target; if (t && t.dataset && t.dataset.alr) ALR_OPEN[t.dataset.alr] = t.open; }, true);
   var ALR_GROUPS = [
     { id: 'secu', ic: 'shield', t: 'Sécurité', k: ['alarm', 'smoke', 'garage', 'depart', 'bell', 'guest', 'batt', 'health'] },
-    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'ntrelay', 'pool', 'poolfrost', 'poolchem'] },
+    { id: 'maison', ic: 'home', t: 'Maison et piscine', k: ['water', 'boiler', 'ntrelay', 'pool', 'poolexo', 'poolfrost', 'poolchem'] },
     { id: 'dehors', ic: 'car', t: 'Météo et trajet', k: ['storm', 'wind', 'snow', 'morning', 'route'] }
   ];
   // étiquettes des notifications de chaque alerte (pour la couper sur cet iPhone)
-  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], ntrelay: ['ntrelay'], wind: ['meteo'], storm: ['storm'], snow: ['snow'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
+  var ALR_TAGS = { garage: ['garage'], water: ['water', 'wateroff'], alarm: ['alarm'], batt: ['batt'], pool: ['pool'], poolexo: ['poolexo'], poolfrost: ['poolfrost'], poolchem: ['poolchem'], smoke: ['smoke'], boiler: ['boiler'], ntrelay: ['ntrelay'], wind: ['meteo'], storm: ['storm'], snow: ['snow'], morning: ['morning'], health: ['health'], presence: ['presence'], guest: ['guest'], bell: ['bell'], depart: ['depart'] };
   function alrOff(k) { var t = ALR_TAGS[k]; return !!(t && PUSH.off && PUSH.off[t[0]]); }
   function alrSwitch(a) {
     if (a.k === 'route' || !ALR_TAGS[a.k]) return '';
@@ -5146,6 +5146,10 @@
       'Netatmo ne joint plus le relais du chauffage depuis au moins 1 h (Wi-Fi coupé ou relais débranché).',
       'Le thermostat continue de chauffer, mais l’appli ne voit plus les températures.',
       'Une deuxième alerte prévient quand le relais répond de nouveau.'] },
+    { k: 'poolexo', ic: 'drop', t: 'Électrolyseur hors ligne', w: 'Toujours', s: 'Sans réponse depuis 1 h', c: [
+      'L’électrolyseur de la piscine ne répond plus depuis plus d’une heure (Wi-Fi coupé ou appareil éteint).',
+      'Les petites coupures de Wi-Fi de moins d’une heure ne déclenchent rien : elles sont notées dans Piscine › Historique de connexion.',
+      'Une deuxième alerte prévient quand il répond de nouveau.'] },
     { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de 50 km/h ou plus', c: [
       'Des rafales d’au moins 50 km/h sont prévues dans les 36 prochaines heures.',
       'Une seule alerte par épisode : replier la pergola et bien fermer le dôme de la piscine.'] },

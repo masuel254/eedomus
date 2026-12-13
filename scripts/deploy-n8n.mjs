@@ -1715,6 +1715,23 @@ async function poolRedoxWatch() {
 // Qualité de l'eau (électrolyseur iAquaLink) : pH trop bas / trop haut, eau trop chaude. Les mesures ne valent que pompe en marche
 // depuis 20 min (eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
 // rappel une fois par jour tant que ça dure, message quand ça revient dans la normale (avec une marge pour éviter les allers-retours).
+// Électrolyseur déconnecté (Wi-Fi) depuis plus d'1 h : une alerte, puis un message quand il revient. Relevé toutes les 10 min.
+async function exoLinkWatch() {
+  const E = SD.exoLink = SD.exoLink || {};
+  if (E.at && E.at > Date.now() - 10 * 60000) return;
+  E.at = Date.now();
+  if (!CFG.iq || !CFG.iq.exo) return;
+  const d = await iqState(false), x = d && d.exo;
+  if (!x) return;
+  const hm = (t) => { const q = localNow(); return q.slice(11, 13) + 'h' + q.slice(14, 16); };
+  if (x.raw === false && x.offSince && Date.now() - x.offSince >= 3600000 && !E.alerted) {
+    E.alerted = true;
+    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis plus d’une heure (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
+  } else if (x.raw === true && E.alerted) {
+    E.alerted = false;
+    await pushNotify({ tag: 'poolexo', title: 'Électrolyseur de nouveau en ligne', body: 'Il répond de nouveau (' + hm() + ').' });
+  }
+}
 async function poolChemWatch() {
   const C = SD.poolChem = SD.poolChem || {};
   if (C.at && C.at > Date.now() - 10 * 60000) return;
@@ -3257,6 +3274,7 @@ try {
     try { await elecWatch(); } catch (e) {}
     try { await poolFrostWatch(); } catch (e) {}
     try { await poolChemWatch(); } catch (e) {}
+    try { await exoLinkWatch(); } catch (e) {}
     try { await poolRedoxWatch(); } catch (e) {}
     try { await towelSeason(); } catch (e) {}
     try { await homeWatch(); } catch (e) {}
