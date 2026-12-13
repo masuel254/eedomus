@@ -1,7 +1,18 @@
 {
-  "version": "2.142.2",
+  "version": "2.142.3",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.3",
+      "date": "2026-12-13",
+      "time": "15:54",
+      "title": "Portail : la fermeture est mieux vue",
+      "changes": [
+        "Le détecteur du feu du portail accepte maintenant des clignotements un peu plus courts, pour voir aussi les fermetures",
+        "Il reste strict sur le bruit de nuit : un point lumineux groupé qui clignote chaque seconde",
+        "La Freebox refait l'analyse des derniers jours toute seule, en commençant par les plus récents"
+      ]
+    },
     {
       "version": "2.142.2",
       "date": "2026-12-13",
@@ -4060,5 +4071,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:16"
+  "time": "15:54"
 }

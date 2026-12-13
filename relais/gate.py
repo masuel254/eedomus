@@ -28,7 +28,7 @@ def blinking(w):
     v = v - v.mean(0); v = v / (v.std(0) + 1e-3)
     a1 = (v[FPS:] * v[:-FPS]).mean(0)              # 1 s d'écart
     a2 = (v[FPS // 2:] * v[:-(FPS // 2)]).mean(0)  # 0,5 s d'écart
-    sel = idx[(a1 > 0.45) & (a2 < -0.25)]
+    sel = idx[(a1 > 0.40) & (a2 < -0.20)]
     if len(sel) < MINPX: return 0
     py, px = sel // S, sel % S
     near = int((((py - np.median(py)) ** 2 + (px - np.median(px)) ** 2) <= 100).sum())  # dans un rayon de 10 px
@@ -40,7 +40,7 @@ def main():
     for i in range(0, len(fr) - WIN + 1, FPS):
         if blinking(fr[i:i + WIN]) >= MINPX: hits.append(i / FPS)
     # fenêtres voisines regroupées en un seul clignotement ; un vrai clignotement donne un résultat à presque chaque seconde
-    # (20 à 40 s de suite), le bruit isolé donne quelques résultats éparpillés : il faut au moins 8 résultats et la moitié des secondes
+    # (20 à 40 s de suite), le bruit isolé donne quelques résultats éparpillés : il faut au moins 5 résultats et la moitié des secondes
     groups = []
     for t in hits:
         if groups and t - groups[-1][1] <= 8: groups[-1][1] = t; groups[-1][2] += 1
@@ -50,7 +50,7 @@ def main():
     for a, b, k in groups:
         span = b - a + 1
         edge = a <= 2 or b + WIN / FPS >= n - 2  # morceau coupé par le bord de la tranche (suite dans la voisine)
-        if k >= 0.5 * span and (k >= 8 or (edge and k >= 2)):
+        if k >= 0.5 * span and (k >= 5 or (edge and k >= 2)):
             out.append([a, b + WIN / FPS]); st.append([k, int(span)])
     print(json.dumps({'blinks': out, 'frames': int(len(fr)), 'st': st}))
 

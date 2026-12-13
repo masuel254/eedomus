@@ -770,7 +770,7 @@ function cleanSummaries() {
 // Le portail n'a pas de capteur : quand il s'ouvre ou se ferme, son feu clignote (1 fois par seconde).
 // gate.py cherche ce clignotement tranche par tranche ; le résultat est gardé dans _portail.json.
 const GATE_F = () => path.join(REC(), '_portail.json');
-const GATE_V = 2; // à changer si la détection change : tout sera refait
+const GATE_V = 3; // à changer si la détection change : tout sera refait
 function gateRead() { try { const j = JSON.parse(fs.readFileSync(GATE_F(), 'utf8')); return j.v === GATE_V ? j : { v: GATE_V, segs: {} }; } catch (e) { return { v: GATE_V, segs: {} }; } }
 async function gateScan() {
   const PY = '/opt/relais/gate.py', dir = path.join(REC(), 'presence-live');
@@ -800,8 +800,8 @@ function gateList() {
   Object.keys(G.segs).forEach((n) => {
     const b = new Date(+n.slice(0, 4), +n.slice(4, 6) - 1, +n.slice(6, 8), +n.slice(9, 11), +n.slice(11, 13), +n.slice(13, 15));
     const len = (G.segs[n].fr || 4800) / 8;
-    // un vrai clignotement dure 20 à 40 s ; un morceau court n'est gardé que s'il touche le début ou la fin de la tranche (suite dans la voisine)
-    G.segs[n].b.filter((x) => x[1] - x[0] >= 14 || x[0] <= 2 || x[1] >= len - 2).forEach((x) => list.push({ date: local(new Date(b.getTime() + x[0] * 1000)), dur: Math.round(x[1] - x[0]), off: x[0], url: '/v/imou/presence-live/' + n }));
+    // un vrai clignotement dure 12 à 40 s ; un morceau court n'est gardé que s'il touche le début ou la fin de la tranche (suite dans la voisine)
+    G.segs[n].b.filter((x) => x[1] - x[0] >= 11 || x[0] <= 2 || x[1] >= len - 2).forEach((x) => list.push({ date: local(new Date(b.getTime() + x[0] * 1000)), dur: Math.round(x[1] - x[0]), off: x[0], url: '/v/imou/presence-live/' + n }));
   });
   list.sort((x, y) => (x.date < y.date ? 1 : -1));
   // une ouverture suivie d'une fermeture à cheval sur deux tranches : on garde les deux, l'appli les affiche telles quelles
