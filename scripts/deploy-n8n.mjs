@@ -2959,7 +2959,7 @@ async function netatmo(b) {
   if (b.action === 'nt.snap') {
     const cj = await ntCameras(false), cm = (cj.cameras || []).find((x) => x.id === String(b.id || ''));
     if (!cm || !cm.snapshot) throw fail(404, 'no_snapshot');
-    const r = await helpers.httpRequest({ method: 'GET', url: cm.snapshot, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 28000 });
+    const r = await helpers.httpRequest({ method: 'GET', url: cm.snapshot, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 55000 });
     if (r.statusCode !== 200) throw fail(502, 'snap_' + r.statusCode);
     return { ok: true, at: Date.now(), img: 'data:image/jpeg;base64,' + Buffer.from(r.body).toString('base64') };
   }
