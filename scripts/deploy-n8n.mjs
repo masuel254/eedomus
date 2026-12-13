@@ -2797,10 +2797,23 @@ function iqHp(rep) {
     heating: h.hp === 1, status: h.status ?? null, reason: h.reason ?? null,
   };
 }
+// Électrolyseur : le Wi-Fi décroche de temps en temps. Il n'est affiché « hors ligne » qu'après 5 min de coupure ;
+// chaque changement d'état (décroché / reconnecté) est gardé dans un historique (100 derniers) renvoyé avec l'état.
+function iqLink(x) {
+  const now = Date.now(), raw = !!x.online, L = SD.iqLink = SD.iqLink || {};
+  const c = L.exo = L.exo || { on: raw, seen: now, offSince: raw ? 0 : now - 3600000, log: [] };
+  if (raw !== c.on) {
+    c.log.push([now, raw ? 1 : 0]); if (c.log.length > 100) c.log.shift();
+    c.on = raw; c.offSince = raw ? 0 : (c.seen || now);
+  }
+  c.seen = now;
+  x.raw = raw; x.offSince = c.offSince || null; x.log = c.log.slice(-40);
+  if (!raw && c.offSince && now - c.offSince < 5 * 60000) x.online = true;
+}
 async function iqState(fresh) {
   if (!fresh && SD.iqState && SD.iqState.at > Date.now() - 20000) return SD.iqState.data;
   const data = { ok: true, at: new Date().toISOString() };
-  if (CFG.iq.exo) { const r = await iqShadow(CFG.iq.exo); data.exo = iqExo((r.state && r.state.reported) || {}); }
+  if (CFG.iq.exo) { const r = await iqShadow(CFG.iq.exo); data.exo = iqExo((r.state && r.state.reported) || {}); iqLink(data.exo); }
   if (CFG.iq.hpm) { try { const r = await iqShadow(CFG.iq.hpm); data.hp = iqHp((r.state && r.state.reported) || {}); } catch (e) { data.hp = null; } }
   SD.iqState = { at: Date.now(), data };
   return data;

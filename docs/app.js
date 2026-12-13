@@ -2507,6 +2507,20 @@
     var byId = function (id) { return pis.items.filter(function (it) { return String(it.id) === String(id); }); };
     var exo = pis.items.filter(function (it) { return it.type === 'iaqua-exo'; })[0], hp = pis.items.filter(function (it) { return it.type === 'iaqua-hp'; })[0];
     var X = IQ && IQ.exo, Hp = IQ && IQ.hp;
+    // historique de connexion de l'électrolyseur : coupures du Wi-Fi (hors ligne affiché seulement après 5 min)
+    var iqLogHTML = function (x) {
+      var lg = (x && x.log) || [], rows = [], t0 = null, now = Date.now(), i;
+      var fh = function (t) { return new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+      var fd = function (ms) { var m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? ('0' + (m % 60)).slice(-2) : ''); };
+      for (i = 0; i < lg.length; i++) { if (!lg[i][1]) t0 = lg[i][0]; else if (t0 != null) { rows.push([t0, lg[i][0]]); t0 = null; } }
+      if (t0 != null) rows.push([t0, null]);
+      var n24 = rows.filter(function (r) { return r[0] > now - 86400000; }).length;
+      var sum = !lg.length ? 'aucune coupure relevée' : n24 + ' décrochage' + (n24 > 1 ? 's' : '') + ' en 24 h';
+      return '<details class="nq"><summary><span class="nq-i">i</span>Historique de connexion · ' + sum + '</summary><div class="note-q nq-in">' +
+        (x && x.raw === false && x.online ? '<p>Le Wi-Fi a décroché il y a moins de 5 min : l’appareil reste affiché en ligne le temps qu’il se reconnecte.</p>' : '') +
+        (rows.length ? rows.slice(-15).reverse().map(function (r) { return '<p>' + fh(r[0]) + ' · ' + (r[1] ? 'coupé ' + fd(r[1] - r[0]) + ', reconnecté à ' + new Date(r[1]).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'hors ligne, pas encore reconnecté') + '</p>'; }).join('') : '<p>Chaque coupure sera notée ici avec son heure et sa durée.</p>') +
+        '<p>Relevé quand l’appli ou le serveur interroge l’appareil : une coupure très courte peut ne pas apparaître.</p></div></details>';
+    };
     var acc = function (k, ic, title, sum, pill, body) {
       return '<details class="acc2 pacc" data-pacc="' + k + '"' + (PACC[k] ? ' open' : '') + '><summary><span class="ic">' + icon(ic) + '</span><span class="alr-t"><b>' + esc(title) + '</b><small>' + esc(sum) + '</small></span>' +
         (pill ? '<span class="pill2 ' + pill[0] + '">' + esc(pill[1]) + '</span>' : '') + icon('down') + '</summary><div class="pacc-b">' + body + '</div></details>';
@@ -2514,7 +2528,7 @@
     if (exo) h += acc('exo', 'drop', 'Électrolyseur et qualité de l’eau',
       [X && X.ph != null ? 'pH ' + fmt(X.ph, 1) : null, 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
       X ? (X.online ? ['ok', X.pump ? 'Filtration' : 'Connecté'] : ['bad', 'Hors ligne']) : null,
-      rowHTML(exo) + '<div class="acc2b">' + [3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
+      rowHTML(exo) + iqLogHTML(X) + '<div class="acc2b">' + [3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
     if (hp) h += acc('hp', 'flame', 'Pompe à chaleur',
       [Hp && Hp.setpoint != null ? 'Consigne ' + fmt(Hp.setpoint, 1) + '°' : null, Hp && Hp.water != null ? 'Eau ' + fmt(Hp.water, 1) + '°' : null].filter(Boolean).join(' · ') || '—',
       Hp ? (!Hp.online ? ['bad', 'Hors ligne'] : Hp.on ? ['heat', Hp.heating ? 'Chauffe' : 'En marche'] : ['', 'Arrêtée']) : null,

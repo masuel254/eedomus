@@ -1,7 +1,17 @@
 {
-  "version": "2.137.0",
-  "date": "2026-12-12",
+  "version": "2.138.0",
+  "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.138.0",
+      "date": "2026-12-13",
+      "time": "10:30",
+      "title": "Électrolyseur : coupures Wi-Fi",
+      "changes": [
+        "L'électrolyseur n'est affiché « hors ligne » qu'après 5 minutes de coupure : les petits décrochages du Wi-Fi ne le font plus passer hors ligne.",
+        "Nouvel historique de connexion dans Piscine › Électrolyseur : heure et durée de chaque coupure, nombre de décrochages sur 24 h."
+      ]
+    },
     {
       "version": "2.137.0",
       "date": "2026-12-12",
@@ -3983,5 +3993,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "18:02"
+  "time": "10:30"
 }
