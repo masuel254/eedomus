@@ -1,7 +1,16 @@
 {
-  "version": "2.141.1",
+  "version": "2.142.0",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.0",
+      "date": "2026-12-13",
+      "time": "11:00",
+      "title": "Caméras : dernière image tout de suite",
+      "changes": [
+        "Caméras Netatmo : la dernière image est gardée sur l'iPhone et s'affiche immédiatement, puis se renouvelle en arrière-plan au lieu d'attendre 5 à 15 secondes."
+      ]
+    },
     {
       "version": "2.141.1",
       "date": "2026-12-13",
@@ -4031,5 +4040,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "10:53"
+  "time": "11:00"
 }

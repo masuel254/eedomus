@@ -198,7 +198,7 @@
     camsLoading = true;
     api({ action: 'nt.cameras', fresh: !!force }).then(function (j) { CAMS = j; camsAt = Date.now(); saveCams(); })
       .catch(function () { if (!CAMS) CAMS = { error: true, cameras: [], events: [] }; })
-      .then(function () { camsLoading = false; if (!busy()) render(); if (!sheet.hidden && sheet.dataset.view === 'cams' && !sheet.querySelector('video')) renderCams(); });
+      .then(function () { camsLoading = false; snapRefresh(); if (!busy()) render(); if (!sheet.hidden && sheet.dataset.view === 'cams' && !sheet.querySelector('video')) renderCams(); });
   }
   // Smart Life (Tuya) : sauna et compteurs de la piscine
   // iAquaLink (Zodiac) : électrolyseur eXO et pompe à chaleur
@@ -2622,12 +2622,31 @@
     return h;
   }
 
-  function snapUrl(c) { return c.src === 'netatmo' ? c.snapshot + '?t=' + camsAt : c.snapshot; }
+  // Netatmo : la photo directe de la caméra met 4 à 16 s à venir. On garde la dernière sur l'iPhone, on l'affiche tout de suite et on la renouvelle derrière.
+  var SNAP = {}, snapAt = {}, snapBusy = {};
+  function snapGet(id) {
+    if (SNAP[id] === undefined) { try { var o = JSON.parse(localStorage.getItem('maison-snap-' + id) || 'null'); SNAP[id] = o && o.img ? o : null; } catch (e) { SNAP[id] = null; } }
+    return SNAP[id];
+  }
+  function snapRefresh() {
+    if (!token || !CAMS || !CAMS.cameras) return;
+    CAMS.cameras.forEach(function (c) {
+      if (c.src === 'imou' || !c.snapshot || snapBusy[c.id] || Date.now() - (snapAt[c.id] || 0) < 90000) return;
+      snapBusy[c.id] = true;
+      api({ action: 'nt.snap', id: c.id }).then(function (j) {
+        if (!j || !j.img) return;
+        snapAt[c.id] = Date.now(); SNAP[c.id] = { at: j.at, img: j.img };
+        try { localStorage.setItem('maison-snap-' + c.id, JSON.stringify(SNAP[c.id])); } catch (e) {}
+        Array.prototype.forEach.call(document.querySelectorAll('img[data-sid]'), function (im) { if (im.getAttribute('data-sid') === c.id) im.src = j.img; });
+      }).catch(function () { snapAt[c.id] = Date.now() - 60000; }).then(function () { snapBusy[c.id] = false; });
+    });
+  }
+  function snapUrl(c) { if (c.src === 'netatmo') { var o = snapGet(c.id); if (o) return o.img; } return c.src === 'netatmo' ? 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' : c.snapshot; }
   function camPreviewHTML(room) {
     var cams = roomCams(room);
     if (!cams.length) return '<div class="cam"><div>' + icon('cam') + '<br>' + ((room.camera && !CAMS) || (!IM) ? 'Chargement des caméras…' : 'Caméra indisponible') + '</div></div>';
     return '<div class="camstrip' + (cams.length === 1 ? ' one' : '') + '">' + cams.map(function (c) {
-      return '<button class="camthumb" data-opencams="' + esc(c.id) + '">' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '" onerror="this.remove()">' : '') +
+      return '<button class="camthumb" data-opencams="' + esc(c.id) + '">' + (c.snapshot ? '<img alt="" data-sid="' + esc(c.id) + '" src="' + esc(snapUrl(c)) + '" onerror="this.remove()">' : '') +
         '<span class="cname">' + esc(c.name) + '</span>' + (c.on ? '<span class="pill">LIVE</span>' : '<span class="pill off">Éteinte</span>') + '</button>';
     }).join('') + '</div>';
   }
@@ -3793,7 +3812,7 @@
       (live ? (liveCam === c.id ? '' : '<div class="camtap" data-camwide="' + esc(c.id) + '" role="button" aria-label="Agrandir ' + esc(c.name) + '">') +
           '<video id="v-' + esc(c.id) + '" src="' + esc(src) + '"' + (viaFb ? ' data-fb="' + (liveCam === c.id ? 'fast' : 'copy') + '"' + (liveCam === c.id ? '' : ' class="unsqueeze"') : (live && c.src === 'imou' && !hd ? ' class="unsqueeze"' : '')) + ' autoplay muted playsinline' + (liveCam === c.id ? ' controls' : '') + '></video>' +
           (liveCam === c.id ? '' : '<span class="cexp">' + icon('expand') + '</span></div>')
-        : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" src="' + esc(snapUrl(c)) + '">' : '') +
+        : '<button class="camimg" data-live="' + esc(c.id) + '"' + (c.live ? '' : ' disabled') + '>' + (c.snapshot ? '<img alt="" data-sid="' + esc(c.id) + '" src="' + esc(snapUrl(c)) + '">' : '') +
           '<span class="play">' + icon('play') + (c.live ? 'Voir en direct' : 'Indisponible') + '</span></button>') +
       '<div class="cammeta"><b>' + esc(c.name) + '</b><span class="cm-r">' + (live && liveCam === c.id ? '<button class="hdbtn cred" data-vfs="' + esc(c.id) + '" aria-label="Plein écran">' + icon('expand') + '</button>' : '') +
         (live && liveCam === c.id && autoLive ? '<button class="hdbtn cred" data-camwide="" aria-label="Réduire">' + icon('x') + '</button>' : '') +

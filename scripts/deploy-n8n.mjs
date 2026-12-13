@@ -2955,6 +2955,14 @@ async function tuya(b) {
 async function netatmo(b) {
   if (b.action === 'nt.heating') return ntHeating(false);
   if (b.action === 'nt.cameras') return ntCameras(!!b.fresh);
+  // Dernière image d'une caméra Netatmo, téléchargée par le serveur et rendue en texte : l'appli la garde sur l'iPhone et l'affiche tout de suite
+  if (b.action === 'nt.snap') {
+    const cj = await ntCameras(false), cm = (cj.cameras || []).find((x) => x.id === String(b.id || ''));
+    if (!cm || !cm.snapshot) throw fail(404, 'no_snapshot');
+    const r = await helpers.httpRequest({ method: 'GET', url: cm.snapshot, json: false, encoding: 'arraybuffer', returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 28000 });
+    if (r.statusCode !== 200) throw fail(502, 'snap_' + r.statusCode);
+    return { ok: true, at: Date.now(), img: 'data:image/jpeg;base64,' + Buffer.from(r.body).toString('base64') };
+  }
   if (b.action === 'nt.diag') { // diagnostic : réponse brute de Netatmo
     const tok = await ntToken(!!b.force);
     const r = await helpers.httpRequest({ method: 'GET', url: 'https://api.netatmo.com/api/homesdata', headers: { Authorization: 'Bearer ' + tok }, json: false, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 15000 });
