@@ -310,6 +310,23 @@ function serve() {
         if (pw) out = out.split(pw).join('***');
         return json(res, 200, { ok: true, code: r.status, sec: Math.round((Date.now() - t0) / 100) / 10, out: out.trim().slice(0, 600) });
       }
+      // nouvelle adresse d'une caméra RTSP (jeton obligatoire, adresses privées seulement) : remplace l'adresse dans la liste puis relance son enregistrement
+      if (u.pathname === '/api/camip') {
+        const id = u.searchParams.get('cam') || '', ip = u.searchParams.get('ip') || '';
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !/^192[.]168[.][0-9]{1,3}[.][0-9]{1,3}$/.test(ip)) return json(res, 403, { ok: false, error: 'not_allowed' });
+        let conf = ''; try { conf = fs.readFileSync(CAMS_FILE, 'utf8'); } catch (e) { return json(res, 500, { ok: false }); }
+        let done = false;
+        const out = conf.split(/\r?\n/).map((l) => {
+          const f = l.split('|');
+          if (!l.trim() || safeDir(f[0]) !== id || !/^rtsp:[/][/]/.test(f[2] || '')) return l;
+          f[2] = f[2].replace(/@[^:/]+/, '@' + ip); done = true; return f.join('|');
+        }).join('\n');
+        if (!done) return json(res, 404, { ok: false, error: 'no_rtsp_camera' });
+        fs.writeFileSync(CAMS_FILE + '.tmp', out); fs.renameSync(CAMS_FILE + '.tmp', CAMS_FILE);
+        try { fs.writeFileSync('/var/lib/relais/fail-' + id, '0'); } catch (e) {}
+        spawnSync('systemctl', ['restart', 'relais-cam@' + id + '.service'], { timeout: 20000 });
+        return json(res, 200, { ok: true, cam: id, ip });
+      }
       if (u.pathname === '/api/imou') {
         const cam = u.searchParams.get('cam') || '', date = u.searchParams.get('date') || '';
         if (!cams().some((c) => c.id === cam) || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) return json(res, 403, { ok: false, error: 'not_allowed' });

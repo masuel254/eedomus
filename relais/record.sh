@@ -22,9 +22,9 @@ probe() { timeout 50 ffprobe -v error $NET -analyzeduration 10000000 -probesize 
 
 CODEC=$(probe "$URL")
 # Chaque essai avec un mauvais code sur une autre caméra compte comme une erreur de connexion pour elle, et trop d'erreurs la verrouillent
-# (« 403 Forbidden »). On cherche donc au plus toutes les 5 min (toutes les heures si la caméra est introuvable depuis longtemps),
+# (« 403 Forbidden »). On cherche donc au plus toutes les 30 min,
 # et jamais sur l'adresse d'une autre caméra déjà connue.
-SCANF=$STATE/scan-$DIR; SCANGAP=300; [ "$FAILS" -ge 20 ] && SCANGAP=3600
+SCANF=$STATE/scan-$DIR; SCANGAP=1800
 LASTSCAN=$(cat $SCANF 2>/dev/null || echo 0)
 if [ -z "$CODEC" ] && [ "$FAILS" -ge 2 ] && [ "${URL#rtsp}" != "$URL" ] && [ $(( $(date +%s) - LASTSCAN )) -ge $SCANGAP ]; then
   date +%s > $SCANF

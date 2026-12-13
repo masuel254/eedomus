@@ -1,7 +1,17 @@
 {
-  "version": "2.142.6",
+  "version": "2.142.7",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.7",
+      "date": "2026-12-13",
+      "time": "17:47",
+      "title": "Caméras : adresse corrigée par le serveur",
+      "changes": [
+        "Le relais peut recevoir directement la nouvelle adresse d'une caméra qui a changé",
+        "La recherche automatique d'une caméra ne se fait plus qu'une fois toutes les 30 minutes"
+      ]
+    },
     {
       "version": "2.142.6",
       "date": "2026-12-13",
@@ -4099,5 +4109,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:19"
+  "time": "17:47"
 }
