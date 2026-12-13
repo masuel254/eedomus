@@ -287,6 +287,14 @@ function serve() {
           journal: run('journalctl', ['-u', 'relais-clean', '-u', 'relais-web', '-n', String(Math.min(400, Number(u.searchParams.get('n')) || 120)), '--no-pager', '-o', 'short-iso']),
           oom: run('journalctl', ['-k', '-g', 'oom|Out of memory|killed process', '-n', '20', '--no-pager']) });
       }
+      // test de joignabilité d'un appareil du réseau de la maison (jeton obligatoire, adresses privées seulement) : ping, voisinage, port RTSP
+      if (u.pathname === '/api/probe') {
+        const ip = u.searchParams.get('ip') || '', port = Number(u.searchParams.get('port')) || 554;
+        if (!/^192[.]168[.][0-9]{1,3}[.][0-9]{1,3}$/.test(ip) || port < 1 || port > 65535) return json(res, 403, { ok: false, error: 'not_allowed' });
+        const run = (cmd, args, t) => { const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: t || 8000 }); return (String(r.stdout || '') + String(r.stderr || '')).trim(); };
+        const tcp = run('bash', ['-c', 'timeout 4 bash -c "exec 3<>/dev/tcp/' + ip + '/' + port + '" 2>&1 && echo ouvert || echo ferme']);
+        return json(res, 200, { ok: true, ping: run('ping', ['-c', '2', '-W', '2', ip]).split('\n').slice(-2).join(' | '), neigh: run('ip', ['neigh', 'show', ip]), tcp, route: run('ip', ['-4', 'route', 'get', ip]) });
+      }
       if (u.pathname === '/api/imou') {
         const cam = u.searchParams.get('cam') || '', date = u.searchParams.get('date') || '';
         if (!cams().some((c) => c.id === cam) || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) return json(res, 403, { ok: false, error: 'not_allowed' });

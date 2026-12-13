@@ -1,7 +1,16 @@
 {
-  "version": "2.142.3",
+  "version": "2.142.4",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.4",
+      "date": "2026-12-13",
+      "time": "16:36",
+      "title": "Relais : test de joignabilité des caméras",
+      "changes": [
+        "Le relais peut maintenant tester s'il atteint une caméra du réseau de la maison, pour comprendre pourquoi un enregistrement s'arrête"
+      ]
+    },
     {
       "version": "2.142.3",
       "date": "2026-12-13",
@@ -4071,5 +4080,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:54"
+  "time": "16:36"
 }
