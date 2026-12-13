@@ -295,6 +295,21 @@ function serve() {
         const tcp = run('bash', ['-c', 'timeout 4 bash -c "exec 3<>/dev/tcp/' + ip + '/' + port + '" 2>&1 && echo ouvert || echo ferme']);
         return json(res, 200, { ok: true, ping: run('ping', ['-c', '2', '-W', '2', ip]).split('\n').slice(-2).join(' | '), neigh: run('ip', ['neigh', 'show', ip]), tcp, route: run('ip', ['-4', 'route', 'get', ip]) });
       }
+      // test d'ouverture du flux d'une caméra (jeton obligatoire) : même ouverture que l'enregistreur, message d'erreur rendu sans mot de passe ni adresse de session
+      if (u.pathname === '/api/probestream') {
+        const id = u.searchParams.get('cam') || '', ip = u.searchParams.get('ip') || '';
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || (ip && !/^192[.]168[.][0-9]{1,3}[.][0-9]{1,3}$/.test(ip))) return json(res, 403, { ok: false, error: 'not_allowed' });
+        let line = null; try { line = fs.readFileSync(CAMS_FILE, 'utf8').split(/\r?\n/).find((l) => l.trim() && safeDir(l.split('|')[0]) === id); } catch (e) {}
+        let url = line ? String(line.split('|')[2] || '') : '';
+        if (!/^rtsp:[/][/]/.test(url)) return json(res, 404, { ok: false, error: 'no_rtsp_camera' });
+        if (ip) url = url.replace(/@[^:/]+/, '@' + ip);
+        const secret = (/^rtsp:[/][/]([^@]*)@/.exec(url) || [])[1] || '', pw = secret.indexOf(':') >= 0 ? secret.slice(secret.indexOf(':') + 1) : '';
+        const t0 = Date.now();
+        const r = spawnSync('timeout', ['40', 'ffprobe', '-v', 'error', '-rtsp_transport', 'tcp', '-timeout', '20000000', '-analyzeduration', '10000000', '-probesize', '5000000', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', url], { encoding: 'utf8', timeout: 45000 });
+        let out = (String(r.stdout || '') + ' | ' + String(r.stderr || '')).replace(/rtsp:[/][/][^@\s]*@/g, 'rtsp://***@');
+        if (pw) out = out.split(pw).join('***');
+        return json(res, 200, { ok: true, code: r.status, sec: Math.round((Date.now() - t0) / 100) / 10, out: out.trim().slice(0, 600) });
+      }
       if (u.pathname === '/api/imou') {
         const cam = u.searchParams.get('cam') || '', date = u.searchParams.get('date') || '';
         if (!cams().some((c) => c.id === cam) || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date)) return json(res, 403, { ok: false, error: 'not_allowed' });
