@@ -1976,6 +1976,51 @@
     });
     return out;
   }
+  // Eau de la chaudière : pour chaque réglage testé, vitesse (temps de chauffe par degré d'écart), gaz réel GRDF par heure de chauffe
+  // et gaz réel par degré d'écart. Jours pris en compte : réglage inchangé toute la journée, séjour à 18,5° ou plus, 30 min de chauffe au moins.
+  function flowCardHTML(D, C) {
+    var FL = FLOW && FLOW.log ? FLOW.log.slice().sort(function (a, b) { return a.at - b.at; }) : [];
+    if (!FL.length || !D || !D.rows || !C) return '';
+    var G = C.gasReal || {}, g = {};
+    D.rows.forEach(function (r) {
+      if (r[0] >= D.today || r[1] == null || r[2] == null || r[3] == null || r[1] < 1800 || r[2] < 18.5) return;
+      var t0 = new Date(r[0] + 'T00:00:00').getTime(), t1 = t0 + 86400000, cur = null, chg = false;
+      FL.forEach(function (x) { if (x.at <= t0) cur = x.t; else if (x.at < t1) chg = true; });
+      if (cur == null || chg) return;
+      var key = r[0].replace(/-/g, ''), gap = Math.max(1, r[2] - r[3]), hrs = r[1] / 3600;
+      var o = g[cur] = g[cur] || { t: cur, n: 0, tg: 0, ng: 0, kwh: 0, hrs: 0, gap: 0, eur: 0 };
+      o.n++; o.tg += hrs / gap;
+      if (G[key] != null) { o.ng++; o.kwh += G[key]; o.hrs += hrs; o.gap += gap; o.eur += G[key] * (tariffAt(C, key).gasPrice || C.gasPrice || 0.13); }
+    });
+    var L = Object.keys(g).map(function (k) { var o = g[k]; o.tpg = o.tg / o.n; o.kph = o.hrs > 0 ? o.kwh / o.hrs : null; o.epg = o.gap > 0 ? o.eur / o.gap : null; return o; }).sort(function (a, b) { return b.t - a.t; });
+    var h = '<div class="fc"><div class="gsh fc-h">' + icon('flame') + 'Eau de la chaudière · quelle température ?</div>';
+    if (L.length < 2) return h + '<p class="muted">' + (L.length ? 'Un seul réglage relevé pour l’instant (' + L[0].t + '°, ' + L[0].n + ' jour' + (L[0].n > 1 ? 's' : '') + '). ' : 'Pas encore de jour exploitable. ') + 'Change la température dans Climat › Eau chaudière et laisse-la quelques jours : la comparaison apparaîtra ici.</p></div>';
+    var by = L.slice().sort(function (a, b) { return b.n - a.n; }), A = by[0], B = by[1];
+    var dt = B.tpg / A.tpg - 1, dc = (A.epg != null && B.epg != null) ? B.epg / A.epg - 1 : null, pc = function (x) { return Math.round(Math.abs(x) * 100); };
+    var rel = Math.min(A.ng, B.ng) >= 5, title, col = 'ye';
+    if (dc == null) title = 'Gaz réel pas encore disponible pour ' + (A.ng ? B.t : A.t) + '°';
+    else if (dc <= -0.05) { title = B.t + '° coûte ' + pc(dc) + ' % de moins que ' + A.t + '°'; if (rel) col = 'gr'; }
+    else if (dc >= 0.05) { title = B.t + '° coûte ' + pc(dc) + ' % de plus que ' + A.t + '°'; if (rel) col = 'or'; }
+    else title = 'Même coût à ' + A.t + '° et ' + B.t + '°';
+    var sp = dt <= -0.05 ? B.t + '° chauffe ' + pc(dt) + ' % plus vite' : dt >= 0.05 ? B.t + '° chauffe ' + pc(dt) + ' % plus lentement' : 'même vitesse de chauffe';
+    h += '<div class="fc-ver ' + col + '"><b>' + esc(title) + '</b><span>' + esc(sp.charAt(0).toUpperCase() + sp.slice(1)) + (rel ? '.' : ' · trop peu de jours (' + A.t + '° : ' + A.ng + ', ' + B.t + '° : ' + B.ng + ' avec gaz relevé) : il en faut 5 par réglage pour en être sûr.') + '</span></div>';
+    var metric = function (ttl, sub, key, fmtv, low) {
+      var vals = L.map(function (o) { return o[key]; }).filter(function (v) { return v != null; }); if (!vals.length) return '';
+      var mx = Math.max.apply(null, vals), mn = Math.min.apply(null, vals), diff = mn > 0 && mx / mn - 1 >= 0.05;
+      var o = '<div class="fc-m">' + ttl + '<span>' + sub + '</span></div>';
+      L.forEach(function (x) { var v = x[key], c = 'ye';
+        if (v != null && diff) c = low ? (v === mn ? 'gr' : 'ye') : (v === mx ? 'or' : 'ye');
+        o += '<div class="fc-r"><span class="fc-t">' + x.t + '°</span><div class="fc-bar">' + (v != null ? '<i class="' + c + '" style="width:' + Math.max(6, v / mx * 100).toFixed(0) + '%"></i>' : '<i class="no"></i>') + '</div><span class="fc-v ' + (v != null && diff && c !== 'ye' ? c : '') + '">' + (v != null ? fmtv(v) : '—') + '</span></div>' +
+          '<div class="fc-n">' + x.n + ' jour' + (x.n > 1 ? 's' : '') + (key !== 'tpg' ? ' · gaz relevé ' + x.ng + ' jour' + (x.ng > 1 ? 's' : '') : '') + '</div>'; });
+      return o;
+    };
+    h += metric('1 · Vitesse', 'temps de chauffe par degré d’écart, plus court = plus rapide', 'tpg', function (v) { return durTxt(v * 3600); }, true) +
+      metric('2 · Gaz brûlé par heure de chauffe', 'kWh de gaz réel (compteur GRDF) ÷ heures de chauffe', 'kph', function (v) { return fmt(v, 1) + ' kWh/h'; }, false) +
+      metric('3 · Coût par degré d’écart et par jour', 'gaz réel en €, le chiffre qui répond à « moins cher ? »', 'epg', function (v) { return fmt(v, 2) + ' €'; }, true);
+    return h + '<details class="nq"><summary><span class="nq-i">i</span>Comment c’est calculé</summary><p class="note-q nq-in">Seuls les jours où le réglage n’a pas bougé de minuit à minuit comptent, avec le séjour à 18,5° ou plus et au moins 30 min de chauffe. ' +
+      'Tout est ramené à l’écart entre le séjour et dehors, pour comparer un jour froid et un jour doux. Le gaz vient du compteur GRDF (avec environ 2 jours de retard) : il compte aussi l’eau chaude et la cuisine, pareil pour tous les réglages. ' +
+      'Avec moins de 5 jours par réglage, la comparaison reste indicative.</p></details></div>';
+  }
   function hidxHTML(rm) {
     var C = null; try { C = (JSON.parse(localStorage.getItem('maison-cost') || 'null') || {}).cfg; } catch (e) {}
     if (!C && Date.now() - costCfgAsk > 60000) { costCfgAsk = Date.now(); api({ action: 'cost' }).then(function (j) { try { localStorage.setItem('maison-cost', JSON.stringify(j)); } catch (e) {} if (GR) renderGraph(); }).catch(function () {}); }
@@ -2069,6 +2114,7 @@
       (S.sec > 0 ? '<div><span>Coût par heure de chauffe</span><b>' + fmt(S.eur / (S.sec / 3600), 2) + ' €/h</b></div>' : '') +
       '<div><span>Coût par degré d’écart</span><b>' + fmt(S.idx, 2) + ' €</b></div>' +
       (flow ? '<div><span>Eau chaudière (réglage actuel)</span><b>' + flow + '°</b></div>' : '') + '</div>';
+    h += flowCardHTML(D, C);
     return h + '<details class="nq"' + (IDX_OPEN ? ' open' : '') + ' data-idxinfo><summary><span class="nq-i">i</span>Comment c’est calculé</summary><p class="note-q nq-in">' +
       'Chaque jour est comparé aux jours où il faisait aussi froid, c’est-à-dire avec le même écart entre le séjour et dehors (à 1,5° près), sur les 45 derniers jours. ' +
       'La chauffe « d’habitude » est la valeur du milieu de ces jours-là (les jours d’absence ne comptent pas). ' +

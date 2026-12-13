@@ -1,7 +1,17 @@
 {
-  "version": "2.140.0",
+  "version": "2.141.0",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.141.0",
+      "date": "2026-12-13",
+      "time": "10:51",
+      "title": "Eau de la chaudière : le bon réglage",
+      "changes": [
+        "Accueil, carte Chauffe selon le froid : nouvelle comparaison des réglages de l'eau de la chaudière (59°, 60°…) : vitesse de chauffe, gaz réel brûlé par heure et coût par degré d'écart.",
+        "Le gaz vient du compteur GRDF ; un message dit si 'plus rapide' et 'moins cher', avec un avertissement tant qu'il y a moins de 5 jours par réglage."
+      ]
+    },
     {
       "version": "2.140.0",
       "date": "2026-12-13",
@@ -4012,5 +4022,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "10:39"
+  "time": "10:51"
 }
