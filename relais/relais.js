@@ -770,7 +770,7 @@ function cleanSummaries() {
 // Le portail n'a pas de capteur : quand il s'ouvre ou se ferme, son feu clignote (1 fois par seconde).
 // gate.py cherche ce clignotement tranche par tranche ; le résultat est gardé dans _portail.json.
 const GATE_F = () => path.join(REC(), '_portail.json');
-const GATE_V = 1; // à changer si la détection change : tout sera refait
+const GATE_V = 2; // à changer si la détection change : tout sera refait
 function gateRead() { try { const j = JSON.parse(fs.readFileSync(GATE_F(), 'utf8')); return j.v === GATE_V ? j : { v: GATE_V, segs: {} }; } catch (e) { return { v: GATE_V, segs: {} }; } }
 async function gateScan() {
   const PY = '/opt/relais/gate.py', dir = path.join(REC(), 'presence-live');
@@ -787,7 +787,7 @@ async function gateScan() {
     const r = spawnSync('nice', ['-n', '19', 'python3', PY, f], { encoding: 'utf8', timeout: 9 * 60000 });
     let o = null; try { o = JSON.parse(r.stdout); } catch (e) {}
     if (!o) { console.error('Feu du portail : analyse impossible de ' + n); continue; }
-    G.segs[n] = { b: o.blinks || [], fr: o.frames || 0 };
+    G.segs[n] = { b: o.blinks || [], fr: o.frames || 0, st: o.st || [] };
     try { fs.writeFileSync(GATE_F() + '.tmp', JSON.stringify(G)); fs.renameSync(GATE_F() + '.tmp', GATE_F()); } catch (e) {}
   }
 }

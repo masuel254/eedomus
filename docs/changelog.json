@@ -1,7 +1,17 @@
 {
-  "version": "2.142.0",
+  "version": "2.142.1",
   "date": "2026-12-13",
   "releases": [
+    {
+      "version": "2.142.1",
+      "date": "2026-12-13",
+      "time": "11:04",
+      "title": "Portail : moins de fausses détections",
+      "changes": [
+        "Le feu du portail est mieux reconnu : il faut maintenant un petit point très lumineux qui clignote sans interruption, ce qui écarte le bruit de la caméra la nuit.",
+        "Les 8 derniers jours sont réanalysés automatiquement par la Freebox (quelques heures), les fausses détections disparaîtront de l'historique."
+      ]
+    },
     {
       "version": "2.142.0",
       "date": "2026-12-13",
@@ -4040,5 +4050,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "11:00"
+  "time": "11:04"
 }
