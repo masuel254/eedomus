@@ -1791,7 +1791,7 @@ async function healthWatch() {
       if ((SD.camMute || {})[c.id]) { delete H.open['cam:' + c.id]; return; } // alertes de cette caméra coupées (Réglages)
       if (c.ok) { delete H.camOff[c.id]; return; }
       H.camOff[c.id] = H.camOff[c.id] || now;
-      if (now - H.camOff[c.id] > HOUR) down['cam:' + c.id] = { name: camName(c.id) + ' (enregistrement arrêté)', since: H.camOff[c.id], once: true };
+      if (now - H.camOff[c.id] > 6 * HOUR) down['cam:' + c.id] = { name: camName(c.id) + ' (enregistrement arrêté)', since: H.camOff[c.id], once: true };
     });
   }
   const hm = (t) => { const d = new Date(t); return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
