@@ -1900,6 +1900,21 @@ function intrText(src) {
   if (!src.length) return 'origine inconnue';
   return src.map((x) => (x.kind === 'door' ? x.name + ' ouverte' : 'mouvement ' + x.name) + (x.arm ? ' déjà en cours au moment de l’armement' : '') + (x.at ? ' à ' + x.at.slice(11, 16).replace(':', 'h') : '')).join(', ');
 }
+// où sont les personnes (dernière position OwnTracks), par exemple « Prénom : à la maison »
+async function whereText() {
+  try {
+    const home = (SD.route && SD.route.from) || CFG.meteoPos || null, L = SD.loc || {}, out = [];
+    for (const k of Object.keys(L).sort()) {
+      const x = L[k]; if (!x || !x.name) continue;
+      const d = home ? geoDist(x, home) : null, atHome = d != null && d <= Math.max(150, Math.min(400, x.acc || 0));
+      let pl = atHome ? 'à la maison' : 'loin de la maison';
+      if (!atHome) { try { const q = await placeOf(x.lat, x.lon); if (q) pl = q; } catch (e) {} if (d != null && d > 1000) pl += ' (' + Math.round(d / 1000) + ' km)'; }
+      const old = Date.now() - x.at > 3600000 ? ' (position de ' + new Date(x.at + 3600000).toISOString().slice(11, 16).replace(':', 'h') + ')' : '';
+      out.push(x.name + ' : ' + pl + old);
+    }
+    return out.length ? out.join(' · ') : '';
+  } catch (e) { return ''; }
+}
 async function intrusionWatch(sb) {
   const W = CFG.alarmW, I = SD.intr = SD.intr || {};
   const chg = sb ? String(sb.last_value_change || '') : '';
@@ -1914,9 +1929,9 @@ async function intrusionWatch(sb) {
   const siren = ev.some((x) => /sir/i.test(x.v)), t = ev[0].at;
   const src = await intrusionOrigin(t), txt = intrText(src);
   const ringing = String(sb.last_value) === '14';
-  const manual = intrHow(src.how);
+  const manual = intrHow(src.how), who = await whereText();
   await pushNotify({ tag: 'alarm', title: (siren ? '🚨 Alarme : ' : '⚠️ Intrusion détectée : ') + (manual ? 'déclenchée à la main' : src.length ? src.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ') : 'origine inconnue'),
-    body: txt.charAt(0).toUpperCase() + txt.slice(1) + (siren ? (ringing ? ' · la sirène sonne' : ' · sirène déclenchée') : ' · la sirène part si l’alarme n’est pas coupée') + ' · regarde les caméras', badge: 1 });
+    body: txt.charAt(0).toUpperCase() + txt.slice(1) + (siren ? (ringing ? ' · la sirène sonne' : ' · sirène déclenchée') : ' · la sirène part si l’alarme n’est pas coupée') + ' · regarde les caméras' + (who ? ' · ' + who : ''), badge: 1 });
   if (ringing) SD.alarmRing = { on: true, at: t.slice(11, 16).replace(':', 'h'), remind: Date.now(), src: txt };
   SD.intrLog = (SD.intrLog || []).concat([{ at: t, siren, src, how: src.how || null }]).slice(-20);
 }
@@ -1947,8 +1962,9 @@ async function alarmWatch(r) {
     const lim = localNow().slice(0, 19).replace('T', ' ');
     const recent = W.motion.filter((m) => { const b = by[m.id]; if (!b) return false; if (Number(b.last_value) > 0) return true;
       const t = new Date(String(b.last_value_change).replace(' ', 'T') + 'Z').getTime(), n = new Date(lim + 'Z').getTime(); return n - t < 300000; }).map((m) => m.name);
+    const who = await whereText();
     await pushNotify({ tag: 'alarm', title: '🚨 L’alarme de la maison sonne !', body: (A.on ? 'Toujours en alarme (depuis ' + A.at + ')' : 'Déclenchée à ' + hm()) +
-      (A.src ? ' · ' + A.src : recent.length ? ' · mouvement : ' + recent.join(', ') : '') + ' · regarde les caméras', badge: 1 });
+      (A.src ? ' · ' + A.src : recent.length ? ' · mouvement : ' + recent.join(', ') : '') + ' · regarde les caméras' + (who ? ' · ' + who : ''), badge: 1 });
     SD.alarmRing = { on: true, at: A.on ? A.at : hm(), remind: Date.now(), src: A.src || null };
   } else if (!ring && A.on) {
     await pushNotify({ tag: 'alarm', title: 'L’alarme ne sonne plus', body: 'Fin de l’alarme à ' + hm() + (st === '0' ? ' · alarme désactivée' : ''), badge: 0 });

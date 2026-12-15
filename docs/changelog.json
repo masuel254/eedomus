@@ -1,7 +1,17 @@
 {
-  "version": "2.142.8",
-  "date": "2026-12-14",
+  "version": "2.142.9",
+  "date": "2026-12-15",
   "releases": [
+    {
+      "version": "2.142.9",
+      "date": "2026-12-15",
+      "time": "20:26",
+      "title": "Alarme : où sont les personnes",
+      "changes": [
+        "Quand l'alarme se déclenche, la notification dit où se trouve chaque personne (à la maison ou le lieu où elle est)",
+        "Si la position date de plus d'une heure, l'heure de cette position est indiquée"
+      ]
+    },
     {
       "version": "2.142.8",
       "date": "2026-12-14",
@@ -4119,5 +4129,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:38"
+  "time": "20:26"
 }
