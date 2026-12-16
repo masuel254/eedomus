@@ -1950,10 +1950,30 @@ async function intrRecent() {
   SD.intrRec4 = { at: Date.now(), log: all }; SD.intrLog = all;
   return all;
 }
+// alarme qui vient de s'armer alors que quelqu'un arrive (à moins de 5 km, ou rentré depuis moins de 15 min) : on prévient
+async function armArrivalWatch(sb) {
+  const chg = sb ? String(sb.last_value_change || '') : '', st = sb ? String(sb.last_value) : '';
+  const A = SD.armW = SD.armW || {};
+  if (!chg || A.chg === chg) return;
+  const first = !A.chg; A.chg = chg;
+  if (first || st !== '12') return;
+  if (Date.now() - tLoc(chg) > 600000 + 3600000 * 2) return;
+  const home = (SD.route && SD.route.from) || CFG.meteoPos || null; if (!home) return;
+  const L = SD.loc || {}, H = SD.locHist || {}, now = Date.now(), who = [];
+  Object.keys(L).forEach((k) => {
+    const x = L[k]; if (!x || !x.name || now - x.at > 1800000) return;
+    const d = geoDist(x, home), atHome = d <= Math.max(150, Math.min(400, x.acc || 0));
+    if (!atHome && d <= 5000) { who.push(x.name + (d >= 1000 ? ' (à ' + Math.round(d / 1000) + ' km)' : ' (tout près)')); return; }
+    if (atHome && (H[k] || []).some((q) => q[0] > now - 900000 && geoDist({ lat: q[1], lon: q[2] }, home) > 400)) who.push(x.name + ' (vient d’arriver)');
+  });
+  if (!who.length) return;
+  await pushNotify({ tag: 'armarr', title: '🔔 L’alarme vient de s’armer', body: who.join(', ') + ' · pense à la couper à la porte, sinon la sirène part', badge: 1 });
+}
 async function alarmWatch(r) {
   const W = CFG.alarmW; if (!W) return;
   const by = {}; [].concat(r.body).forEach((b) => { by[String(b.periph_id)] = b; });
   try { await intrusionWatch(by[W.status]); } catch (e) {}
+  try { await armArrivalWatch(by[W.status]); } catch (e) {}
   const st = by[W.status] ? String(by[W.status].last_value) : null;
   const ring = st === '14' || W.sirens.some((id) => by[id] && String(by[id].last_value) === '100');
   const A = SD.alarmRing = SD.alarmRing || {}, hm = () => localNow().slice(11, 16).replace(':', 'h');

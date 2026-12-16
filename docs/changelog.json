@@ -1,7 +1,16 @@
 {
-  "version": "2.142.9",
-  "date": "2026-12-15",
+  "version": "2.142.10",
+  "date": "2026-12-16",
   "releases": [
+    {
+      "version": "2.142.10",
+      "date": "2026-12-16",
+      "time": "23:42",
+      "title": "Alarme : alerte si quelqu'un arrive",
+      "changes": [
+        "Quand l'alarme s'arme le soir alors que quelqu'un arrive (à moins de 5 km ou rentré depuis moins de 15 minutes), une notification le dit pour penser à la couper"
+      ]
+    },
     {
       "version": "2.142.9",
       "date": "2026-12-15",
@@ -4129,5 +4138,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:26"
+  "time": "23:42"
 }
