@@ -1,7 +1,17 @@
 {
-  "version": "2.142.10",
-  "date": "2026-12-16",
+  "version": "2.142.11",
+  "date": "2026-12-17",
   "releases": [
+    {
+      "version": "2.142.11",
+      "date": "2026-12-17",
+      "time": "08:39",
+      "title": "Alarme : plus d'alerte à l'armement",
+      "changes": [
+        "L'alerte « l'alarme vient de s'armer » est retirée",
+        "Seules les alertes d'intrusion et de sirène restent, avec la position de chaque personne"
+      ]
+    },
     {
       "version": "2.142.10",
       "date": "2026-12-16",
@@ -4138,5 +4148,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:42"
+  "time": "08:39"
 }
