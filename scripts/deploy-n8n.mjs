@@ -1963,10 +1963,11 @@ async function armArrivalWatch(sb) {
   Object.keys(L).forEach((k) => {
     const x = L[k]; if (!x || !x.name || now - x.at > 1800000) return;
     const d = geoDist(x, home), atHome = d <= Math.max(150, Math.min(400, x.acc || 0));
-    // positions des 15 dernières minutes (la plus ancienne sert à voir s'il se rapproche ou s'éloigne)
-    const w = (H[k] || []).filter((q) => q[0] > now - 900000).map((q) => geoDist({ lat: q[1], lon: q[2] }, home));
-    if (!w.length) return;
-    const before = w[0], far = Math.max.apply(null, w);
+    // positions assez précises ; celles des 15 dernières minutes, plus la dernière position plus ancienne (moins d'1 h) comme point de départ
+    const pts = (H[k] || []).filter((q) => (q[3] == null || q[3] <= 300) && q[0] > now - 3600000), dist = (q) => geoDist({ lat: q[1], lon: q[2] }, home);
+    const rec = pts.filter((q) => q[0] > now - 900000), old = pts.filter((q) => q[0] <= now - 900000).pop();
+    if (!rec.length) return;
+    const before = dist(old || rec[0]), far = Math.max.apply(null, rec.map(dist));
     if (!atHome && d <= 2000 && before > d + 100) who.push(x.name + (d >= 500 ? ' (à ' + (Math.round(d / 100) / 10) + ' km, il se rapproche)' : ' (tout près, il se rapproche)'));
     else if (atHome && far > 400) who.push(x.name + ' (vient d’arriver)');
   });
