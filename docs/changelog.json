@@ -1,7 +1,17 @@
 {
-  "version": "2.142.11",
+  "version": "2.142.12",
   "date": "2026-12-17",
   "releases": [
+    {
+      "version": "2.142.12",
+      "date": "2026-12-17",
+      "time": "08:46",
+      "title": "Alarme : alerte seulement si tu rentres",
+      "changes": [
+        "Quand l'alarme s'arme, l'alerte ne part que si quelqu'un se rapproche de la maison (à moins de 2 km) ou vient d'arriver",
+        "Quelqu'un qui part de la maison ne déclenche plus rien"
+      ]
+    },
     {
       "version": "2.142.11",
       "date": "2026-12-17",
@@ -4148,5 +4158,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:39"
+  "time": "08:46"
 }
