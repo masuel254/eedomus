@@ -1235,8 +1235,8 @@ async function meteo(force) {
     const fin = end < q.length ? q[end].t.slice(11, 16).replace(':', 'h') : null;
     alerts.push({ type: 'rain', title: mins <= 5 ? 'Il pleut' : 'Pluie dans ' + mins + ' min', text: 'Environ ' + String(Math.max(0.1, Math.round(tot * 10) / 10)).replace('.', ',') + ' mm' + (fin ? ' jusqu’à ' + fin : ' (et plus)') + ' · pense au linge et à la pergola' });
   }
-  // rafales d'au moins 50 km/h dans les 4 jours
-  const gh = hours.filter((x) => x.gust >= 50);
+  // rafales de plus de 70 km/h dans les 4 jours
+  const gh = hours.filter((x) => x.gust > 70);
   if (gh.length) {
     const mx = gh.reduce((m, x) => (x.gust > m.gust ? x : m), gh[0]);
     alerts.push({ type: 'wind', title: 'Rafales à ' + mx.gust + ' km/h ' + meteoWhen(mx.t, today), text: 'Replier la pergola et bien fermer le dôme de la piscine' + (gh[0].t !== mx.t ? ' (dès ' + meteoWhen(gh[0].t, today) + ')' : ''), key: gh[0].t.slice(0, 10), gust: mx.gust, first: gh[0].t });
@@ -1313,7 +1313,7 @@ async function outHist(from, to) {
   ks.slice(12).forEach((k) => { delete SD.outh[k]; });
   return data;
 }
-// Minuterie : prévisions rafraîchies toutes les 15 min ; notification une fois par épisode de rafales (≥ 50 km/h)
+// Minuterie : prévisions rafraîchies toutes les 15 min ; notification une fois par épisode de rafales (plus de 70 km/h)
 // Alerte du matin (jours de semaine, entre 7h30 et 8h) : gel (2° ou moins dehors, maintenant ou avant 9h) et neige prévue dans la journée.
 // Une seule notification par jour, envoyée dès que la météo est disponible dans ce créneau.
 const SNOW = [71, 73, 75, 77, 85, 86];

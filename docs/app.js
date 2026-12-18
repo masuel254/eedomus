@@ -2406,14 +2406,14 @@
     h += '<h3>Prochaines heures</h3><div class="card2 flat whours">' + (M.hours || []).map(function (x) {
       return '<div class="whr"><span class="mono">' + x.t.slice(11, 13) + 'h</span>' + wIcon(x.code, x.day, 24) + '<b class="mono">' + deg(x.temp) + '</b>' +
         '<span class="rain mono">' + (x.prob != null ? x.prob + ' %' : '') + (x.mm ? ' · ' + fmt(x.mm, 1) + ' mm' : '') + '</span>' +
-        '<span class="mono' + (x.gust >= 50 ? ' gst' : ' mu2') + '">' + fmt(x.gust, 0) + ' km/h</span></div>';
+        '<span class="mono' + (x.gust > 70 ? ' gst' : ' mu2') + '">' + fmt(x.gust, 0) + ' km/h</span></div>';
     }).join('') + '</div>';
     h += '<h3>Prochains jours</h3><div class="card2 flat whours">' + (M.days || []).map(function (d, i) {
       return '<div class="wdy"><b>' + wDay(d.d, i) + '</b>' + wIcon(d.code, 1, 24) + '<span class="mono">' + deg(d.min) + ' / ' + deg(d.max) + '</span>' +
         '<span class="rain mono">' + (d.prob != null ? d.prob + ' %' : '') + (d.mm ? ' · ' + fmt(d.mm, 1) + ' mm' : '') + '</span>' +
-        '<span class="mono' + (d.gust >= 50 ? ' gst' : ' mu2') + '">' + fmt(d.gust, 0) + ' km/h</span></div>';
+        '<span class="mono' + (d.gust > 70 ? ' gst' : ' mu2') + '">' + fmt(d.gust, 0) + ' km/h</span></div>';
     }).join('') + '</div>';
-    h += '<p class="note-q">Prévisions Open-Meteo, qui choisit le meilleur modèle pour la commune (dont Météo-France). Comparé à la station officielle de l’aéroport voisin, il est le plus fiable : environ 0,5° d’écart en moyenne. Une notification te prévient quand des rafales d’au moins 50 km/h sont prévues dans les 36 h.</p>';
+    h += '<p class="note-q">Prévisions Open-Meteo, qui choisit le meilleur modèle pour la commune (dont Météo-France). Comparé à la station officielle de l’aéroport voisin, il est le plus fiable : environ 0,5° d’écart en moyenne. Une notification te prévient quand des rafales de plus de 70 km/h sont prévues dans les 36 h.</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
   // ---------- Température extérieure (historique) ----------
@@ -2498,9 +2498,9 @@
     } else if (OTAB === 'gust') {
       var G = ((W && W.hours) || []).filter(function (h) { return h[3] != null; }).map(function (h) { return [new Date(h[0] + ':00').getTime() / 1000, h[3]]; });
       val = n && n.gust != null ? fmt(n.gust, 0) + ' km/h' : '—';
-      body = W ? spark(G, { w: 320, h: 80, color: '#A78BFA', axis: true, ref: 50, unit: '', labels: lab7 }) : '<div class="spark-empty">Chargement du vent…</div>';
+      body = W ? spark(G, { w: 320, h: 80, color: '#A78BFA', axis: true, ref: 70, unit: '', labels: lab7 }) : '<div class="spark-empty">Chargement du vent…</div>';
       if (G.length) { var pk = G.reduce(function (m, p) { return p[1] > m[1] ? p : m; }, G[0]), pd = new Date(pk[0] * 1000);
-        foot = '<p class="outf">💨 Plus forte rafale <b>' + fmt(pk[1], 0) + ' km/h</b> ' + JL[pd.getDay()] + ' à ' + pd.getHours() + 'h · pointillés = alerte à 50 km/h</p>'; }
+        foot = '<p class="outf">💨 Plus forte rafale <b>' + fmt(pk[1], 0) + ' km/h</b> ' + JL[pd.getDay()] + ' à ' + pd.getHours() + 'h · pointillés = alerte à 70 km/h</p>'; }
     } else {
       var pts = outsGet(now - 7 * 86400, now, function () { if (!busy() && TAB === 'more') render(); }), mn = null, mx = null;
       var cur = n && n.t != null ? n.t : (pts && pts.length ? pts[pts.length - 1][1] : null);
@@ -5251,8 +5251,8 @@
       'L’électrolyseur de la piscine ne répond plus depuis plus d’une heure (Wi-Fi coupé ou appareil éteint).',
       'Les petites coupures de Wi-Fi de moins d’une heure ne déclenchent rien : elles sont notées dans Piscine › Historique de connexion.',
       'Une deuxième alerte prévient quand il répond de nouveau.'] },
-    { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de 50 km/h ou plus', c: [
-      'Des rafales d’au moins 50 km/h sont prévues dans les 36 prochaines heures.',
+    { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de plus de 70 km/h', c: [
+      'Des rafales de plus de 70 km/h sont prévues dans les 36 prochaines heures.',
       'Une seule alerte par épisode : replier la pergola et bien fermer le dôme de la piscine.'] },
     { k: 'storm', ic: 'wind', t: 'Avis de tempête', w: 'Toujours', s: 'Rafales de 80 km/h ou plus, ou orage', c: [
       'Des rafales d’au moins 80 km/h, ou un orage, sont prévus dans les 36 prochaines heures.',

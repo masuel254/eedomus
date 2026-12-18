@@ -1,7 +1,17 @@
 {
-  "version": "2.142.13",
-  "date": "2026-12-17",
+  "version": "2.142.14",
+  "date": "2026-12-18",
   "releases": [
+    {
+      "version": "2.142.14",
+      "date": "2026-12-18",
+      "time": "09:53",
+      "title": "Alerte rafales : plus de 70 km/h",
+      "changes": [
+        "La notification « rafales » ne part plus que pour des rafales de plus de 70 km/h (avant : 50)",
+        "Les écrans météo et l'explication des alertes affichent le nouveau seuil"
+      ]
+    },
     {
       "version": "2.142.13",
       "date": "2026-12-17",
@@ -4168,5 +4178,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:52"
+  "time": "09:53"
 }
