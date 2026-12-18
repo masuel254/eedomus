@@ -1,7 +1,16 @@
 {
-  "version": "2.142.14",
+  "version": "2.142.15",
   "date": "2026-12-18",
   "releases": [
+    {
+      "version": "2.142.15",
+      "date": "2026-12-18",
+      "time": "17:35",
+      "title": "Netatmo : diagnostic des plannings",
+      "changes": [
+        "Le serveur garde la raison exacte quand Netatmo refuse l'enregistrement d'un planning, pour pouvoir la corriger"
+      ]
+    },
     {
       "version": "2.142.14",
       "date": "2026-12-18",
@@ -4178,5 +4187,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:53"
+  "time": "17:35"
 }

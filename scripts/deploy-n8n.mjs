@@ -3004,6 +3004,7 @@ async function netatmo(b) {
     if (r.statusCode !== 200) throw fail(502, 'snap_' + r.statusCode);
     return { ok: true, at: Date.now(), img: 'data:image/jpeg;base64,' + Buffer.from(r.body).toString('base64') };
   }
+  if (b.action === 'nt.lasterr') return { ok: true, err: SD.ntErr || null, sync: SD.ntSyncErr || null }; // dernière erreur Netatmo (lecture seule)
   if (b.action === 'nt.diag') { // diagnostic : réponse brute de Netatmo
     const tok = await ntToken(!!b.force);
     const r = await helpers.httpRequest({ method: 'GET', url: 'https://api.netatmo.com/api/homesdata', headers: { Authorization: 'Bearer ' + tok }, json: false, returnFullResponse: true, ignoreHttpStatusErrors: true, timeout: 15000 });
@@ -3247,8 +3248,8 @@ async function netatmo(b) {
     const err = ntCheckSchedule(H, b.schedule);
     if (err) throw fail(400, 'invalid', err);
     const body = ntScheduleBody(H, b.schedule); body.schedule_id = cur.id;
-    const r = await ntJson('synchomeschedule', body);
-    if (r && r.status && r.status !== 'ok') throw fail(502, 'netatmo', JSON.stringify(r));
+    let r; try { r = await ntJson('synchomeschedule', body); } catch (e) { SD.ntSyncErr = { at: Date.now(), msg: String(e && e.message || e).slice(0, 300), n: (body.zones || []).length, t: (body.timetable || []).length }; throw e; }
+    if (r && r.status && r.status !== 'ok') { SD.ntSyncErr = { at: Date.now(), msg: JSON.stringify(r).slice(0, 300) }; throw fail(502, 'netatmo', JSON.stringify(r)); }
     SD.ntHomes = null; SD.ntHeat = null;
     return { ok: true, id: cur.id };
   }
