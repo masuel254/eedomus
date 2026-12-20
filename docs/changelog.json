@@ -1,7 +1,18 @@
 {
-  "version": "2.142.15",
-  "date": "2026-12-18",
+  "version": "2.143.0",
+  "date": "2026-12-20",
   "releases": [
+    {
+      "version": "2.143.0",
+      "date": "2026-12-20",
+      "time": "21:06",
+      "title": "Bouton Invité à la maison",
+      "changes": [
+        "Nouveau bouton « Invité à la maison » bien visible dans l'onglet Alarme",
+        "Tant qu'il est sur Oui, le soir seules les portes sont surveillées, pas les détecteurs de mouvement",
+        "Les volets de la chambre du bas ne s'ouvrent pas le matin sur mouvement, ils s'ouvrent à 12h"
+      ]
+    },
     {
       "version": "2.142.15",
       "date": "2026-12-18",
@@ -4187,5 +4198,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:35"
+  "time": "21:06"
 }

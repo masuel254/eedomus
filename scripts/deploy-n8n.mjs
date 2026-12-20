@@ -127,7 +127,7 @@ const CODE_CFG = {
   // alarme qui sonne : état de l'alarme (14 = sirène), sirènes (100 = alarme) et détecteurs de mouvement (pour dire où)
   alarmW: cfg.alarm ? { status: String(cfg.alarm.status), sirens: ['930339', '961108'],
     motion: (cfg.alarm.items || []).filter((t) => t.type === 'motion').map((t) => ({ id: String(t.id), name: t.name })),
-    zones: (cfg.alarm.items || []).filter((t) => t.group === 'zones' || t.group === 'mode').map((t) => String(t.id)),
+    zones: (cfg.alarm.items || []).filter((t) => t.group === 'zones' || t.group === 'mode' || t.group === 'guest').map((t) => String(t.id)),
     doors: cfg.groups.flatMap((g) => g.rooms.flatMap((r) => r.items)).filter((t) => t.type === 'door').map((t) => ({ id: String(t.id), name: t.name })) } : null,
   names: Object.fromEntries(String(env.PEOPLE_NAMES || '').split(',').map((x) => x.split('=').map((s) => s.trim())).filter((x) => x[0] && x[1])),
   qd: env.QUANDIFY_EMAIL ? { email: env.QUANDIFY_EMAIL, password: env.QUANDIFY_PASSWORD } : null,
@@ -1566,7 +1566,7 @@ async function battWatch() {
     body: B.low.slice(0, 6).map((x) => 'Changer ' + (x.kind === 'door' ? 'le ' : 'la ') + x.name + (x.mute ? ' (plus de signal depuis le ' + x.mute + ')' : ' (' + x.batt + ' %)')).join(' · ') +
       (fresh.length ? '' : ' (rappel)') + (nx.length ? ' · Prochain changement : ' + nx.join(', ') : '') });
 }
-// Chambre d'amis : le bouton « Quelqu'un dort dans la chambre d'amis » (couloir non surveillé par l'alarme) est sur Oui
+// Chambre d'amis : le bouton « Invité à la maison » (volumétrique coupé le soir) est sur Oui
 // depuis plus de 2 jours : on demande si c'est toujours le cas (entre 10h et 21h), rappel une fois par jour.
 async function guestWatch() {
   const G = SD.guest = SD.guest || {};
@@ -1583,7 +1583,7 @@ async function guestWatch() {
   if (hm < '10:00' || hm > '21:00' || (G.sent && Date.now() - G.sent < 23 * 3600000)) return;
   G.sent = Date.now();
   const days = Math.floor(age / 86400000);
-  await pushNotify({ tag: 'guest', title: '🛏️ Toujours quelqu’un dans la chambre d’amis ?', body: 'Le bouton est sur Oui depuis ' + days + ' jours (depuis le ' + since.slice(8, 10) + '/' + since.slice(5, 7) + '). Le couloir n’est pas surveillé par l’alarme : s’il n’y a plus personne, remettez-le sur Non dans l’onglet Alarme.' });
+  await pushNotify({ tag: 'guest', title: '🛏️ Toujours un invité à la maison ?', body: 'Le bouton est sur Oui depuis ' + days + ' jours (depuis le ' + since.slice(8, 10) + '/' + since.slice(5, 7) + '). Les détecteurs de mouvement ne surveillent plus la maison le soir : s’il n’y a plus d’invité, remettez-le sur Non dans l’onglet Alarme.' });
 }
 // Électrolyseur de la piscine (prise Tuya) : alerte s'il est coupé (relevé toutes les 14 min environ), rappel toutes les 3 h,
 // message quand il est rallumé ; et chaque matin (à partir de 9h), alerte si la veille il a consommé moins de 1 kWh.

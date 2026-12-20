@@ -2249,12 +2249,12 @@
     // zones surveillées : volet repliable, l'en-tête dit lesquelles sont actives
     var zit = A.items.filter(function (it) { return it.group === 'zones'; }), zones = '';
     if (zit.length) {
-      var zon = zit.filter(function (it) { return num(it.id) === 1; }).map(function (it) { return it.name.replace(/^Volumétrique /, 'Mouvement ').replace(/^Quelqu'un dort dans la chambre d'amis$/, 'Chambre d’amis occupée'); });
+      var zon = zit.filter(function (it) { return num(it.id) === 1; }).map(function (it) { return it.name.replace(/^Volumétrique /, 'Mouvement '); });
       zones = '<div class="lbl">Zones surveillées</div><details class="acc2 pacc" data-pacc="zones"' + (PACC.zones ? ' open' : '') + '><summary><span class="ic">' + icon('shield') + '</span><span class="alr-t"><b>' + (zon.length ? zon.length + ' sur ' + zit.length + ' activées' : 'Aucune zone activée') + '</b><small>' + esc(zon.join(' · ') || 'Touchez pour choisir') + '</small></span>' + icon('down') + '</summary><div class="pacc-b"><div class="card2 flat">' +
         zit.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + '</div></div></details>';
     }
     var jrn = intrHTML() + ahistHTML(); if (jrn) jrn = '<div class="lbl">Journal de l’alarme</div>' + jrn;
-    h += grp('motion', 'Détecteurs de mouvement') + zones + smokeHTML() + jrn;
+    h += grp('guest', 'Invité') + grp('motion', 'Détecteurs de mouvement') + zones + smokeHTML() + jrn;
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }
@@ -5233,7 +5233,7 @@
       'L’alarme vient de s’armer toute seule parce que tout le monde est parti, mais la porte d’entrée ou du cellier est restée ouverte : notification.',
       'Vérifié toutes les 30 s ; la porte de garage a sa propre alerte.'] },
     { k: 'guest', ic: 'home', t: 'Chambre d’amis', w: '10h à 21h', s: 'Bouton sur Oui depuis plus de 2 jours', c: [
-      'Le bouton « Quelqu’un dort dans la chambre d’amis » (onglet Alarme) est sur Oui depuis plus de 2 jours.',
+      'Le bouton « Invité à la maison » (onglet Alarme) est sur Oui depuis plus de 2 jours.',
       'Tant qu’il est sur Oui, le détecteur du couloir ne déclenche pas l’alarme : la notification demande s’il y a toujours quelqu’un.',
       'Vérifié toutes les 10 min, notification entre 10h et 21h, rappel une fois par jour tant que le bouton reste sur Oui.'] },
     { k: 'smoke', ic: 'flame', t: 'Détecteur de fumée', w: 'Toujours', s: 'Alerte immédiate', c: [
