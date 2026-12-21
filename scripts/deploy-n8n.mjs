@@ -685,8 +685,9 @@ async function presenceCheck(force) {
   if (r.success !== 1) return P;
   const anyone = [].concat(r.body).some((x) => String(x.last_value) !== '0' && x.last_value !== '' && x.last_value != null);
   const want = anyone ? 'home' : 'away';
-  if (want === 'away' && P.state !== 'away' && !force) { P.awaySeen = (P.awaySeen || 0) + 1; if (P.awaySeen < 2) return P; }
-  P.awaySeen = 0;
+  // départ : 5 min de « personne » d'affilée avant de passer le chauffage en Absent (une fausse absence se corrige avant)
+  if (want === 'away' && P.state !== 'away' && !force) { if (!P.awaySince) P.awaySince = Date.now(); if (Date.now() - P.awaySince < 5 * 60000) return P; }
+  P.awaySince = 0;
   if (want === P.state && !force) return P;
   SD.ntHomes = null; // planning choisi relu chez Netatmo (pas celui en cache)
   const H = await ntHomes();
