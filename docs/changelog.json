@@ -1,7 +1,16 @@
 {
-  "version": "2.146.1",
+  "version": "2.146.2",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.146.2",
+      "date": "2026-12-21",
+      "time": "23:44",
+      "title": "Déroulé de la nuit plus clair",
+      "changes": [
+        "Dans « Cette nuit », « Portes au plus tard » est grisé dès que les portes sont déjà surveillées."
+      ]
+    },
     {
       "version": "2.146.1",
       "date": "2026-12-21",
@@ -4296,5 +4305,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:41"
+  "time": "23:44"
 }
