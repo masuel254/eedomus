@@ -2255,7 +2255,7 @@
         [now >= t2330, '23h30', 'Coucher', 'Ensuite, les portes s’arment dès que le bas est calme.'],
         [armed, eta && !armed ? (eta - now < 90000 ? 'imminent' : '~' + hmTs(eta)) : '', 'Portes surveillées', 'Entrée et cellier. Ouvrir une porte lance un compte à rebours.'],
         [now >= dead, '1h01', 'Portes au plus tard', 'Même si la télé est encore allumée.'],
-        [num(1029099) === 1, absent ? 'dès 0h' : 'dès 1h', 'Détecteurs du bas (volumétrique)', 'Après 1 h sans mouvement au salon. Descendre depuis l’étage les coupe.'],
+        [num(1029099) === 1, absent ? 'dès 0h' : 'dès 0h30', 'Détecteurs du bas (volumétrique)', 'Après 1 h sans mouvement au salon. Descendre depuis l’étage les coupe.'],
         [now >= lever && !armed, '4h55', 'Lever', 'Désactivée au premier mouvement à l’étage, ou si quelqu’un est déjà en bas.']
       ], nx = -1;
       rows.forEach(function (r, i) { if (nx < 0 && !r[0]) nx = i; });

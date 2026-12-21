@@ -1,7 +1,17 @@
 {
-  "version": "2.145.3",
+  "version": "2.145.4",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.145.4",
+      "date": "2026-12-21",
+      "time": "23:27",
+      "title": "Volumétrique du bas dès 0h30",
+      "changes": [
+        "Les détecteurs du bas (volumétrique) peuvent s'activer dès 0h30 au lieu de 1h, avec les mêmes conditions (mode Automatique, 1 h de calme au salon).",
+        "Le déroulé de la nuit dans l'onglet Alarme affiche « dès 0h30 »."
+      ]
+    },
     {
       "version": "2.145.3",
       "date": "2026-12-21",
@@ -4266,5 +4276,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:19"
+  "time": "23:27"
 }
