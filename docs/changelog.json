@@ -1,7 +1,17 @@
 {
-  "version": "2.143.2",
+  "version": "2.144.0",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.144.0",
+      "date": "2026-12-21",
+      "time": "16:54",
+      "title": "Chauffage : Hors-gel après 12 h de maison vide",
+      "changes": [
+        "Quand quelqu'un part, le chauffage passe toujours en Absent ; si la maison reste vide 12 h, il passe en Hors-gel.",
+        "Le planning reprend dès le retour du premier, et une relance « J'arrive à » reste prioritaire."
+      ]
+    },
     {
       "version": "2.143.2",
       "date": "2026-12-21",
@@ -4217,5 +4227,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:48"
+  "time": "16:54"
 }

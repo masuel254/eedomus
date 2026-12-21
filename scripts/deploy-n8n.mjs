@@ -688,6 +688,20 @@ async function presenceCheck(force) {
   // départ : 5 min de « personne » d'affilée avant de passer le chauffage en Absent (une fausse absence se corrige avant)
   if (want === 'away' && P.state !== 'away' && !force) { if (!P.awaySince) P.awaySince = Date.now(); if (Date.now() - P.awaySince < 5 * 60000) return P; }
   P.awaySince = 0;
+  // maison vide depuis au moins 12 h : Hors-gel (sauf relance prévue) ; l'état de présence reste « away »
+  if (want === 'away' && P.state === 'away' && !force) {
+    if (!P.awayMs) P.awayMs = Date.now(); // absence en cours avant cette version : on compte à partir de maintenant
+    if (!P.hg && !P.ret && Date.now() - P.awayMs >= 12 * 3600000) {
+      const D0 = await ntHeating(false).catch(() => null);
+      if (D0 && D0.mode === 'hg') { P.hg = true; return P; } // déjà en Hors-gel (données rejouées) : rien à refaire
+      const H0 = await ntHomes(); if (!H0.heat) return P;
+      await nt('POST', 'setthermmode', { home_id: H0.heat.id, mode: 'hg' });
+      P.hg = true; SD.ntHeat = null;
+      P.log = [{ state: 'hg', date: localNow(), plan: null }].concat(P.log || []).slice(0, 30);
+      await pushNotify({ tag: 'heathg', title: 'Chauffage en Hors-gel', body: 'Personne à la maison depuis 12 h : le chauffage passe en Hors-gel. Le planning reprend au retour du premier.' });
+    }
+    return P;
+  }
   if (want === P.state && !force) return P;
   SD.ntHomes = null; // planning choisi relu chez Netatmo (pas celui en cache)
   const H = await ntHomes();
@@ -707,12 +721,12 @@ async function presenceCheck(force) {
     if (prev && (!sel || String(sel.id) !== String(prev.id))) { await nt('POST', 'switchhomeschedule', { home_id: H.heat.id, schedule_id: prev.id }); SD.ntHomes = null; }
   }
   if (want === 'home' && P.ret) P.ret = null; // retour avant la relance prévue (ou après) : la présence a repris la main
-  P.state = want; P.at = localNow();
+  P.state = want; P.at = localNow(); P.hg = false; P.awayMs = want === 'away' ? Date.now() : 0;
   P.log = [{ state: want, date: P.at, plan: want === 'home' ? (P.prevName || null) : null }].concat(P.log || []).slice(0, 30);
   SD.ntHeat = null;
   return P;
 }
-function presenceOut() { const P = SD.presence || {}; return { on: !!P.on, setAt: P.setAt || 0, state: P.state || null, at: P.at || null, log: (P.log || []).slice(0, 10), ret: P.ret || null }; }
+function presenceOut() { const P = SD.presence || {}; return { on: !!P.on, setAt: P.setAt || 0, state: P.state || null, hg: !!P.hg, at: P.at || null, log: (P.log || []).slice(0, 10), ret: P.ret || null }; }
 // ---- Relance programmée du chauffage (maison en Absent) : planning remis au jour et à l'heure choisis dans l'appli ----
 // Si personne n'est rentré 3 h après la relance (présence suivie), retour en Absent et notification.
 async function returnWatch() {
@@ -733,7 +747,7 @@ async function returnWatch() {
   }
   if (!R.fired && now >= R.at) {
     if (now - R.at > 6 * 3600000) { P.ret = null; return; } // serveur arrêté trop longtemps : on ne relance pas des heures après
-    R.fired = now; // noté avant d'appeler Netatmo : jamais deux relances
+    R.fired = now; P.hg = false; // noté avant d'appeler Netatmo : jamais deux relances
     SD.ntHomes = null;
     const H = await ntHomes(); if (!H.heat) return;
     await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'schedule' });

@@ -507,7 +507,7 @@
   }
   function presenceHTML() {
     var P = (NT && NT.presence) || { on: false };
-    var sub = !P.on ? 'Suit le planning' : P.state === 'away' ? 'Absent' + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : P.state === 'home' ? 'Présence · ' + ((NT && NT.schedule) || 'planning') + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : 'Absent si personne, même planning au retour';
+    var sub = !P.on ? 'Suit le planning' : P.state === 'away' ? (P.hg ? 'Hors-gel (vide depuis 12 h)' : 'Absent') + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : P.state === 'home' ? 'Présence · ' + ((NT && NT.schedule) || 'planning') + (P.at ? ' · ' + P.at.slice(11, 16).replace(':', 'h') : '') : 'Absent si personne, Hors-gel après 12 h, même planning au retour';
     if (P.ret && !P.ret.fired) sub += ' · relance ' + retWhen(P.ret.at);
     return '<div class="hc-pres"><span><b>Sur présence</b><small>' + esc(sub) + '</small></span>' +
       '<div class="seg2"><button class="' + (P.on ? 'on' : '') + '" data-presence="1">Oui</button><button class="' + (!P.on ? 'on' : '') + '" data-presence="0">Non</button></div></div>';
