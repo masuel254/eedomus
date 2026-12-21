@@ -748,8 +748,10 @@ async function returnWatch() {
   }
   if (R.fired && now - Math.max(R.fired, R.arr || 0) > 3 * 3600000) {
     const away = P.on && P.state === 'away';
+    // une ancienne relance peut ressortir (deux exécutions qui se chevauchent) : passé 3 h 15, on l'efface sans rien faire ni prévenir
+    const stale = now - Math.max(R.fired, R.arr || 0) > 3.25 * 3600000;
     P.ret = null;
-    if (!away) return;
+    if (!away || stale) return;
     const H = await ntHomes(); if (!H.heat) return;
     await nt('POST', 'setthermmode', { home_id: H.heat.id, mode: 'away' });
     SD.ntHeat = null;

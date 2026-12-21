@@ -1,7 +1,16 @@
 {
-  "version": "2.143.1",
+  "version": "2.143.2",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.143.2",
+      "date": "2026-12-21",
+      "time": "16:48",
+      "title": "Chauffage : plus de faux « Retour en mode Absent »",
+      "changes": [
+        "Le message « Retour en mode Absent » ne revient plus plusieurs fois par jour à partir d'une ancienne relance du chauffage."
+      ]
+    },
     {
       "version": "2.143.1",
       "date": "2026-12-21",
@@ -4208,5 +4217,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:49"
+  "time": "16:48"
 }
