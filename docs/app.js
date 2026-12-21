@@ -2221,7 +2221,7 @@
   function autoHTML(armed) {
     var A = CFG.alarm || { items: [] }, X = A.auto; if (!X || !STATES[X.phase]) return '';
     var mode = A.items.filter(function (it) { return it.group === 'mode'; })[0];
-    if (mode && num(mode.id) === 100) return '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span class="aa-off">Arrêtée</span></div><div class="aa-w">Mode Manuel : l’alarme ne s’active pas toute seule. Repassez en Automatique plus bas.</div></div>';
+    if (mode && num(mode.id) === 100) return '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span class="aa-off">Arrêtée</span></div><div class="aa-w">Mode Manuel : l’alarme ne s’active pas toute seule. Repassez en Automatique juste au-dessus.</div></div>';
     var now = Date.now(), d = new Date(), ph = num(X.phase), dl = num(X.delay), absent = num(X.day) === 3;
     var t2330 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 30).getTime(); if (d.getHours() < 12) t2330 -= 86400000;
     var dead = t2330 + 91 * 60000, lever = t2330 + 325 * 60000, night = ph === 5 || ph === 7, eve = ph === 3 || ph === 4;
@@ -2267,7 +2267,7 @@
   }
   function alarmHTML() {
     var A = CFG.alarm || { items: [] }, v = num(A.status), st = ALARM_STATE[v] || [(STATES[A.status] || {}).text || '—', ''], armed = v != null && v !== 0;
-    var h = '<div class="acard ' + st[1] + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + '</b><small>' + esc(since(A.status)) + '</small></span></div>' + autoHTML(armed);
+    var h = '<div class="acard ' + st[1] + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + '</b><small>' + esc(since(A.status)) + '</small></span></div>';
     // Deux choix illustrés à cocher, même présentation pour l'alarme et pour son mode (le choix actuel est entouré)
     var opt = function (on, attr, ic, t, sub) {
       return '<button class="aopt' + (on ? ' on' : '') + '" ' + attr + '><span class="rad"></span><span class="aic2">' + icon(ic) + '</span><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></button>';
@@ -2283,6 +2283,8 @@
         return opt(String(o[0]) === mv, 'data-choice="' + mode.id + ':' + o[0] + '"', d[0], o[1], d[1]);
       }).join('') + '</div>';
     }
+    // heure prévue de l'activation automatique, sous les deux choix
+    h += autoHTML(armed);
     var grp = function (g, title) {
       var items = A.items.filter(function (it) { return it.group === g; }); if (!items.length) return '';
       // détecteurs : mouvement en cours d'abord, puis du plus récent au plus ancien

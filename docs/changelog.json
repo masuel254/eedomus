@@ -1,7 +1,17 @@
 {
-  "version": "2.145.0",
+  "version": "2.145.1",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.145.1",
+      "date": "2026-12-21",
+      "time": "23:15",
+      "title": "Onglet Alarme réorganisé",
+      "changes": [
+        "Les choix Désactivée / Activée et Manuel / Automatique sont remontés juste sous l'état de l'alarme.",
+        "L'heure d'activation automatique s'affiche juste en dessous."
+      ]
+    },
     {
       "version": "2.145.0",
       "date": "2026-12-21",
@@ -4238,5 +4248,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:02"
+  "time": "23:15"
 }

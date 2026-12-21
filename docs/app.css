@@ -1864,7 +1864,7 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .fc-v { font: 600 12.5px var(--f-mono); text-align: right; } .fc-v.gr { color: #4ADE80; } .fc-v.or { color: #FF8A5B; }
 .fc-n { margin: 1px 0 0 52px; font-size: 11px; color: var(--mu); }
 /* Onglet Alarme : prochaine activation automatique */
-.aa { margin-top: 12px; background: linear-gradient(180deg, #1b2230, var(--s1)); border: 1px solid #2c3a52; border-radius: 22px; padding: 16px; }
+.aa { margin-top: 18px; background: linear-gradient(180deg, #1b2230, var(--s1)); border: 1px solid #2c3a52; border-radius: 22px; padding: 16px; }
 .aa-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .aa-h b { font-size: 16px; }
 .aa-h span { font-family: var(--f-mono); color: var(--cool); font-size: 22px; font-weight: 500; white-space: nowrap; }
