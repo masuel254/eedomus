@@ -81,6 +81,8 @@ for (const it of (cfg.alarm && cfg.alarm.items) || []) {
   else if (it.type === 'choice') allow(it.id, it.options.map((o) => o[0]));
   else read(it.id);
 }
+// Onglet Alarme : heure prévue de l'activation automatique (phase de la journée, type de journée, minuterie des 20 min, famille)
+Object.values((cfg.alarm && cfg.alarm.auto) || {}).forEach(read);
 Object.values(cfg.heating).forEach((v) => typeof v === 'number' && read(v));
 cfg.status.doors.forEach(read);
 cfg.status.people.forEach((p) => read(typeof p === "object" ? p.id : p));

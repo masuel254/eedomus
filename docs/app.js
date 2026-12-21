@@ -2214,9 +2214,60 @@
     }).join('') + '</div>';
     return h;
   }
+  // Prochaine activation automatique, d'après les règles eedomus : portes après 23h30 dès 20 min de calme en bas (au plus tard 1h01),
+  // détecteurs du bas dès 1h, désactivation au lever (4h55) ; en journée, armement quand tout le monde est parti
+  function chTs(id) { var s = STATES[id]; return s && s.changed ? new Date(s.changed.replace(' ', 'T')).getTime() : null; }
+  function hmTs(t) { var d = new Date(t); return d.getHours() + 'h' + ('0' + d.getMinutes()).slice(-2); }
+  function autoHTML(armed) {
+    var A = CFG.alarm || { items: [] }, X = A.auto; if (!X || !STATES[X.phase]) return '';
+    var mode = A.items.filter(function (it) { return it.group === 'mode'; })[0];
+    if (mode && num(mode.id) === 100) return '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span class="aa-off">Arrêtée</span></div><div class="aa-w">Mode Manuel : l’alarme ne s’active pas toute seule. Repassez en Automatique plus bas.</div></div>';
+    var now = Date.now(), d = new Date(), ph = num(X.phase), dl = num(X.delay), absent = num(X.day) === 3;
+    var t2330 = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 30).getTime(); if (d.getHours() < 12) t2330 -= 86400000;
+    var dead = t2330 + 91 * 60000, lever = t2330 + 325 * 60000, night = ph === 5 || ph === 7, eve = ph === 3 || ph === 4;
+    // dernier mouvement en bas (salon, cuisine, couloir) : pour dire où et quand
+    var low = A.items.filter(function (it) { return it.type === 'motion' && /^(Salon|Cuisine|Couloir)$/.test(it.name); }), last = null;
+    low.forEach(function (it) { var t = chTs(it.id); if (t && (!last || t > last.t)) last = { t: t, n: it.name }; });
+    var inH = (CFG.status.people || []).filter(function (p) { return num(typeof p === 'object' ? p.id : p) === 100; }).length;
+    if (armed && !inH && !night) { night = eve = false; }
+    var calmAt = dl === 0 || dl == null ? null : (chTs(X.delay) || now) + 20 * 60000, wait = '', eta, big, why, h;
+    if (calmAt && calmAt > now && (night || eve)) {
+      var left = Math.ceil((calmAt - now) / 60000), ago = last ? Math.max(0, Math.round((now - last.t) / 60000)) : null, pct = Math.max(4, Math.min(100, 100 - left * 5));
+      wait = '<div class="aa-wait"><span class="aa-dot"></span><span>' + (last && ago < 60 ? 'Mouvement ' + esc(last.n === 'Salon' ? 'au salon' : last.n === 'Cuisine' ? 'à la cuisine' : 'au couloir') + ' il y a <b>' + ago + ' min</b> · ' : 'Mouvement en bas · ') + 'encore <b>' + left + ' min</b> de calme</span></div><div class="aa-bar"><i style="width:' + pct + '%"></i></div>';
+    }
+    if (armed) {
+      why = night || eve ? 'Désactivée toute seule après 4h55, au premier mouvement à l’étage (ou si quelqu’un est déjà en bas).' : 'Désactivée toute seule dès que le téléphone d’un membre de la famille revient à la maison.';
+      h = '<div class="aa"><div class="aa-h"><b>Désactivation automatique</b><span>' + (night || eve ? '4h55' : '') + '</span></div><div class="aa-w">' + why + '</div></div>';
+    } else if (night || (eve && now >= t2330)) {
+      eta = calmAt && calmAt > now ? Math.min(calmAt, dead) : now;
+      big = eta - now < 90000 || now >= dead ? 'imminent' : '~' + hmTs(eta);
+      h = '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span>' + big + '</span></div><div class="aa-w">' + (big === 'imminent' ? 'Le bas est calme : les portes vont être surveillées d’une minute à l’autre.' : 'Portes surveillées dès qu’il n’y a plus de mouvement en bas depuis 20 min. Au plus tard à <b>1h01</b>.') + '</div>' + wait + '</div>';
+    } else if (eve) {
+      eta = Math.min(Math.max(t2330, calmAt || 0), dead);
+      h = '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span>~' + hmTs(eta) + '</span></div><div class="aa-w">Portes surveillées à partir de 23h30, dès qu’il n’y a plus de mouvement en bas depuis 20 min. Au plus tard à <b>1h01</b>.</div>' + wait + '</div>';
+    }
+    var leave = '<div class="aa-l"><div><b>Si tout le monde part</b><small>Tout s’arme 1 à 2 min après le dernier départ</small></div><span>' + (inH ? inH + ' à la maison' : 'Personne') + '</span></div>';
+    if (!h) h = '<div class="aa"><div class="aa-h"><b>Activation automatique</b><span>' + (inH ? 'au départ' : 'imminent') + '</span></div><div class="aa-w">' + (inH ? 'En journée, l’alarme s’arme toute seule quand tout le monde est parti (1 à 2 min après le dernier départ). ' + inH + ' à la maison. Ce soir : portes vers 23h30.' : 'Plus personne à la maison : l’alarme va s’armer.') + '</div></div>';
+    // déroulé de la nuit (le soir et la nuit), l'étape suivante est marquée
+    var tl = '';
+    if (night || eve) {
+      var rows = [
+        [now >= t2330, '23h30', 'Coucher', 'Ensuite, les portes s’arment dès que le bas est calme.'],
+        [armed, eta && !armed ? (eta - now < 90000 ? 'imminent' : '~' + hmTs(eta)) : '', 'Portes surveillées', 'Entrée et cellier. Ouvrir une porte lance un compte à rebours.'],
+        [now >= dead, '1h01', 'Portes au plus tard', 'Même si la télé est encore allumée.'],
+        [num(1029099) === 1, absent ? 'dès 0h' : 'dès 1h', 'Détecteurs du bas', 'Après 1 h sans mouvement au salon. Descendre depuis l’étage les coupe.'],
+        [now >= lever && !armed, '4h55', 'Lever', 'Désactivée au premier mouvement à l’étage, ou si quelqu’un est déjà en bas.']
+      ], nx = -1;
+      rows.forEach(function (r, i) { if (nx < 0 && !r[0]) nx = i; });
+      tl = '<div class="lbl">' + (night || now >= t2330 ? 'Cette nuit' : 'Ce soir') + '</div><div class="card2 flat aa-tl">' + rows.map(function (r, i) {
+        return '<div class="aa-r' + (r[0] ? ' done' : i === nx ? ' now' : '') + '"><span class="aa-t">' + esc(r[1]) + '</span><span><b>' + esc(r[2]) + (i === nx ? ' <em>Prochaine</em>' : '') + '</b><small>' + esc(r[3]) + '</small></span></div>';
+      }).join('') + '</div>';
+    }
+    return h + tl + (eve && !night ? '<div class="lbl">En journée</div><div class="card2 flat">' + leave + '</div>' : '');
+  }
   function alarmHTML() {
     var A = CFG.alarm || { items: [] }, v = num(A.status), st = ALARM_STATE[v] || [(STATES[A.status] || {}).text || '—', ''], armed = v != null && v !== 0;
-    var h = '<div class="acard ' + st[1] + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + '</b><small>' + esc(since(A.status)) + '</small></span></div>';
+    var h = '<div class="acard ' + st[1] + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + '</b><small>' + esc(since(A.status)) + '</small></span></div>' + autoHTML(armed);
     // Deux choix illustrés à cocher, même présentation pour l'alarme et pour son mode (le choix actuel est entouré)
     var opt = function (on, attr, ic, t, sub) {
       return '<button class="aopt' + (on ? ' on' : '') + '" ' + attr + '><span class="rad"></span><span class="aic2">' + icon(ic) + '</span><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></button>';

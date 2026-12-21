@@ -382,6 +382,7 @@
   ],
   "alarm": {
     "status": 881876,
+    "auto": { "phase": 828830, "day": 828829, "delay": 3530124, "family": 920351 },
     "items": [
       {
         "id": 922325,
