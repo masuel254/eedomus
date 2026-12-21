@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/deploy-n8n.mjs)",
+      "Bash(node scripts/deploy-n8n.mjs:*)",
+      "Bash(cd /home/user/eedomus && node scripts/deploy-n8n.mjs:*)"
+    ]
+  }
+}
