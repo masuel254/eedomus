@@ -1,7 +1,16 @@
 {
-  "version": "2.146.0",
+  "version": "2.146.1",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.146.1",
+      "date": "2026-12-21",
+      "time": "23:41",
+      "title": "Ordre du déroulé de la nuit",
+      "changes": [
+        "Dans « Cette nuit », les détecteurs du bas (0h30) passent avant les portes au plus tard (1h01)."
+      ]
+    },
     {
       "version": "2.146.0",
       "date": "2026-12-21",
@@ -4287,5 +4296,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:37"
+  "time": "23:41"
 }
