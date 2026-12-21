@@ -2283,8 +2283,6 @@
         return opt(String(o[0]) === mv, 'data-choice="' + mode.id + ':' + o[0] + '"', d[0], o[1], d[1]);
       }).join('') + '</div>';
     }
-    // heure prévue de l'activation automatique, sous les deux choix
-    h += autoHTML(armed);
     var grp = function (g, title) {
       var items = A.items.filter(function (it) { return it.group === g; }); if (!items.length) return '';
       // détecteurs : mouvement en cours d'abord, puis du plus récent au plus ancien
@@ -2307,7 +2305,8 @@
         zit.map(function (it) { return it.doors ? zoneDoorsHTML(it) : rowHTML(it); }).join('') + '</div></div></details>';
     }
     var jrn = intrHTML() + ahistHTML(); if (jrn) jrn = '<div class="lbl">Journal de l’alarme</div>' + jrn;
-    h += grp('guest', 'Invité') + grp('motion', 'Détecteurs de mouvement') + zones + smokeHTML() + jrn;
+    // sous les deux choix : Invité, puis l'heure prévue de l'activation automatique
+    h += grp('guest', 'Invité') + autoHTML(armed) + grp('motion', 'Détecteurs de mouvement') + zones + smokeHTML() + jrn;
     h += '<p class="note-q">Les réglages et les boutons ON / OFF s\'appliquent tout de suite, en un seul appui.</p>';
     return h;
   }
