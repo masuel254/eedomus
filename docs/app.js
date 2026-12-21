@@ -2267,14 +2267,28 @@
   }
   function alarmHTML() {
     var A = CFG.alarm || { items: [] }, v = num(A.status), st = ALARM_STATE[v] || [(STATES[A.status] || {}).text || '—', ''], armed = v != null && v !== 0;
-    var h = '<div class="acard ' + st[1] + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + '</b><small>' + esc(since(A.status)) + '</small></span></div>';
+    // alarme activée : on dit ce qui est vraiment surveillé (portes, mouvements en bas, à l'étage)
+    var zOn = function (id) { return num(id) === 1; }, zd = zOn(1029080), zb = zOn(1029099), ze = zOn(1029098);
+    var dOpen = (CFG.status.doors || []).filter(function (id) { return num(id) != null && num(id) !== 0; });
+    var what = '', zl = '', cls = st[1];
+    if (v === 12) {
+      what = zd && zb && ze ? ' · tout' : zd && zb ? ' · portes + bas' : zd && ze ? ' · portes + étage' : zd ? ' · portes' : zb && ze ? ' · bas + étage' : zb ? ' · bas seulement' : ze ? ' · étage seulement' : '';
+      if (!zd && dOpen.length) cls = 'warnc';
+      var zrow = function (on, warn, t, sub) { return '<div class="az' + (on ? ' on' : warn ? ' warn' : '') + '"><i>' + (on ? '✓' : warn ? '!' : '–') + '</i><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></div>'; };
+      var at = function (id) { var t = chTs(id); return t ? 'depuis ' + hmTs(t) : 'activée'; };
+      zl = '<div class="azs">' +
+        zrow(zd, !zd && dOpen.length, 'Portes', zd ? at(1029080) : dOpen.length ? (dOpen.length > 1 ? 'entrée et cellier ouvertes' : dOpen[0] === 3588466 ? 'porte du cellier ouverte' : 'porte d’entrée ouverte') : 'non surveillées') +
+        zrow(zb, false, 'Mouvements en bas', zb ? at(1029099) : 'dès 0h30, après 1 h de calme') +
+        zrow(ze, false, 'Mouvements à l’étage', ze ? at(1029098) : 'non surveillés') + '</div>';
+    }
+    var h = '<div class="acard ' + cls + (zl ? ' azc' : '') + '"><span class="aic">' + icon('shield') + '</span><span><b>Alarme ' + esc(st[0].toLowerCase()) + what + '</b><small>' + esc(since(A.status)) + '</small></span>' + zl + '</div>';
     // Deux choix illustrés à cocher, même présentation pour l'alarme et pour son mode (le choix actuel est entouré)
     var opt = function (on, attr, ic, t, sub) {
       return '<button class="aopt' + (on ? ' on' : '') + '" ' + attr + '><span class="rad"></span><span class="aic2">' + icon(ic) + '</span><b>' + esc(t) + '</b><small>' + esc(sub) + '</small></button>';
     };
     h += '<div class="lbl">Alarme</div><div class="aopts">' +
       opt(!armed, 'data-qgo="alarm-off"', 'shieldoff', qBusy['alarm-off'] ? 'Envoi…' : 'Désactivée', 'La maison n’est pas surveillée') +
-      opt(armed, 'data-qgo="alarm-on"', 'shieldok', qBusy['alarm-on'] ? 'Envoi…' : 'Activée', 'Ouvertures et mouvements surveillés') + '</div>' + slideHTML('q-alarm-off');
+      opt(armed, 'data-qgo="alarm-on"', 'shieldok', qBusy['alarm-on'] ? 'Envoi…' : 'Activée', v === 12 ? ([zd ? 'Portes' : '', zb ? 'bas' : '', ze ? 'étage' : ''].filter(Boolean).join(', ').replace(/^./, function (c) { return c.toUpperCase(); }) || 'Aucune zone') + ' surveillés' : 'Ouvertures et mouvements surveillés') + '</div>' + slideHTML('q-alarm-off');
     var mode = A.items.filter(function (it) { return it.group === 'mode'; })[0], mv = mode ? val(mode.id) : null;
     if (mode) {
       var mdesc = { 'Manuel': ['hand', 'Vous activez et désactivez vous-même'], 'Automatique': ['clock', 'eedomus active selon ses règles'] };
@@ -5283,6 +5297,7 @@
       'Une seule notification par minute, même si on sonne plusieurs fois.'] },
     { k: 'depart', ic: 'door', t: 'Porte ouverte au départ', w: 'Quand tout le monde est parti', s: 'À l’armement de l’alarme', c: [
       'L’alarme vient de s’armer toute seule parce que tout le monde est parti, mais la porte d’entrée ou du cellier est restée ouverte : notification.',
+      'La nuit aussi : une porte ouverte depuis 5 min empêche l’armement des portes. Notification vers 23h40, rappel à 0h30, puis message à 1h si seuls les détecteurs du bas ont pu être activés.',
       'Vérifié toutes les 30 s ; la porte de garage a sa propre alerte.'] },
     { k: 'guest', ic: 'home', t: 'Chambre d’amis', w: '10h à 21h', s: 'Bouton sur Oui depuis plus de 2 jours', c: [
       'Le bouton « Invité à la maison » (onglet Alarme) est sur Oui depuis plus de 2 jours.',

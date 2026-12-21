@@ -1888,3 +1888,14 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .aa-l b { font-size: 14px; }
 .aa-l small { display: block; color: var(--mu); font-size: 12.5px; margin-top: 2px; }
 .aa-l > span { color: var(--mu); font-size: 13px; white-space: nowrap; }
+/* Alarme activée : détail de ce qui est surveillé */
+.acard.warnc { border-color: rgba(244,184,96,.45); background: linear-gradient(160deg, rgba(244,184,96,.12), var(--s1) 70%); }
+.azs { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.az { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.04); border-radius: 12px; padding: 9px 11px; font-size: 14px; }
+.az i { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 700; flex: none; background: var(--s3); color: var(--mu); }
+.az b { font-size: 14px !important; font-weight: 600; color: var(--mu); }
+.az small { margin-left: auto; text-align: right; font-size: 12.5px; }
+.az.on i { background: rgba(74,222,128,.2); color: var(--ok); }
+.az.on b { color: var(--tx); }
+.az.warn i { background: rgba(244,184,96,.2); color: var(--amber); }
+.az.warn b { color: var(--amber); }

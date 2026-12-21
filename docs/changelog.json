@@ -1,7 +1,18 @@
 {
-  "version": "2.145.4",
+  "version": "2.146.0",
   "date": "2026-12-21",
   "releases": [
+    {
+      "version": "2.146.0",
+      "date": "2026-12-21",
+      "time": "23:37",
+      "title": "Porte oubliée la nuit et détail de l'alarme",
+      "changes": [
+        "Onglet Alarme : quand l'alarme est activée, on voit ce qui est surveillé (portes, mouvements en bas, à l'étage) et depuis quand.",
+        "La nuit, une porte restée ouverte envoie une notification vers 23h40, puis un rappel à 0h30.",
+        "Si la porte est toujours ouverte à 1h, l'alarme s'active quand même avec les détecteurs de mouvement du bas (mode Automatique seulement)."
+      ]
+    },
     {
       "version": "2.145.4",
       "date": "2026-12-21",
@@ -4276,5 +4287,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:27"
+  "time": "23:37"
 }

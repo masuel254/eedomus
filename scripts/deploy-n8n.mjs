@@ -1669,12 +1669,12 @@ async function poolOffSeason() {
 // Sonnette et départ (vérifiés toutes les 30 s, une seule lecture eedomus) :
 // - on sonne pendant que la famille est absente (présence « Aucune ») → notification ;
 // - l'alarme vient de s'armer toute seule au départ de tous (présence « Aucune ») et une porte est ouverte → notification.
-const BELL_P = '2991609', FAM_P = '920351';
+const BELL_P = '2991609', FAM_P = '920351', PHASE_P = '828830', AMODE_P = '922325';
 async function homeWatch() {
   const H = SD.homeW = SD.homeW || {};
   // portes à capteur (entrée, cellier) : sans le portail (commande) ni le garage (il a sa propre alerte)
   const doors = (CFG.logs.doors || []).filter((d) => d.name !== 'Portail' && String(d.id) !== String(CFG.logs.garage));
-  const ids = [BELL_P, FAM_P, String(CFG.logs.alarm[0].id)].concat(doors.map((d) => String(d.id)));
+  const ids = [BELL_P, FAM_P, PHASE_P, AMODE_P, String(CFG.logs.alarm[0].id)].concat(doors.map((d) => String(d.id)));
   const r = await eedomus('get', 'action=periph.caract&periph_id=' + ids.join(','));
   if (r.success !== 1) return;
   const by = {}; [].concat(r.body).forEach((b) => { by[String(b.periph_id)] = b; });
@@ -1693,9 +1693,32 @@ async function homeWatch() {
     }
     H.bellChg = chg; H.bellVal = v;
   }
-  // départ : alarme qui passe à « Activée » alors que tout le monde est parti
+  // la nuit (phase Couché ou Alarme volumétrique, mode Automatique) : une porte restée ouverte empêche l'armement des portes
+  // → notification vers 23h40 (porte ouverte depuis 5 min), rappel à 0h30 ; à 1h01 eedomus arme alors le bas seulement
+  const ph = by[PHASE_P] ? String(by[PHASE_P].last_value) : '', night = ph === '5' || ph === '7';
+  const auto = by[AMODE_P] && String(by[AMODE_P].last_value) === '0';
+  H.openAt = H.openAt || {};
+  doors.forEach((d) => { const b = by[String(d.id)]; if (b && String(b.last_value) !== '0') { if (!H.openAt[d.id]) H.openAt[d.id] = Date.now(); } else delete H.openAt[d.id]; });
+  if (!night) { H.nd1 = 0; H.nd2 = 0; }
+  else if (auto && al && String(al.last_value) === '0') {
+    const openN = doors.filter((d) => H.openAt[d.id] && Date.now() - H.openAt[d.id] >= 5 * 60000);
+    const t = Number(localNow().slice(11, 16).replace(':', ''));
+    if (openN.length && (t >= 2340 || t < 100)) {
+      const nm = openN.map((d) => d.name.toLowerCase()).join(' et '), pl = openN.length > 1;
+      const late = t >= 30 && t < 100;
+      if (!H.nd1 || (late && !H.nd2)) {
+        H.nd1 = Date.now(); if (late) H.nd2 = Date.now();
+        await pushNotify({ tag: 'depart', title: '🚪 ' + (pl ? 'Portes ouvertes : ' : 'Porte ouverte : ') + nm, body: (late ? 'Rappel : ' : '') + 'l’alarme ne peut pas surveiller les portes. Fermez ' + (pl ? 'les portes' : 'la porte') + ', sinon à 1h seuls les détecteurs du bas seront activés.' });
+      }
+    }
+  }
+  // départ : alarme qui passe à « Activée » alors que tout le monde est parti (ou la nuit avec une porte ouverte : bas seulement)
   if (al) {
     const chg = String(al.last_value_change || ''), armed = String(al.last_value) === '12';
+    if (armed && night && !away && chg && chg !== H.armChg && H.armChg) {
+      const open = doors.filter((d) => by[String(d.id)] && String(by[String(d.id)].last_value) !== '0');
+      if (open.length) await pushNotify({ tag: 'depart', title: '🛡️ Alarme activée, bas seulement', body: 'À ' + hm(chg) + ' : ' + open.map((d) => d.name.toLowerCase()).join(' et ') + (open.length > 1 ? ' restées ouvertes' : ' restée ouverte') + ', les portes ne sont pas surveillées. Les détecteurs de mouvement du bas le sont.' });
+    }
     if (armed && away && chg && chg !== H.armChg) {
       const open = doors.filter((d) => by[String(d.id)] && String(by[String(d.id)].last_value) !== '0');
       if (H.armChg && open.length) await pushNotify({ tag: 'depart', title: '🚪 ' + open.map((d) => d.name).join(' et ') + (open.length > 1 ? ' restées ouvertes' : ' restée ouverte'), body: 'L’alarme s’est armée à ' + hm(chg) + ' au départ de tout le monde, mais ' + (open.length > 1 ? 'ces portes ne sont pas fermées' : 'cette porte n’est pas fermée') });
