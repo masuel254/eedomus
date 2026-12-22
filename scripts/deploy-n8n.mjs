@@ -436,7 +436,7 @@ async function ntHeating(fresh) {
   // Netatmo répond parfois sans les pièces (incident chez eux) : on garde le dernier état connu plutôt que des « — »
   if (!(home.rooms || []).length) {
     // relais injoignable : début de la panne noté (alerte après 1 h, voir relayWatch)
-    SD.ntDown = SD.ntDown || { since: Date.now() };
+    SD.ntDown = SD.ntDown || { since: Date.now() }; SD.ntDown.last = Date.now();
     SD.ntStatusErr = { at: Date.now(), detail: JSON.stringify({ home: Object.keys(home), errors: (st.body && st.body.errors) || null }).slice(0, 300) };
     if (SD.ntHeat && SD.ntHeat.data && SD.ntHeat.data.rooms.some((r) => r.temp != null)) return Object.assign({}, SD.ntHeat.data, { stale: true });
     throw fail(502, 'netatmo_status', SD.ntStatusErr.detail);
@@ -626,7 +626,7 @@ async function grdfSync(force) {
 // ntHeating est relu toutes les 2 min par boilerWatch : SD.ntDown reste en place tant qu'aucune lecture ne réussit.
 async function relayWatch() {
   const dn = SD.ntDown;
-  if (!dn || dn.alerted || Date.now() - dn.since < 3600000) return;
+  if (!dn || dn.alerted || Date.now() - dn.since < 3600000 || Date.now() - (dn.last || dn.since) > 10 * 60000) return; // dernier échec de moins de 10 min
   dn.alerted = true;
   const p = parisParts(new Date(dn.since));
   await pushNotify({ tag: 'ntrelay', title: 'Relais Netatmo injoignable', body: 'Netatmo ne joint plus le relais du chauffage depuis ' + p.hour + 'h' + p.minute + '. Le thermostat chauffe toujours, mais l’appli ne voit plus les températures. Vérifier le Wi-Fi ou débrancher puis rebrancher le relais.', badge: 1 });
@@ -1625,7 +1625,7 @@ async function elecWatch() {
   const row = days.find((x) => x.k === y), hasToday = days.some((x) => x.k === today);
   if (!row || !hasToday) return; // relevé de la veille incomplet : on attend
   W.day = today; W.yKwh = row.kwh;
-  if (row.kwh < 1) await pushNotify({ tag: 'pool', title: '🔎 Électrolyseur à vérifier', body: 'Seulement ' + String(row.kwh).replace('.', ',') + ' kWh consommés hier (moins de 1 kWh) · vérifier qu’il fonctionne bien (prise, filtration, chloration)' });
+  if (row.kwh < 1 && !(await poolOffSeason())) await pushNotify({ tag: 'pool', title: '🔎 Électrolyseur à vérifier', body: 'Seulement ' + String(row.kwh).replace('.', ',') + ' kWh consommés hier (moins de 1 kWh) · vérifier qu’il fonctionne bien (prise, filtration, chloration)' });
 }
 // Eau de la piscine (sonde Ico, eedomus) : sous 3°, risque de gel (toute l'année) → faire tourner la pompe. Relevé toutes les 10 min,
 // rappel toutes les 3 h tant que ça dure, message de fin quand l'eau remonte à 3,5° ou plus (pour éviter les allers-retours).
@@ -2010,6 +2010,8 @@ async function armArrivalWatch(sb) {
     const pts = (H[k] || []).filter((q) => (q[3] == null || q[3] <= 300) && q[0] > now - 3600000), dist = (q) => geoDist({ lat: q[1], lon: q[2] }, home);
     const rec = pts.filter((q) => q[0] > now - 900000), old = pts.filter((q) => q[0] <= now - 900000).pop();
     if (!rec.length) return;
+    // à la maison dans la dernière demi-heure : il part (départ du matin, du midi…), il ne rentre pas
+    if (!atHome && pts.some((q) => q[0] > now - 1800000 && dist(q) <= 400)) return;
     const before = dist(old || rec[0]), far = Math.max.apply(null, rec.map(dist)), near = Math.min.apply(null, rec.map(dist));
     // il était plus près (ou à la maison) dans le quart d'heure : il repart, il ne rentre pas (ex. retour du midi puis départ)
     if (!atHome && d <= 2000 && before > d + 100 && near >= d - 50) who.push(x.name + (d >= 500 ? ' (à ' + (Math.round(d / 100) / 10) + ' km, se rapproche)' : ' (tout près, se rapproche)'));
@@ -3757,7 +3759,7 @@ try {
     // Diagnostic (avec jeton) : état de chaque inscription, sans adresse ni clé
     if (body.action === 'push.diag') {
       if (!body.token || !CFG.tokens.includes(body.token)) return reply(401, { ok: false, error: 'unauthorized' });
-      return reply(200, { ok: true, subs: Object.keys(SD.push.subs).map((x) => { const v = SD.push.subs[x]; return { host: String(v.endpoint || '').split('/')[2], name: v.name, at: v.at, keys: !!v.keys, app: !!v.app, lastOk: v.lastOk || null, lastErr: v.lastErr || null, q: (v.q || []).length, seen: v.seen || null, hist: (v.hist || []).length, last: (v.hist || []).slice(-6).map((h) => new Date(h.at).toISOString().slice(11, 16) + ' ' + h.title), off: v.off || {}, fmt: SD.push.fmt || null }; }) });
+      return reply(200, { ok: true, subs: Object.keys(SD.push.subs).map((x) => { const v = SD.push.subs[x]; return { host: String(v.endpoint || '').split('/')[2], name: v.name, at: v.at, keys: !!v.keys, app: !!v.app, lastOk: v.lastOk || null, lastErr: v.lastErr || null, q: (v.q || []).length, seen: v.seen || null, hist: (v.hist || []).length, last: (v.hist || []).slice(body.all ? -30 : -6).map((h) => (body.all ? localNow.call(null) && parisParts(new Date(h.at)).day + '/' + parisParts(new Date(h.at)).month + ' ' + parisParts(new Date(h.at)).hour + 'h' + parisParts(new Date(h.at)).minute + ' [' + h.tag + '] ' + h.title + ' | ' + h.body : new Date(h.at).toISOString().slice(11, 16) + ' ' + h.title)), off: v.off || {}, fmt: SD.push.fmt || null }; }) });
     }
     if (body.action === 'push.pending') {
       const s = k && SD.push.subs[k];

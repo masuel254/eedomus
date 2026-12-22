@@ -1,7 +1,18 @@
 {
-  "version": "2.146.4",
+  "version": "2.146.5",
   "date": "2026-12-22",
   "releases": [
+    {
+      "version": "2.146.5",
+      "date": "2026-12-22",
+      "time": "12:18",
+      "title": "Moins de fausses notifications",
+      "changes": [
+        "« L'alarme vient de s'armer » ne prévient plus quelqu'un qui était à la maison dans la dernière demi-heure : il part, il ne rentre pas.",
+        "L'alerte « relais Netatmo injoignable » ne part que si la panne est toujours en cours.",
+        "Pas d'alerte « électrolyseur à vérifier » en hiver (octobre à avril), quand il produit moins avec l'eau froide."
+      ]
+    },
     {
       "version": "2.146.4",
       "date": "2026-12-22",
@@ -4323,5 +4334,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:14"
+  "time": "12:18"
 }
