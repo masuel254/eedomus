@@ -1,7 +1,16 @@
 {
-  "version": "2.146.3",
+  "version": "2.146.4",
   "date": "2026-12-22",
   "releases": [
+    {
+      "version": "2.146.4",
+      "date": "2026-12-22",
+      "time": "12:14",
+      "title": "Fausse alerte au départ corrigée",
+      "changes": [
+        "L'alerte « L'alarme vient de s'armer » ne part plus quand quelqu'un repart de la maison juste après être rentré (par exemple après le déjeuner)."
+      ]
+    },
     {
       "version": "2.146.3",
       "date": "2026-12-22",
@@ -4314,5 +4323,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "07:23"
+  "time": "12:14"
 }
