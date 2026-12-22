@@ -1,7 +1,16 @@
 {
-  "version": "2.146.6",
+  "version": "2.146.7",
   "date": "2026-12-22",
   "releases": [
+    {
+      "version": "2.146.7",
+      "date": "2026-12-22",
+      "time": "12:20",
+      "title": "Message d'armement plus explicite",
+      "changes": [
+        "La notification dit maintenant qui arrive, pourquoi l'alarme s'est activée et comment la couper avant d'ouvrir la porte."
+      ]
+    },
     {
       "version": "2.146.6",
       "date": "2026-12-22",

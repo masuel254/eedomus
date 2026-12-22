@@ -2015,11 +2015,12 @@ async function armArrivalWatch(sb) {
     const before = dist(old || rec[0]), far = Math.max.apply(null, rec.map(dist)), near = Math.min.apply(null, rec.map(dist));
     // il était plus près (ou à la maison) dans le quart d'heure : il repart, il ne rentre pas (ex. retour du midi puis départ)
     if (!atHome && d <= 2000 && before > d + 100 && near >= d - 50) who.push(x.name + (d >= 500 ? ' est à ' + String(Math.round(d / 100) / 10).replace('.', ',') + ' km et se rapproche' : ' est tout près et se rapproche'));
-    else if (atHome && far > 400) who.push(x.name + ' vient d’arriver');
+    else if (atHome && far > 400) who.push(x.name + ' est devant la porte');
   });
   if (!who.length) return;
   const txt = who.length > 1 ? who.slice(0, -1).join(', ') + ' et ' + who[who.length - 1] : who[0];
-  await pushNotify({ tag: 'armarr', title: '🔔 L’alarme vient de s’armer', body: txt + '. Pense à couper l’alarme avant d’ouvrir la porte, sinon la sirène se déclenchera.', badge: 1 });
+  const names = who.map((w) => w.split(' ')[0]), nm = names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0];
+  await pushNotify({ tag: 'armarr', title: '🔔 Alarme activée alors que ' + nm + (names.length > 1 ? ' arrivent' : ' arrive'), body: txt + ' de la maison. L’alarme vient de s’activer toute seule car plus personne n’était à la maison. Pense à la couper (appli Maison, onglet Alarme) avant d’ouvrir la porte, sinon la sirène se déclenchera.', badge: 1 });
 }
 async function alarmWatch(r) {
   const W = CFG.alarmW; if (!W) return;
