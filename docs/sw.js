@@ -1,6 +1,6 @@
-// Service worker : réseau d'abord (toujours la dernière version), cache en secours hors ligne.
+// Service worker : l'appli s'ouvre tout de suite depuis l'iPhone (cache de la version), les nouvelles versions s'installent en arrière-plan.
 // Les appels à la maison (n8n) ne passent jamais par le cache.
-var V = 'maison-2.146.7';
+var V = 'maison-2.147.0';
 // Les notifications reçues sont gardées à part (30 dernières) : une mise à jour de l'appli ne les efface pas
 var NOTIFS = 'maison-notifs';
 var SHELL = ['./', './index.html', './app.css', './app.js', './config.json', './changelog.json', './manifest.webmanifest', './icons/icon-192-v2.png'];
@@ -19,12 +19,22 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   var u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  // cache: 'no-cache' : le navigateur redemande toujours au serveur si le fichier a changé (réponse « inchangé » très légère sinon)
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function (r) {
-    var copy = r.clone();
-    caches.open(V).then(function (c) { c.put(e.request, copy); });
-    return r;
-  }).catch(function () { return caches.match(e.request); }));
+  // changelog.json : toujours le réseau (c'est lui qui annonce une nouvelle version), le cache seulement hors ligne
+  if (/changelog[.]json$/.test(u.pathname)) {
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).catch(function () { return caches.match(e.request); }));
+    return;
+  }
+  // le reste (page, app.js, app.css, config.json, icônes) : tout de suite depuis l'iPhone, sans attendre Internet.
+  // Chaque version a son propre cache, rempli à l'installation : l'appli vérifie changelog.json et se recharge quand il y a du neuf.
+  e.respondWith(caches.open(V).then(function (c) {
+    return c.match(e.request, { ignoreSearch: e.request.mode === 'navigate' }).then(function (hit) {
+      if (hit) return hit;
+      return fetch(e.request, { cache: 'no-cache' }).then(function (r) {
+        if (r && r.ok) c.put(e.request, r.clone());
+        return r;
+      });
+    });
+  }).catch(function () { return fetch(e.request); }));
 });
 
 // ---------- Notifications ----------

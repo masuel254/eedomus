@@ -6213,10 +6213,7 @@
     }
     if (e.target.closest('[data-update]')) {
       toast('Recherche de mise à jour…');
-      var done = function () { location.reload(); };
-      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
-        navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? reg.update() : null; }).then(done, done);
-      } else done();
+      swUpdate(function () { location.reload(); });
     }
   });
   // Champs de saisie de l'éditeur de planning (heure, ambiance, noms)
@@ -6314,6 +6311,22 @@
   }
 
   // ---------- Mise à jour automatique ----------
+  // Nouvelle version : on attend que le service worker ait fini de la télécharger (fichiers mis en cache) avant de recharger,
+  // sinon l'appli se rouvrirait avec l'ancienne version (elle s'ouvre depuis le cache de l'iPhone). 10 s au plus.
+  function swUpdate(go) {
+    var once = false, fin = function () { if (!once) { once = true; go(); } };
+    if (!(navigator.serviceWorker && navigator.serviceWorker.getRegistration)) return setTimeout(fin, 900);
+    setTimeout(fin, 10000);
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (!reg) return fin();
+      return reg.update().then(function () {
+        var w = reg.installing || reg.waiting;
+        if (!w) return setTimeout(fin, 900);
+        if (w.state === 'activated') return fin();
+        w.addEventListener('statechange', function () { if (w.state === 'activated' || w.state === 'redundant') fin(); });
+      });
+    }).catch(fin);
+  }
   var updating = false;
   function checkUpdate() {
     if (updating || !LOG) return;
@@ -6323,9 +6336,7 @@
       if ((PE && PE.dirty) || document.querySelector('.slide.dragging') || TED) return;
       updating = true; toast('Mise à jour vers la version ' + l.version + '…');
       var go = function () { location.reload(); };
-      if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
-        navigator.serviceWorker.getRegistration().then(function (reg) { return reg ? reg.update() : null; }).then(function () { setTimeout(go, 900); }, function () { setTimeout(go, 900); });
-      } else setTimeout(go, 900);
+      swUpdate(go);
     }).catch(function () {});
   }
   setInterval(function () { if (!document.hidden) checkUpdate(); }, 180000);

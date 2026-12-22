@@ -1,7 +1,18 @@
 {
-  "version": "2.146.7",
+  "version": "2.147.0",
   "date": "2026-12-22",
   "releases": [
+    {
+      "version": "2.147.0",
+      "date": "2026-12-22",
+      "time": "21:06",
+      "title": "Ouverture instantanée",
+      "changes": [
+        "L'appli s'ouvre tout de suite depuis l'iPhone, sans attendre Internet : les fichiers de l'appli sont gardés sur le téléphone.",
+        "Les nouvelles versions se téléchargent en arrière-plan, puis l'appli se recharge une fois prête.",
+        "Les polices ne bloquent plus l'affichage à l'ouverture."
+      ]
+    },
     {
       "version": "2.146.7",
       "date": "2026-12-22",
@@ -4352,5 +4363,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:20"
+  "time": "21:06"
 }
