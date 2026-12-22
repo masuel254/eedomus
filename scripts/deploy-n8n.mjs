@@ -1866,7 +1866,8 @@ async function healthWatch() {
 }
 // Alarme de la maison : notification dès qu'elle sonne (sirène), rappel toutes les 3 min, puis message de fin
 // historique du site eedomus : chaque changement avec sa source (Règle, Macro, Web…), et les lancements d'une règle avec leur déclencheur
-function ewJsonp(t) { const a = t.indexOf('('), b = t.lastIndexOf(')'); return JSON.parse(a >= 0 && b > a ? t.slice(a + 1, b) : t); }
+// eedomus écrit les apostrophes des noms de règles avec une barre oblique devant (« l'étage » → l, barre, apostrophe), ce que JSON refuse
+function ewJsonp(t) { t = String(t).split(String.fromCharCode(92) + "'").join("'"); const a = t.indexOf('('), b = t.lastIndexOf(')'); return JSON.parse(a >= 0 && b > a ? t.slice(a + 1, b) : t); }
 async function ewHisto(pid, n, st) {
   const j = ewJsonp(ewDec(await ewGet('json/periph_histo.php?controller_module_id=' + pid + '&start=' + (Math.round(Number(st) || 0)) + '&limit=' + n + '&sort=value_time&dir=DESC&callback=cb')));
   return (j.lines || []).map((x) => ({ v: String(x.value || ''), at: String(x.value_time || ''), src: String(x.source_name || ''), det: String(x.source_detail || '') }));
