@@ -138,7 +138,7 @@ const CODE_CFG = {
   im: env.IMOU_APP_ID ? { id: env.IMOU_APP_ID, secret: env.IMOU_APP_SECRET } : null,
   // clé commune avec le relais caméras de la Freebox : déduite du jeton principal (même valeur depuis le PC ou le cloud)
   // retention / presRetention : jours de conservation des vidéos Imou et Présence sur la Freebox (envoyés au relais)
-  relay: { secret: createHash('sha256').update('relais-cameras|' + env.MAISON_TOKEN).digest('hex'), retention: 30, presRetention: 30,
+  relay: { secret: createHash('sha256').update('relais-cameras|' + env.MAISON_TOKEN).digest('hex'), retention: 7, presRetention: 7,
     // caméras Imou retenues dans le résumé de la journée (extérieures)
     sumCams: ['piscine', 'jardin', 'garage'] },
   // trajet du matin vers le travail : jours (0 = dimanche), heures des contrôles, retard qui déclenche l'alerte (min), routes surveillées

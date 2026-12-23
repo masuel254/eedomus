@@ -4328,7 +4328,7 @@
   }
   // Choix du jour : les 7 derniers jours sur une seule ligne, du plus ancien à aujourd'hui (jour de la semaine + numéro)
   function weekStrip(sel, attr, only7) {
-    // 1re case : un jour plus ancien (vidéos gardées 30 jours sur la Freebox), avec le calendrier de l'iPhone ; puis les 7 derniers jours
+    // 1re case : un jour plus ancien (vidéos gardées 7 jours sur la Freebox, plus anciennes sur la carte SD des caméras), avec le calendrier de l'iPhone ; puis les 7 derniers jours
     var mn = new Date(); mn.setDate(mn.getDate() - 29); var mx = new Date(); mx.setDate(mx.getDate() - 7);
     var old = !!sel && sel <= ymd(mx), sd = old ? new Date(sel + 'T12:00:00') : null;
     var h = only7 ? '<div class="wkdays w7">' : '<div class="wkdays"><label class="pick' + (old ? ' on' : '') + '"><small>' + (old ? esc(sd.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')) : 'avant') + '</small><b>' + (old ? sd.getDate() : icon('cal')) + '</b>' +
