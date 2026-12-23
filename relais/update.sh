@@ -55,4 +55,9 @@ if [ $CAM = 1 ]; then
   for u in $(systemctl list-units --plain --no-legend 'relais-cam@*' | awk '{print $1}'); do systemctl restart "$u"; done
   echo "Enregistrement mis à jour"
 fi
+# SynchroPhotos (dépôt synchrophotos) : installé et mis à jour à part, en tâche de fond, sans jamais bloquer le relais
+if ! systemctl is-active --quiet synchrophotos-maj 2>/dev/null && curl -fsSL --max-time 30 https://raw.githubusercontent.com/masuel254/synchrophotos/main/installer.sh -o "$T/photos.sh" && [ -s "$T/photos.sh" ] && bash -n "$T/photos.sh"; then
+  cmp -s "$T/photos.sh" /opt/synchrophotos-maj.sh || install -m 755 "$T/photos.sh" /opt/synchrophotos-maj.sh
+  systemd-run --quiet --collect --unit synchrophotos-maj -p Nice=19 -p IOSchedulingClass=idle -p MemoryMax=300M -p RuntimeMaxSec=1800 /bin/bash /opt/synchrophotos-maj.sh
+fi
 exit 0
