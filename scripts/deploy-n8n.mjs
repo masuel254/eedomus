@@ -236,7 +236,8 @@ async function garageCamDue() {
   const now = Date.now(), last = (G.garageCam && G.garageCam.tryAt) || 0;
   const dues = (G.garageDues || []).filter((t) => t <= now);
   // Photo toutes les 2 min ; si Imou se met en erreur (quota…), on ralentit tout seul : 5 min, puis 10 min
-  const errs = (G.garageCamErr && G.garageCamErr.n) || 0, every = errs >= 6 ? 10 : errs >= 2 ? 5 : 2;
+  // photo de contrôle : toutes les 15 min (et juste après chaque commande) ; quota Imou du mois presque atteint : toutes les heures
+  const errs = (G.garageCamErr && G.garageCamErr.n) || 0, used = imUse().n, every = used > 24000 || errs >= 6 ? 60 : errs >= 2 ? 30 : 15;
   if (!dues.length && now - last < every * 60000 - 5000) return null;
   G.garageDues = (G.garageDues || []).filter((t) => t > now);
   G.garageCam = Object.assign({}, G.garageCam || {}, { tryAt: now });
@@ -2115,7 +2116,13 @@ function md5(str) {
   return rh(a) + rh(b) + rh(c) + rh(d);
 }
 function nonceId() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (ch) => { const r = Math.random() * 16 | 0; return (ch === 'x' ? r : (r & 3 | 8)).toString(16); }); }
+// Imou limite les appels (environ 30 000 par mois, compte gratuit, remis à zéro chaque mois) : on compte tout, par méthode
+function imUse() {
+  const m = localNow().slice(0, 7), U = SD.imUse = SD.imUse && SD.imUse.month === m ? SD.imUse : { month: m, n: 0, by: {} };
+  return U;
+}
 async function imCall(method, params) {
+  const U = imUse(); U.n++; U.by[method] = (U.by[method] || 0) + 1;
   const time = Math.floor(Date.now() / 1000), nonce = nonceId();
   const sign = md5('time:' + time + ',nonce:' + nonce + ',appSecret:' + CFG.im.secret);
   const base = (SD.im && SD.im.domain) || 'https://openapi-fk.easy4ip.com';
@@ -2143,7 +2150,7 @@ async function im(method, params, retry) {
   return r;
 }
 async function imDevices() {
-  if (SD.imDev && SD.imDev.at > Date.now() - 600000) return SD.imDev.list;
+  if (SD.imDev && SD.imDev.at > Date.now() - 3600000) return SD.imDev.list; // 1 h : la liste change rarement (quota Imou)
   const r = await im('listDeviceDetailsByPage', { page: 1, pageSize: 50 });
   if (r.code !== '0') throw fail(502, 'imou', r.msg);
   const list = [];
@@ -2171,7 +2178,7 @@ async function imLive(d) {
 async function imSnap(d) {
   SD.imSnap = SD.imSnap || {};
   const c = SD.imSnap[d.id];
-  if (c && c.at > Date.now() - 120000) return c.url;
+  if (c && c.at > Date.now() - 600000) return c.url; // 10 min (quota Imou)
   const r = await im('setDeviceSnapEnhanced', { deviceId: d.deviceId, channelId: d.channelId });
   const url = r.code === '0' && r.data ? r.data.url : null;
   SD.imSnap[d.id] = { at: Date.now(), url };
@@ -2179,6 +2186,7 @@ async function imSnap(d) {
 }
 async function imou(b) {
   if (!CFG.im) throw fail(503, 'imou_not_configured');
+  if (b.action === 'im.usage') return { ok: true, usage: imUse() }; // appels Imou du mois (quota)
   if (b.action === 'im.cameras') {
     const devs = await imDevices();
     // toutes les caméras en même temps (au lieu d'une par une)

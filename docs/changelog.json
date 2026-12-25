@@ -1,7 +1,17 @@
 {
-  "version": "2.147.1",
-  "date": "2026-12-23",
+  "version": "2.147.2",
+  "date": "2026-12-25",
   "releases": [
+    {
+      "version": "2.147.2",
+      "date": "2026-12-25",
+      "time": "15:25",
+      "title": "Caméras Imou : moins d'appels",
+      "changes": [
+        "Les caméras Imou étaient bloquées : le nombre d'appels gratuits du mois chez Imou était dépassé. L'appli le dit clairement maintenant.",
+        "Le serveur appelle Imou beaucoup moins souvent (photo du garage toutes les 15 min au lieu de 2, sauf juste après une commande) pour ne plus dépasser la limite."
+      ]
+    },
     {
       "version": "2.147.1",
       "date": "2026-12-23",
@@ -4372,5 +4382,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "08:12"
+  "time": "15:25"
 }

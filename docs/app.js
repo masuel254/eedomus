@@ -318,7 +318,7 @@
     if (imLoading || (!force && IM && Date.now() - imAt < 120000)) return;
     imLoading = true;
     api({ action: 'im.cameras', snaps: true }).then(function (j) { IM = j; imAt = Date.now(); saveCams(); })
-      .catch(function () { if (!IM) IM = { error: true, cameras: [] }; })
+      .catch(function (e) { var q = /OP1013|exceed limit/i.test((e && e.detail) || ''); if (!IM || q) IM = { error: true, quota: q, cameras: (IM && IM.cameras) || [] }; })
       .then(function () { imLoading = false; if (!busy()) render(); if (!sheet.hidden && sheet.dataset.view === 'cams' && !sheet.querySelector('video')) renderCams(); });
   }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
@@ -2391,7 +2391,7 @@
       return '<div class="row"><span class="ic">' + icon('cam') + '</span><span><b>' + esc(c.name) + '</b><small class="bad">Hors ligne</small></span><button class="act" data-rec="' + esc(c.id) + '">' + icon('rec') + 'Enregistrements</button></div>';
     }).join('') + '</div>';
     if (!CAMS || !IM) h += '<p class="muted">Chargement des caméras…</p>';
-    if (IM && IM.error) h += '<p class="muted">Caméras Imou indisponibles pour le moment.</p>';
+    if (IM && IM.error) h += '<p class="muted">' + (IM.quota ? 'Caméras Imou en pause : le nombre d’appels gratuits du mois chez Imou est atteint. Elles reviennent le 1er du mois ; les vidéos enregistrées sur la Freebox restent visibles.' : 'Caméras Imou indisponibles pour le moment.') + '</p>';
     // Les clips de Presence sont dans « Enregistrements », comme pour les autres caméras
     return h;
   }
@@ -5158,7 +5158,7 @@
     var cams = allCams();
     h += cams.map(camCardHTML).join('');
     if (!CAMS || !IM) h += '<p class="muted">Chargement des caméras…</p>';
-    if (IM && IM.error) h += '<p class="muted">Caméras Imou indisponibles pour le moment.</p>';
+    if (IM && IM.error) h += '<p class="muted">' + (IM.quota ? 'Caméras Imou en pause : le nombre d’appels gratuits du mois chez Imou est atteint. Elles reviennent le 1er du mois ; les vidéos enregistrées sur la Freebox restent visibles.' : 'Caméras Imou indisponibles pour le moment.') + '</p>';
     h += '<p class="note-q">Direct Imou en HD. Touche « HD » pendant le direct pour passer en SD et économiser le forfait vidéo (2 Go gratuits).</p>';
     if (CAMS && CAMS.cameras) {
       var names = {}; cams.forEach(function (c) { if (c.src === 'netatmo') names[c.id] = c.name; });
