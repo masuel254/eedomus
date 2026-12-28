@@ -1,7 +1,17 @@
 {
-  "version": "2.147.3",
+  "version": "2.148.0",
   "date": "2026-12-28",
   "releases": [
+    {
+      "version": "2.148.0",
+      "date": "2026-12-28",
+      "time": "15:34",
+      "title": "Plannings : heures plus simples",
+      "changes": [
+        "Touche un bloc : son début et sa fin se règlent avec des boutons − et + (par quart d'heure), ou en touchant l'heure.",
+        "« Ajouter un bloc » ouvre un petit formulaire : de quelle heure à quelle heure, et quelle ambiance. Le reste de la journée est ajusté tout seul."
+      ]
+    },
     {
       "version": "2.147.3",
       "date": "2026-12-28",
@@ -4392,5 +4402,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:28"
+  "time": "15:34"
 }

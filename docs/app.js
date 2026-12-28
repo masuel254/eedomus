@@ -3105,6 +3105,35 @@
     return ds.map(function (d) { return DAYS[d].slice(0, 3).toLowerCase(); }).join(', ');
   }
   var PT_PX = 0.6; // hauteur de la frise : 0,6 px par minute
+  // Ligne « Début » ou « Fin » : − heure + (i = numéro du bloc dont on change le début ; -1 : heure fixe 00:00 ou 24:00)
+  function ptStepRow(lbl, i, m) {
+    var v = m === 1440 ? '24:00' : hmOf(m);
+    if (i < 0) return '<div class="pt-hr2"><span>' + lbl + '</span><div class="pt-stp fixed"><b class="mono">' + v + '</b></div></div>';
+    return '<div class="pt-hr2"><span>' + lbl + '</span><div class="pt-stp"><button data-pt-step="' + i + ':-15" aria-label="15 min plus tôt">−</button>' +
+      '<input type="time" step="900" class="slot-time" data-pt-time="' + i + '" value="' + v + '" aria-label="' + lbl + '">' +
+      '<button data-pt-step="' + i + ':15" aria-label="15 min plus tard">+</button></div></div>';
+  }
+  // Ambiance en vigueur à une minute de la journée type
+  function ptZoneAt(sl, m) { var z = sl[0][1]; sl.forEach(function (x) { if (x[0] <= m) z = x[1]; }); return z; }
+  // Place un bloc de a à b (minutes) avec l'ambiance z ; ce qu'il recouvre disparaît, la suite reprend l'ambiance d'avant
+  function ptInsert(sl, a, b, z) {
+    var after = ptZoneAt(sl, b), out = sl.filter(function (x) { return x[0] < a || x[0] >= b; });
+    if (b < 1440 && !out.some(function (x) { return x[0] === b; })) out.push([b, after]);
+    out.push([a, z]); out.sort(function (p, q) { return p[0] - q[0]; });
+    var res = []; out.forEach(function (x) { if (!res.length || res[res.length - 1][1] !== x[1]) res.push(x); });
+    res[0][0] = 0; return res;
+  }
+  function ptAddHTML(t) {
+    var A = PE.T.add, h = '<div class="pt-panel pt-addp"><div class="pt-ph"><b>Nouveau bloc</b><span class="pt-pa"><button class="close" data-pt-addclose aria-label="Annuler">×</button></span></div>';
+    h += '<div class="pt-hrs">' + ['a', 'b'].map(function (k) {
+      var v = A[k] === 1440 ? '24:00' : hmOf(A[k]);
+      return '<div class="pt-hr2"><span>' + (k === 'a' ? 'De' : 'À') + '</span><div class="pt-stp"><button data-pt-astep="' + k + ':-15" aria-label="15 min plus tôt">−</button>' +
+        '<input type="time" step="900" class="slot-time" data-pt-atime="' + k + '" value="' + v + '" aria-label="' + (k === 'a' ? 'Début' : 'Fin') + '"><button data-pt-astep="' + k + ':15" aria-label="15 min plus tard">+</button></div></div>';
+    }).join('') + '</div>';
+    h += '<div class="pt-zs pt-zrow">' + PE.data.zones.slice().sort(function (p, q) { return (q.id === A.z) - (p.id === A.z); }).map(function (z) { return '<button class="pt-chip' + (z.id === A.z ? ' on' : '') + '" data-pt-addz="' + z.id + '"><i style="background:' + zColor(z) + '"></i>' + esc(zName(z)) + ' <span>' + zTemp(z) + '</span></button>'; }).join('') + '</div>';
+    h += '<button class="act primary wide" data-pt-addok>Ajouter ' + hmOf(A.a) + ' → ' + (A.b === 1440 ? '24:00' : hmOf(A.b)) + '</button></div>';
+    return h;
+  }
   function ptHomeHTML() {
     var T = PE.T, h = '';
     h += '<div class="en-card pt-week"><div class="pt-h"><b>Ma semaine</b><small>Touche un jour pour changer sa journée type</small></div><div class="pt-days">' + T.days.map(function (id, d) {
@@ -3147,13 +3176,15 @@
         '<span class="pt-bl"><b>' + esc(zName(z)) + '</b><small>' + hmOf(x[0]) + ' → ' + (to === 1440 ? '24:00' : hmOf(to)) + '</small></span><span class="pt-bt">' + zTemp(z) + '</span></div>';
     });
     h += '<div class="en-card pt-tl"><div class="pt-col" style="height:' + (1440 * PT_PX) + 'px">' + hours + blocks + '</div></div>';
-    h += '<div class="pc-btns"><button class="act" data-pt-add>+ Ajouter un bloc</button>' + (!ndays && T.types.length > 1 ? '<button class="act danger" data-pt-del data-confirm><span>Supprimer cette journée</span></button>' : '') + '</div>';
-    h += '<p class="note-q">Fais glisser la poignée blanche d’un bloc pour changer son heure de début (par quart d’heure). Touche un bloc pour changer son ambiance et ses températures.</p>';
+    if (T.add) h += ptAddHTML(t);
+    h += '<div class="pc-btns">' + (T.add ? '' : '<button class="act primary" data-pt-add>+ Ajouter un bloc</button>') + (!ndays && T.types.length > 1 ? '<button class="act danger" data-pt-del data-confirm><span>Supprimer cette journée</span></button>' : '') + '</div>';
+    h += '<p class="note-q">Touche un bloc pour changer ses heures (boutons − et +), son ambiance ou ses températures. Tu peux aussi glisser la poignée blanche d’un bloc.</p>';
     // panneau du bloc choisi
-    if (T.blk != null && t.sl[T.blk]) {
+    if (!T.add && T.blk != null && t.sl[T.blk]) {
       var x0 = t.sl[T.blk], zb = zoneById(x0[1]) || {}, to0 = T.blk + 1 < t.sl.length ? t.sl[T.blk + 1][0] : 1440;
-      h += '<div class="pt-panel"><div class="pt-ph"><b>' + (T.blk ? '<input type="time" step="900" class="slot-time" data-pt-time="' + T.blk + '" value="' + hmOf(x0[0]) + '" aria-label="Heure de début">' : '<span class="mono">00:00</span>') +
-        ' <span class="muted">→ ' + (to0 === 1440 ? '24:00' : hmOf(to0)) + '</span></b><span class="pt-pa">' + (t.sl.length > 1 ? '<button class="pt-del" data-pt-blkdel aria-label="Supprimer ce bloc">Supprimer</button>' : '') + '<button class="close" data-pt-blkclose aria-label="Fermer">×</button></span></div>';
+      h += '<div class="pt-panel"><div class="pt-ph"><b>' + esc(zName(zb)) + '</b><span class="pt-pa">' + (t.sl.length > 1 ? '<button class="pt-del" data-pt-blkdel aria-label="Supprimer ce bloc">Supprimer</button>' : '') + '<button class="close" data-pt-blkclose aria-label="Fermer">×</button></span></div>';
+      // Début et Fin : boutons − / + par quart d'heure (ou toucher l'heure pour la roue de l'iPhone)
+      h += '<div class="pt-hrs">' + ptStepRow('Début', T.blk ? T.blk : -1, x0[0]) + ptStepRow('Fin', T.blk + 1 < t.sl.length ? T.blk + 1 : -1, to0) + '</div>';
       h += '<div class="pt-zs pt-zrow">' + PE.data.zones.slice().sort(function (a, b) { return (b.id === x0[1]) - (a.id === x0[1]); }).map(function (z) { return '<button class="pt-chip' + (z.id === x0[1] ? ' on' : '') + '" data-pt-setz="' + z.id + '"><i style="background:' + zColor(z) + '"></i>' + esc(zName(z)) + '</button>'; }).join('') + '</div>';
       h += '<button class="act wide pt-tbtn" data-pt-temps>' + (PE.T.temps ? 'Masquer les températures' : 'Températures « ' + esc(zName(zb)) + ' » · ' + zTemp(zb)) + '</button>';
       if (PE.T.temps) h += '<div class="zrooms">' + (zb.rooms || []).map(function (r, ri) {
@@ -5972,8 +6003,8 @@
     // ---- Journées types ----
     if ((b = e.target.closest('[data-pt-cycle]'))) { var cy = +b.dataset.ptCycle, ids = PE.T.types.map(function (t) { return t.id; }); PE.T.days[cy] = ids[(ids.indexOf(PE.T.days[cy]) + 1) % ids.length]; return ptCompile(); }
     if (e.target.closest('[data-pt-open]') && sheet._nfSwiped && Date.now() - sheet._nfSwiped < 400) return; // fin d'un glissement, pas un appui
-    if ((b = e.target.closest('[data-pt-open]'))) { PE.T.open = +b.dataset.ptOpen; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan(); }
-    if (e.target.closest('[data-pt-home]')) { PE.T.open = null; PE.T.blk = null; sheet.scrollTop = 0; return renderPlan(); }
+    if ((b = e.target.closest('[data-pt-open]'))) { PE.T.open = +b.dataset.ptOpen; PE.T.blk = null; PE.T.add = null; sheet.scrollTop = 0; return renderPlan(); }
+    if (e.target.closest('[data-pt-home]')) { PE.T.open = null; PE.T.blk = null; PE.T.add = null; sheet.scrollTop = 0; return renderPlan(); }
     if (e.target.closest('[data-pt-new]')) {
       if (PE.T.types.length >= 7) return toast('7 journées types au maximum', true);
       var src0 = ptType(PE.T.days[0]), nt0 = { id: PE.T.nid++, name: 'Nouvelle journée', col: PT_COL[PE.T.types.length % PT_COL.length], sl: JSON.parse(JSON.stringify(src0.sl)) };
@@ -5996,18 +6027,38 @@
     }
     if ((b = e.target.closest('[data-pt-setz]'))) { var tz = ptType(PE.T.open); if (tz && tz.sl[PE.T.blk]) { tz.sl[PE.T.blk][1] = +b.dataset.ptSetz; return ptCompile(); } return; }
     if (e.target.closest('[data-pt-add]')) {
-      // coupe en deux le bloc choisi (ou le plus long), au quart d'heure
+      // formulaire : de / à / ambiance ; proposé au milieu du bloc choisi (ou du plus long), 2 h, à l'heure pile
       var ta = ptType(PE.T.open); if (!ta) return;
       var bi = PE.T.blk != null ? PE.T.blk : 0, best = -1;
       if (PE.T.blk == null) ta.sl.forEach(function (x, i) { var len = (i + 1 < ta.sl.length ? ta.sl[i + 1][0] : 1440) - x[0]; if (len > best) { best = len; bi = i; } });
-      var a0 = ta.sl[bi][0], a1 = bi + 1 < ta.sl.length ? ta.sl[bi + 1][0] : 1440, mid = Math.round((a0 + a1) / 2 / 15) * 15;
-      if (a1 - a0 < 30) return toast('Ce bloc est trop court pour être coupé', true);
+      var a0 = ta.sl[bi][0], a1 = bi + 1 < ta.sl.length ? ta.sl[bi + 1][0] : 1440, st = Math.min(1380, Math.max(0, Math.round((a0 + a1) / 2 / 60) * 60 - 60));
       var conf = PE.data.zones.filter(function (z) { return z.type === 0; })[0] || PE.data.zones[0];
-      ta.sl.splice(bi + 1, 0, [mid, ta.sl[bi][1] === conf.id ? (PE.data.zones.filter(function (z) { return z.type === 1; })[0] || conf).id : conf.id]);
-      PE.T.blk = bi + 1; return ptCompile();
+      var zz = ta.sl[bi][1] === conf.id ? (PE.data.zones.filter(function (z) { return z.type === 1; })[0] || conf).id : conf.id;
+      PE.T.add = { a: st, b: Math.min(1440, st + 120), z: zz }; PE.T.blk = null; PE.T.temps = false;
+      renderPlan(); setTimeout(function () { var p = sheet.querySelector('.pt-addp'); if (p) p.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, 50); return;
+    }
+    if (e.target.closest('[data-pt-addclose]')) { PE.T.add = null; return renderPlan(); }
+    if ((b = e.target.closest('[data-pt-addz]'))) { PE.T.add.z = +b.dataset.ptAddz; return renderPlan(); }
+    if ((b = e.target.closest('[data-pt-astep]'))) {
+      var ap = b.dataset.ptAstep.split(':'), A = PE.T.add, nv = A[ap[0]] + (+ap[1]);
+      if (ap[0] === 'a') A.a = Math.max(0, Math.min(A.b - 15, nv)); else A.b = Math.min(1440, Math.max(A.a + 15, nv));
+      return renderPlan();
+    }
+    if (e.target.closest('[data-pt-addok]')) {
+      var tn = ptType(PE.T.open), A2 = PE.T.add; if (!tn || !A2) return;
+      tn.sl = ptInsert(tn.sl, A2.a, A2.b, A2.z); PE.T.add = null;
+      tn.sl.forEach(function (x, j) { if (x[0] <= A2.a) PE.T.blk = j; });
+      toast('Bloc ajouté · pense à Enregistrer'); return ptCompile();
+    }
+    if ((b = e.target.closest('[data-pt-step]'))) {
+      // − / + : déplace le début du bloc i d'un quart d'heure, sans dépasser ses voisins
+      var tsx = ptType(PE.T.open), sp = b.dataset.ptStep.split(':'), si = +sp[0]; if (!tsx || !tsx.sl[si] || !si) return;
+      var lo2 = tsx.sl[si - 1][0] + 15, hi2 = (si + 1 < tsx.sl.length ? tsx.sl[si + 1][0] : 1440) - 15, nm = tsx.sl[si][0] + (+sp[1]);
+      if (nm < lo2 || nm > hi2) return toast(nm < lo2 ? 'Le bloc d’avant serait trop court : supprime-le d’abord' : 'Le bloc suivant serait trop court : supprime-le d’abord', true);
+      tsx.sl[si][0] = nm; return ptCompile();
     }
     if (e.target.closest('[data-pt-drag]')) return; // poignée : géré par le glisser
-    if ((b = e.target.closest('[data-pt-blk]'))) { var nb = +b.dataset.ptBlk; PE.T.blk = PE.T.blk === nb ? null : nb; PE.T.temps = false; return renderPlan(); }
+    if ((b = e.target.closest('[data-pt-blk]'))) { var nb = +b.dataset.ptBlk; PE.T.add = null; PE.T.blk = PE.T.blk === nb ? null : nb; PE.T.temps = false; return renderPlan(); }
     if ((b = e.target.closest('[data-pday]'))) { PE.day = +b.dataset.pday; PE.copy = null; return renderPlan(); }
     if ((b = e.target.closest('[data-pe-del]'))) { peTT().splice(+b.dataset.peDel, 1); peSort(); return peChanged(); }
     if (e.target.closest('[data-pe-add]')) {
@@ -6252,6 +6303,16 @@
     peTT()[i].o = o; peSort(); peChanged();
   }
   sheet.addEventListener('focusout', function (e) { var t = e.target; if (t && t.hasAttribute && t.hasAttribute('data-pe-time')) setTimeout(function () { peTimeCommit(t); }, 0); });
+  // Heures du formulaire « Nouveau bloc »
+  sheet.addEventListener('focusout', function (e) {
+    var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-pt-atime') || !PE || !PE.T || !PE.T.add) return;
+    setTimeout(function () {
+      var A = PE.T.add, k = t.dataset.ptAtime, m = /^([0-9][0-9]):([0-9][0-9])$/.exec(t.value || ''); if (!A || !m) return renderPlan();
+      var o = Math.round(((+m[1]) * 60 + (+m[2])) / 15) * 15; if (k === 'b' && o === 0) o = 1440;
+      if (k === 'a') { A.a = Math.min(o, 1425); if (A.b <= A.a) A.b = Math.min(1440, A.a + 60); } else { A.b = o; if (A.b <= A.a) A.a = Math.max(0, A.b - 60); }
+      renderPlan();
+    }, 0);
+  });
   // Heure de début d'un bloc (journées types) : appliquée à la fermeture de la roue
   sheet.addEventListener('focusout', function (e) {
     var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-pt-time') || !PE || !PE.T) return;

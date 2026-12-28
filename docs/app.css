@@ -1010,6 +1010,15 @@ svg.hl-svg { touch-action: pan-y; }
 .pt-hd::after { content: ""; width: 34px; height: 7px; border-radius: 4px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.55); }
 .pt-panel { position: sticky; bottom: 0; background: #181C22; border: 1px solid var(--ln); border-radius: 20px 20px 0 0; padding: 12px 14px calc(14px + var(--bottom)); margin: 12px -4px 0; display: grid; gap: 10px; box-shadow: 0 -10px 30px rgba(0,0,0,.55); max-height: 48vh; overflow-y: auto; z-index: 5; }
 .pt-tbtn { margin: 0; }
+.pt-hrs { display: grid; gap: 8px; }
+.pt-hr2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pt-hr2 > span { font-size: 14px; color: var(--mu); min-width: 44px; }
+.pt-stp { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; flex: 1; max-width: 260px; }
+.pt-stp button { width: 44px; height: 44px; border-radius: 50%; background: var(--s3); font-size: 22px; display: grid; place-items: center; color: var(--tx); }
+.pt-stp .slot-time { text-align: center; font-size: 18px; padding: 9px 6px; width: 100%; }
+.pt-stp.fixed { display: flex; justify-content: center; }
+.pt-stp.fixed b { font-size: 18px; color: var(--mu); padding: 10px; }
+.pt-addp { border-color: rgba(255,255,255,.25); }
 .pt-ph { display: flex; justify-content: space-between; align-items: center; }
 .pt-ph b { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .pt-warn { margin: 0; font-size: 12px; color: #F4B860; }
