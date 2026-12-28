@@ -1,7 +1,17 @@
 {
-  "version": "2.147.2",
-  "date": "2026-12-25",
+  "version": "2.147.3",
+  "date": "2026-12-28",
   "releases": [
+    {
+      "version": "2.147.3",
+      "date": "2026-12-28",
+      "time": "15:28",
+      "title": "Plannings : plus de fausse erreur Netatmo",
+      "changes": [
+        "Quand Netatmo répond mal alors que le planning est bien enregistré, l'appli le vérifie et confirme l'enregistrement au lieu d'afficher « Netatmo ne répond pas ».",
+        "Le serveur attend plus longtemps la réponse de Netatmo pour les plannings."
+      ]
+    },
     {
       "version": "2.147.2",
       "date": "2026-12-25",
@@ -4382,5 +4392,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:25"
+  "time": "15:28"
 }

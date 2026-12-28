@@ -303,7 +303,7 @@ async function nt(method, path, params, retry) {
 async function ntJson(path, obj, retry) {
   const tok = await ntToken(false);
   try {
-    return parse(await helpers.httpRequest({ method: 'POST', url: 'https://api.netatmo.com/api/' + path, json: false, timeout: 20000,
+    return parse(await helpers.httpRequest({ method: 'POST', url: 'https://api.netatmo.com/api/' + path, json: false, timeout: 40000,
       headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(obj) }));
   } catch (e) {
     const st = e.httpCode || (e.response && e.response.status) || (e.cause && e.cause.status);
@@ -340,6 +340,12 @@ function ntCheckSchedule(H, s) {
   }
   if (s.timetable[0].o !== 0) return 'le planning doit commencer lundi à 00:00';
   return null;
+}
+// Empreinte d'un planning (plages, températures des ambiances, Absent et Hors-gel) pour vérifier qu'il est bien enregistré
+function ntPlanSig(s) {
+  const tt = (s.timetable || []).map((t) => t.z + '@' + t.o).sort().join(',');
+  const zs = (s.zones || []).map((z) => z.id + ':' + (z.rooms || []).map((r) => r.id + '=' + Number(r.t)).sort().join('/')).sort().join(',');
+  return tt + '|' + zs + '|' + Number(s.hg != null ? s.hg : 7) + '|' + Number(s.away != null ? s.away : 12);
 }
 function ntScheduleBody(H, s) {
   return {
@@ -3304,9 +3310,22 @@ async function netatmo(b) {
     const err = ntCheckSchedule(H, b.schedule);
     if (err) throw fail(400, 'invalid', err);
     const body = ntScheduleBody(H, b.schedule); body.schedule_id = cur.id;
-    let r; try { r = await ntJson('synchomeschedule', body); } catch (e) { SD.ntSyncErr = { at: Date.now(), msg: String(e && e.message || e).slice(0, 300), n: (body.zones || []).length, t: (body.timetable || []).length }; throw e; }
-    if (r && r.status && r.status !== 'ok') { SD.ntSyncErr = { at: Date.now(), msg: JSON.stringify(r).slice(0, 300) }; throw fail(502, 'netatmo', JSON.stringify(r)); }
+    // Netatmo enregistre souvent le planning mais répond lentement ou par une erreur : dans ce cas on relit le planning
+    // chez Netatmo, et s'il est bien celui envoyé, c'est réussi (avant : « Netatmo ne répond pas » alors que c'était enregistré)
+    let r = null, bad = null;
+    try { r = await ntJson('synchomeschedule', body); if (r && r.status && r.status !== 'ok') bad = JSON.stringify(r).slice(0, 300); } catch (e) { bad = String(e && e.message || e).slice(0, 300); }
     SD.ntHomes = null; SD.ntHeat = null;
+    if (bad) {
+      const want = ntPlanSig(b.schedule);
+      let same = false;
+      for (let i = 0; i < 3 && !same; i++) {
+        await new Promise((ok) => setTimeout(ok, i ? 4000 : 2000));
+        try { SD.ntHomes = null; const H2 = await ntHomes(); const now = H2.heat.schedules.find((x) => String(x.id) === String(cur.id)); same = !!now && ntPlanSig(now) === want; } catch (e) {}
+      }
+      SD.ntSyncErr = { at: Date.now(), msg: bad, saved: same, n: (body.zones || []).length, t: (body.timetable || []).length };
+      if (!same) throw fail(502, 'netatmo', bad);
+      return { ok: true, id: cur.id, verified: true };
+    }
     return { ok: true, id: cur.id };
   }
   // Créer un nouveau planning (à partir d'une copie préparée par l'appli)

@@ -729,7 +729,7 @@
     var sp = curPlan(); if (!sp || !MT) return;
     var body = { action: 'nt.syncschedule', id: sp.id, schedule: { name: sp.name, hg: MT.hg, away: MT.away, zones: sp.zones, timetable: sp.timetable } };
     toast('Enregistrement chez Netatmo…');
-    api(body).then(function () { sp.hg = MT.hg; sp.away = MT.away; MT = null; toast('Absent ' + fmt(sp.away, 1) + '° · Hors-gel ' + fmt(sp.hg, 1) + '°'); render(); loadPlans(true); })
+    syncPlan(body).then(function () { sp.hg = MT.hg; sp.away = MT.away; MT = null; toast('Absent ' + fmt(sp.away, 1) + '° · Hors-gel ' + fmt(sp.hg, 1) + '°'); render(); loadPlans(true); })
       .catch(function () { toast('Netatmo ne répond pas, réessaie', true); });
   }
   function schedHTML() {
@@ -3214,12 +3214,29 @@
     sheet.scrollTop = keep;
   }
   function peChanged() { PE.dirty = true; renderPlan(); }
+  // Netatmo enregistre parfois le planning tout en répondant mal : avant d'annoncer un échec, on relit le planning chez Netatmo
+  function planSig(p) {
+    var tt = (p.timetable || []).map(function (t) { return t.z + '@' + t.o; }).sort().join(',');
+    var zs = (p.zones || []).map(function (z) { return z.id + ':' + (z.rooms || []).map(function (r) { return r.id + '=' + Number(r.t); }).sort().join('/'); }).sort().join(',');
+    return tt + '|' + zs + '|' + Number(p.hg != null ? p.hg : 7) + '|' + Number(p.away != null ? p.away : 12);
+  }
+  function syncPlan(body) {
+    return api(body).catch(function (e) {
+      if (e.message === 'invalid') throw e;
+      toast('Vérification chez Netatmo…');
+      return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return api({ action: 'nt.schedules', fresh: true }); }).then(function (j) {
+        var now = (j.schedules || []).filter(function (x) { return String(x.id) === String(body.id); })[0];
+        if (now && planSig(now) === planSig(body.schedule)) return { ok: true, verified: true };
+        throw e;
+      }, function () { throw e; });
+    });
+  }
   function savePlan() {
     var nameEl = document.getElementById('pe-name'); if (nameEl) PE.data.name = nameEl.value.trim() || PE.data.name;
     peSort();
     var body = { action: 'nt.syncschedule', id: PE.src, schedule: { name: PE.data.name, hg: PE.data.hg, away: PE.data.away, zones: PE.data.zones, timetable: PE.data.timetable } };
     toast('Enregistrement chez Netatmo…');
-    api(body).then(function () {
+    syncPlan(body).then(function () {
       PE.dirty = false; toast('Planning « ' + PE.data.name + ' » enregistré'); renderPlan();
       loadPlans(true); setTimeout(refreshHeating, 1500);
     }).catch(function (e) { toast(e.message === 'invalid' ? 'Planning refusé : vérifie les horaires' : 'Netatmo ne répond pas, réessaie', true); });
