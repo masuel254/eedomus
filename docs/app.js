@@ -1048,7 +1048,7 @@
       return { cls: bad ? 'bad' : on ? 'ok' : 'mu', ic: 'shield', txt: 'Alarme ' + e.text.toLowerCase() };
     }
     var open = /ouvert|ouverture/i.test(e.text), isGar = /garage/i.test(e.name);
-    return { cls: open ? 'warnc' : 'mu', ic: isGar ? 'garage' : /portail/i.test(e.name) ? 'gate' : 'door', txt: isGar ? 'Garage : commande ' + e.text.toLowerCase() : e.name + ' ' + e.text.toLowerCase() };
+    return { cls: open ? 'warnc' : 'mu', ic: isGar ? 'garage' : /portail/i.test(e.name) ? 'gate' : 'door', txt: isGar ? 'Garage : commande ' + e.text.toLowerCase() + (e.who ? ' · ' + e.who : '') : e.name + ' ' + e.text.toLowerCase() };
   }
   // ---------- Localisation (OwnTracks) : chaque iPhone envoie sa position au serveur de la maison, seulement la dernière est gardée ----------
   var LOC = null, locAsk = 0;

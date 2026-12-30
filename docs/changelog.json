@@ -1,7 +1,17 @@
 {
-  "version": "2.148.1",
+  "version": "2.149.0",
   "date": "2026-12-30",
   "releases": [
+    {
+      "version": "2.149.0",
+      "date": "2026-12-30",
+      "time": "22:28",
+      "title": "Garage : qui l'a actionné",
+      "changes": [
+        "Quand le garage est commandé depuis l'appli, toute la famille reçoit « Garage actionné par … », et le journal des portes affiche le prénom.",
+        "Une commande venue d'un autre outil (raccourci, appli eedomus) est aussi signalée : « Garage actionné hors de l'appli »."
+      ]
+    },
     {
       "version": "2.148.1",
       "date": "2026-12-30",
@@ -4411,5 +4421,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:26"
+  "time": "22:28"
 }

@@ -1681,13 +1681,27 @@ async function homeWatch() {
   const H = SD.homeW = SD.homeW || {};
   // portes à capteur (entrée, cellier) : sans le portail (commande) ni le garage (il a sa propre alerte)
   const doors = (CFG.logs.doors || []).filter((d) => d.name !== 'Portail' && String(d.id) !== String(CFG.logs.garage));
-  const ids = [BELL_P, FAM_P, PHASE_P, AMODE_P, String(CFG.logs.alarm[0].id)].concat(doors.map((d) => String(d.id)));
+  const ids = [BELL_P, FAM_P, PHASE_P, AMODE_P, String(CFG.logs.alarm[0].id), String(CFG.logs.garage)].concat(doors.map((d) => String(d.id)));
   const r = await eedomus('get', 'action=periph.caract&periph_id=' + ids.join(','));
   if (r.success !== 1) return;
   const by = {}; [].concat(r.body).forEach((b) => { by[String(b.periph_id)] = b; });
   const fam = by[FAM_P], bell = by[BELL_P], al = by[String(CFG.logs.alarm[0].id)];
   const away = fam && String(fam.last_value) === '0';
   const hm = (s) => String(s || '').slice(11, 16).replace(':', 'h');
+  // garage commandé en dehors de l'appli Maison (raccourci, appli eedomus…) : on le signale aussi
+  const gar = by[String(CFG.logs.garage)];
+  if (gar) {
+    const chg = String(gar.last_value_change || ''), v = String(gar.last_value);
+    // décision 45 s plus tard : le temps que la commande de l'appli (autre exécution) ait noté qui l'a envoyée
+    if (H.garChg && chg > H.garChg && (v === '1' || v === '2')) H.garPend = { seen: Date.now(), chg, v };
+    H.garChg = chg;
+    const P = H.garPend;
+    if (P && Date.now() - P.seen > 45000) {
+      H.garPend = null;
+      const t = parisEpoch(P.chg) * 1000, W = $getWorkflowStaticData('global').garageWho || [];
+      if (!W.some((x) => Math.abs(x.at - t) < 30000)) await pushNotify({ tag: 'garage', title: '🚗 Garage actionné hors de l’appli', body: 'Commande « ' + (P.v === '1' ? 'ouverture' : 'fermeture') + ' » à ' + hm(P.chg) + ', venue d’un autre outil (raccourci, appli eedomus…) : la porte bouge.' });
+    }
+  }
   // sonnette : chaque appui change la valeur (puis retour à « Stop » 3 s après)
   if (bell) {
     const chg = String(bell.last_value_change || ''), v = String(bell.last_value);
@@ -3889,7 +3903,13 @@ try {
     // commandes de l'alarme envoyées par Maison : pour dire « depuis l'appli Maison » dans l'historique
     if (CFG.alarmW && id === String(CFG.alarmW.status)) SD.cmdLog = (SD.cmdLog || []).concat([{ at: localNow().slice(0, 19).replace('T', ' '), v: value }]).slice(-20);
     // Porte de garage : on retient l'état d'après la commande envoyée depuis l'appli
-    if (id === String(CFG.logs.garage) && (value === '1' || value === '2')) { garageSet('unknown', 'commande'); garageCheckSoon(); }
+    if (id === String(CFG.logs.garage) && (value === '1' || value === '2')) {
+      garageSet('unknown', 'commande'); garageCheckSoon();
+      // qui a commandé le garage (chaque téléphone a son jeton) : gardé 30 jours et annoncé à toute la famille
+      const G = $getWorkflowStaticData('global'), k = 'p' + CFG.tokens.indexOf(body.token), who = (CFG.names || {})[k] || 'quelqu’un';
+      G.garageWho = (G.garageWho || []).filter((x) => x.at > Date.now() - 30 * 86400000).concat([{ at: Date.now(), d: localNow(), who }]).slice(-100);
+      await pushNotify({ tag: 'garage', title: '🚗 Garage actionné par ' + who, body: 'Commande envoyée depuis l’appli Maison à ' + localNow().slice(11, 16).replace(':', 'h') + ' : la porte bouge (ouverture ou fermeture).' });
+    }
     return reply(200, { ok: true, id, value });
   }
 
@@ -3931,7 +3951,16 @@ try {
       SD.logsFail = SD.logsFail || {}; SD.logsFail[kind] = failed;
     }
     const out = { ok: true, kind, events, partial: !!(SD.logsFail && SD.logsFail[kind]) };
-    if (kind === 'doors') out.garage = garageState(events);
+    if (kind === 'doors') {
+      out.garage = garageState(events);
+      // commandes du garage : qui l'a actionné (appli Maison), sinon « hors appli » (raccourci, autre outil eedomus)
+      const W = ($getWorkflowStaticData('global').garageWho || []), gid = String(CFG.logs.garage), since = W.length ? W[0].d : null;
+      out.events = events.map((e) => {
+        if (String(e.id) !== gid || !/ouverture|fermeture/i.test(e.text)) return e;
+        const t = parisEpoch(e.date) * 1000, m = W.find((x) => Math.abs(x.at - t) < 20000);
+        return Object.assign({}, e, { who: m ? m.who : since && e.date >= since ? 'hors appli' : null });
+      });
+    }
     return reply(200, out);
   }
   // Correction manuelle de l'état de la porte de garage (après vérification sur la caméra)
