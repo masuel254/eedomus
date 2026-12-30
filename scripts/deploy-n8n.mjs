@@ -1773,9 +1773,12 @@ async function exoLinkWatch() {
   const d = await iqState(false), x = d && d.exo;
   if (!x) return;
   const hm = (t) => { const q = localNow(); return q.slice(11, 13) + 'h' + q.slice(14, 16); };
-  if (x.raw === false && x.offSince && Date.now() - x.offSince >= 3600000 && !E.alerted) {
+  // hivernage (octobre à avril) : la pompe, qui alimente l'électrolyseur, s'arrête par moments → il passe « hors ligne »
+  // à chaque arrêt sans que ce soit un problème. On ne prévient alors qu'au-delà de 26 h sans réponse (au lieu d'1 h).
+  const lim = (await poolOffSeason()) ? 26 * 3600000 : 3600000;
+  if (x.raw === false && x.offSince && Date.now() - x.offSince >= lim && !E.alerted) {
     E.alerted = true;
-    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis plus d’une heure (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
+    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis ' + (lim > 3600000 ? 'plus d’une journée' : 'plus d’une heure') + ' (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
   } else if (x.raw === true && E.alerted) {
     E.alerted = false;
     await pushNotify({ tag: 'poolexo', title: 'Électrolyseur de nouveau en ligne', body: 'Il répond de nouveau (' + hm() + ').' });

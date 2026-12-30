@@ -1,7 +1,16 @@
 {
-  "version": "2.148.0",
-  "date": "2026-12-28",
+  "version": "2.148.1",
+  "date": "2026-12-30",
   "releases": [
+    {
+      "version": "2.148.1",
+      "date": "2026-12-30",
+      "time": "22:26",
+      "title": "Électrolyseur : moins d'alertes en hivernage",
+      "changes": [
+        "En hivernage, l'électrolyseur s'éteint avec la pompe : l'alerte « hors ligne » n'est plus envoyée qu'après plus d'une journée sans réponse (au lieu d'une heure)."
+      ]
+    },
     {
       "version": "2.148.0",
       "date": "2026-12-28",
@@ -4402,5 +4411,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:34"
+  "time": "22:26"
 }
