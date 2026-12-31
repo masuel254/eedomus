@@ -1,7 +1,17 @@
 {
-  "version": "2.149.0",
-  "date": "2026-12-30",
+  "version": "2.150.0",
+  "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.150.0",
+      "date": "2026-12-31",
+      "time": "15:17",
+      "title": "Voiture : coût des recharges",
+      "changes": [
+        "Énergie : nouvelle ligne « Voiture (recharge) ». Les recharges sur prise sont repérées toutes seules dans le compteur Linky (le lendemain) et chiffrées.",
+        "Touche la ligne : coût du mois, km faits en électrique et économie par rapport à l'essence."
+      ]
+    },
     {
       "version": "2.149.0",
       "date": "2026-12-30",
@@ -4421,5 +4431,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:28"
+  "time": "15:17"
 }
