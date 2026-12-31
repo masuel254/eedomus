@@ -560,7 +560,8 @@ async function linkySync(force) {
 // Notification à 30 jours ou 1 000 km de l'échéance, puis à l'échéance.
 async function carService(odo) {
   const CAR = SD.carCfg = SD.carCfg || {}; if (!isFinite(odo) || odo <= 0) return;
-  if (CAR.svcOdo == null) { CAR.svcOdo = odo; CAR.svcDate = CAR.svcDate || CAR.since || localNow().slice(0, 10).replace(/-/g, ''); }
+  // voiture neuve livrée à 0 km : premier entretien à 15 000 km (ensuite : compteur du dernier entretien + 15 000)
+  if (CAR.svcOdo == null || (!CAR.svcDoneAt && CAR.svcOdo !== 0)) { CAR.svcOdo = 0; CAR.svcDate = CAR.svcDate || CAR.since || localNow().slice(0, 10).replace(/-/g, ''); }
   const due = carDue(odo); if (!due) return;
   const stage = due.km <= 0 || due.days <= 0 ? 2 : due.km <= 1000 || due.days <= 30 ? 1 : 0;
   if (stage > (CAR.svcSent || 0)) {
@@ -571,6 +572,7 @@ async function carService(odo) {
 }
 function carDue(odo) {
   const CAR = SD.carCfg || {}; if (CAR.svcOdo == null || !CAR.svcDate) return null;
+  if (!CAR.svcDoneAt && CAR.svcOdo !== 0) { CAR.svcOdo = 0; CAR.svcSent = 0; } // voiture livrée à 0 km
   const d0 = CAR.svcDate, dueDate = (Number(d0.slice(0, 4)) + 1) + d0.slice(4), dueKm = CAR.svcOdo + 15000;
   const days = Math.round((parisEpoch(dueDate.slice(0, 4) + '-' + dueDate.slice(4, 6) + '-' + dueDate.slice(6, 8) + ' 12:00:00') * 1000 - Date.now()) / 86400000);
   return { dueDate, dueKm, days, km: isFinite(odo) ? dueKm - odo : null };
@@ -3876,7 +3878,7 @@ try {
     Object.keys(lim).forEach((k) => { const v = Number(body[k]); if (body[k] != null && isFinite(v) && v >= lim[k][0] && v <= lim[k][1]) CAR[k] = Math.round(v * 1000) / 1000; });
     if (/^[0-9]{8}$/.test(String(body.since || ''))) CAR.since = String(body.since); // jour d'arrivée de la voiture
     // « Entretien fait » : nouvelle échéance à partir d'aujourd'hui et du compteur actuel
-    if (body.svcDone) { const o = SD.bydLive && SD.bydLive.rt ? Number(SD.bydLive.rt.odo) : NaN; CAR.svcDate = localNow().slice(0, 10).replace(/-/g, ''); if (isFinite(o) && o > 0) CAR.svcOdo = o; CAR.svcSent = 0; }
+    if (body.svcDone) { const o = SD.bydLive && SD.bydLive.rt ? Number(SD.bydLive.rt.odo) : NaN; CAR.svcDate = localNow().slice(0, 10).replace(/-/g, ''); if (isFinite(o) && o > 0) CAR.svcOdo = o; CAR.svcSent = 0; CAR.svcDoneAt = Date.now(); }
     // « pas la voiture » : la recharge repérée est écartée (ou de nouveau comptée)
     if (typeof body.skip === 'string' && /^[0-9]{8}[|][0-9]{2}h[0-9]{2}$/.test(body.skip)) { const L = CAR.skip = CAR.skip || []; const i = L.indexOf(body.skip); if (i >= 0) L.splice(i, 1); else L.push(body.skip); CAR.skip = L.slice(-100); }
     SD.carCache = null; return reply(200, { ok: true, car: carState() });

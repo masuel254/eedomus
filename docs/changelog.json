@@ -1,7 +1,17 @@
 {
-  "version": "2.153.0",
+  "version": "2.153.1",
   "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.153.1",
+      "date": "2026-12-31",
+      "time": "19:03",
+      "title": "Voiture : entretien à 15 000 km",
+      "changes": [
+        "Premier entretien à 15 000 km au compteur (voiture livrée à 0 km) ou le 31/12/2027, le premier atteint.",
+        "L'écran affiche « Encore X km ou jusqu'au … », puis le compte repart de 15 000 km ou 1 an après chaque entretien."
+      ]
+    },
     {
       "version": "2.153.0",
       "date": "2026-12-31",
@@ -4496,5 +4506,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:43"
+  "time": "19:03"
 }
