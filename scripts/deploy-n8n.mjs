@@ -550,6 +550,75 @@ async function linkySync(force) {
   ((raw && raw.interval_reading) || []).forEach((p) => pts.push([p.date, Number(p.value), 'Wh']));
   pts.forEach((p) => { if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(p[0]) && isFinite(p[1])) L.days[p[0].slice(0, 10).replace(/-/g, '')] = Math.round(p[1] / (p[2] === 'kWh' ? 1 : 1000) * 1000) / 1000; });
   const ks = Object.keys(L.days).sort(); L.last = ks.length ? ks[ks.length - 1].replace(/^(....)(..)(..)$/, '$3/$2/$1') : null; L.err = null;
+  try { await linkyCurve(false); } catch (e) {}
+}
+// ---- Courbe de charge du Linky (puissance moyenne de chaque demi-heure) : sert à repérer les recharges de la voiture ----
+// Un appel au plus par jour (dans les 3 permis par Conso API), juste après la lecture quotidienne ; 7 jours au plus par appel.
+async function linkyCurve(force) {
+  const L = SD.linky; if (!L || !L.tok || !L.prm) return;
+  L.curve = L.curve || {};
+  const P = parisParts(), today = P.year + '-' + P.month + '-' + P.day;
+  if (!force && L.curveDay === today) return;
+  L.calls = (L.calls || []).filter((t) => t > Date.now() - 86400000);
+  if (L.calls.length >= 3) { L.curveErr = 'trop d’appels aujourd’hui'; return; }
+  L.calls.push(Date.now()); L.curveDay = today;
+  const ks = Object.keys(L.curve).sort(), last = ks[ks.length - 1];
+  const d7 = new Date(Date.UTC(+P.year, +P.month - 1, +P.day) - 7 * 86400000).toISOString().slice(0, 10);
+  let from = last ? new Date(Date.UTC(+last.slice(0, 4), +last.slice(4, 6) - 1, +last.slice(6, 8)) ).toISOString().slice(0, 10) : d7;
+  if (from < d7) from = d7;
+  let raw;
+  try {
+    raw = await helpers.httpRequest({ method: 'GET', url: 'https://conso.boris.sh/api/courbe_de_charge_consommation?pointId=' + L.prm + '&dateDebut=' + from + '&dateFin=' + today,
+      headers: { Authorization: 'Bearer ' + L.tok, 'User-Agent': 'maison-eedomus (appli domotique privee)' }, json: true, timeout: 30000 });
+  } catch (e) { L.curveErr = String(e.httpCode || (e.response && e.response.status) || e.message || e).slice(0, 160); return; }
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { raw = {}; } }
+  const pts = [];
+  ((raw && raw.grandeur) || []).forEach((g) => (g.points || []).forEach((q) => pts.push([q.d, Number(q.v), g.unite])));
+  ((raw && raw.interval_reading) || []).forEach((q) => pts.push([q.date, Number(q.value), 'W']));
+  let n = 0;
+  pts.forEach((q) => {
+    const m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})[ T]([0-9]{2}):([0-9]{2})/.exec(String(q[0] || '')); if (!m || !isFinite(q[1])) return;
+    // la date est la FIN de la demi-heure : 00:00 = dernière demi-heure de la veille
+    let day = m[1] + m[2] + m[3], slot = (+m[4] * 60 + +m[5]) / 30 - 1;
+    if (slot < 0) { day = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) - 86400000).toISOString().slice(0, 10).replace(/-/g, ''); slot = 47; }
+    if (slot !== Math.floor(slot)) return;
+    const w = /kW/.test(q[2] || '') ? q[1] * 1000 : q[1];
+    (L.curve[day] = L.curve[day] || new Array(48).fill(null))[slot] = Math.round(w); n++;
+  });
+  Object.keys(L.curve).sort().slice(0, -90).forEach((k) => delete L.curve[k]); // 90 jours gardés
+  L.curveErr = n ? null : 'aucune donnée (courbe de charge pas encore activée chez Enedis ?) ' + JSON.stringify(raw).slice(0, 120);
+  L.curveAt = Date.now(); SD.carCache = null;
+}
+// Recharges de la voiture repérées dans la courbe : au moins 2 h de suite avec ~1,6 kW de plus que le fond de la journée
+// (chargeur BYD 8 A sur prise : 1,6 à 1,8 kW). Le reste de la maison (fond) = 25 % des demi-heures les plus basses du jour.
+function carState() {
+  if (SD.carCache && SD.carCache.at > Date.now() - 600000) return SD.carCache.v;
+  const L = SD.linky || {}, curve = L.curve || {}, CAR = SD.carCfg = Object.assign({ since: '20261220', cap: 1850, min: 1100, kwh100: 19.6, eff: 0.88, l100: 5.5, fuel: 1.75 }, SD.carCfg || {});
+  const days = {}, sessions = [];
+  const ks = Object.keys(curve).filter((d) => d >= CAR.since).sort();
+  const flat = [];
+  ks.forEach((d) => {
+    const v = curve[d], ok = v.filter((x) => x != null).sort((a, b) => a - b);
+    const base = ok.length ? ok[Math.floor(ok.length * 0.25)] : 0;
+    v.forEach((w, i) => flat.push({ d, i, x: w == null ? null : w - base }));
+  });
+  let run = [];
+  const close = () => {
+    if (run.length >= 4) {
+      let wh = 0; run.forEach((r) => { const e = Math.min(CAR.cap, r.x) * 0.5; wh += e; days[r.d] = (days[r.d] || 0) + e / 1000; });
+      const a = run[0], b = run[run.length - 1], hm = (i) => String(Math.floor(i / 2)).padStart(2, '0') + 'h' + (i % 2 ? '30' : '00');
+      const key = a.d + '|' + hm(a.i), skip = (CAR.skip || []).indexOf(key) >= 0;
+      if (skip) run.forEach((r) => { days[r.d] -= Math.min(CAR.cap, r.x) * 0.5 / 1000; });
+      sessions.push({ d: a.d, from: hm(a.i), to: hm(b.i + 1 > 47 ? 0 : b.i + 1), endDay: b.d, kwh: Math.round(wh / 100) / 10, h: run.length / 2, skip });
+    }
+    run = [];
+  };
+  flat.forEach((f) => { if (f.x != null && f.x >= CAR.min) run.push(f); else close(); });
+  close();
+  Object.keys(days).forEach((k) => { days[k] = Math.max(0, Math.round(days[k] * 100) / 100); });
+  const v = { days, sessions: sessions.slice(-60), cfg: CAR, curveDays: ks.length, curveLast: ks[ks.length - 1] || null, curveErr: L.curveErr || null };
+  SD.carCache = { at: Date.now(), v };
+  return v;
 }
 // ---- Gaz (GRDF) : consommation de chaque jour, lue chaque jour sur l'espace client GRDF avec le compte du propriétaire ----
 // Identifiant et mot de passe saisis dans l'appli (Réglages), gardés ici seulement (jamais renvoyés à l'appli, jamais dans le dépôt).
@@ -2452,7 +2521,7 @@ async function relayProbe() {
   } catch (e) { return false; }
 }
 // ---------------- Copie de sécurité des données (gardée sur la Freebox) ----------------
-const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
+const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'carCfg', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
   'push', 'locHist', 'presence', 'intrLog', 'flowLog', 'camMute', 'garageCalib', 'garageDues', 'guest', 'poolSeason'];
 const BAK_SECRET = ['pass', 'password', 'tok', 'token', 'rt', 'idt', 'of', 'secret', 'user', 'email', 'refresh', 'access'];
 function bakClean(v, depth) {
@@ -3740,6 +3809,16 @@ try {
       return reply(200, { ok: false, configured: true, error: 'linky', detail: SD.linky.err });
     }
   }
+  // ---- Voiture électrique (recharge sur prise, repérée dans la courbe du Linky) ----
+  if (body.action === 'car.cfg') {
+    const CAR = SD.carCfg = SD.carCfg || {}, lim = { kwh100: [8, 40], eff: [0.6, 1], l100: [2, 15], fuel: [0.8, 3.5], min: [500, 3000], cap: [1000, 7500] };
+    Object.keys(lim).forEach((k) => { const v = Number(body[k]); if (body[k] != null && isFinite(v) && v >= lim[k][0] && v <= lim[k][1]) CAR[k] = Math.round(v * 1000) / 1000; });
+    // « pas la voiture » : la recharge repérée est écartée (ou de nouveau comptée)
+    if (typeof body.skip === 'string' && /^[0-9]{8}[|][0-9]{2}h[0-9]{2}$/.test(body.skip)) { const L = CAR.skip = CAR.skip || []; const i = L.indexOf(body.skip); if (i >= 0) L.splice(i, 1); else L.push(body.skip); CAR.skip = L.slice(-100); }
+    SD.carCache = null; return reply(200, { ok: true, car: carState() });
+  }
+  if (body.action === 'car.curve') return reply(200, { ok: true, curve: (SD.linky && SD.linky.curve) || {} }); // courbe brute (graphique, contrôle)
+  if (body.action === 'car.fetch') { if (SD.linky) SD.linky.curveDay = null; await linkyCurve(true); SD.carCache = null; return reply(200, { ok: true, car: carState(), calls: ((SD.linky || {}).calls || []).length }); }
   // ---- Coût de l'énergie ----
   if (body.action === 'cost' || body.action === 'cost.cfg' || body.action === 'cost.meter') {
     const C = costCfg();
@@ -3793,7 +3872,8 @@ try {
     const calib = costCalibrate();
     const elec = {};
     if (CFG.tu) Object.keys(CFG.tu.devices).forEach((k) => { const s = enSeries(k); const o = {}; s.days.forEach((x) => { o[x.k] = x.kwh; }); elec[k] = { days: o, since: s.since }; });
-    return reply(200, { ok: true, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], gasAt: SD.gasAt || null, linkySyncAt: (SD.linky && SD.linky.syncAt) || null, linkyLast: (SD.linky && SD.linky.last) || null, grdfAuto: !!(SD.grdf && SD.grdf.user), grdfLast: (SD.grdf && SD.grdf.lastDay) || null, grdfErr: (SD.grdf && SD.grdf.err) || null, grdfSyncAt: (SD.grdf && SD.grdf.syncAt) || null, elecContract: C.elecContract || null, prev: C.prev || null },
+    let car = null; try { car = carState(); } catch (e) {}
+    return reply(200, { ok: true, car, cfg: { gasPrice: C.gasPrice, kw: C.kw, kwSrc: C.kwSrc, elecPrice: C.elecPrice, waterPrice: C.waterPrice, budget: C.budget, meters: C.meters, appl: C.appl || {}, gasFixed: C.gasFixed || 0, ecsKwh: C.ecsKwh || null, gasBills: C.gasBills || [], billsAt: C.billsAt || null, elecFixed: C.elecFixed || 0, elecDays: elecAll, elecAt: C.elecAt || null, gasReal: SD.gasReal || {}, gasMonths: SD.gasMonths || {}, gasPer: SD.gasPer || [], gasAt: SD.gasAt || null, linkySyncAt: (SD.linky && SD.linky.syncAt) || null, linkyLast: (SD.linky && SD.linky.last) || null, grdfAuto: !!(SD.grdf && SD.grdf.user), grdfLast: (SD.grdf && SD.grdf.lastDay) || null, grdfErr: (SD.grdf && SD.grdf.err) || null, grdfSyncAt: (SD.grdf && SD.grdf.syncAt) || null, elecContract: C.elecContract || null, prev: C.prev || null },
       water: CFG.qd ? { days: SD.water ? SD.water.d : {}, err: waterErr } : null, calib, gas: { days: SD.gas ? SD.gas.d : {}, err: gasErr }, elec });
   }
   // ---- Notifications ----

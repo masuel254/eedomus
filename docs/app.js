@@ -2929,6 +2929,7 @@
     else if (view === 'cost') renderCost();
     else if (view === 'water') renderWater();
     else if (view === 'costappl') renderCostAppl();
+    else if (view === 'car') renderCar();
     else if (view === 'timers') renderTimers();
     else if (view === 'agenda') { loadAgenda(true); renderAgenda(); }
     else if (view === 'eedr') { edrLoad(false); renderEedr(); }
@@ -4549,6 +4550,7 @@
     { k: 'pac', name: 'Pompe à chaleur piscine', icon: 'thermo', color: '#FFC24B' },
     { k: 'elec', name: 'Électrolyseur + pompe', icon: 'bolt', color: '#5BA8FF' },
     { k: 'sauna', name: 'Sauna', icon: 'towel', color: '#B48CFF' },
+    { k: 'car', name: 'Voiture (recharge)', icon: 'car', color: '#2DD4BF', car: true },
     { k: 'other', name: 'Reste de la maison (électricité)', icon: 'home', color: '#4CD38A' },
     { k: 'gasx', name: 'Eau chaude + cuisine (gaz, estimés)', icon: 'flame', color: '#FFB38F', gas: true },
     { k: 'gasfix', name: 'Abonnement gaz + taxes fixes', icon: 'cal', color: '#C9A38F', gas: true },
@@ -4622,7 +4624,9 @@
     return D._gsAll;
   }
   function linkyOf(D, d) { var L = D.cfg.elecDays; return L && L[d] ? L[d] : null; }
-  function measDay(D, d) { var s = 0; ['pac', 'elec', 'sauna'].forEach(function (k) { if (!D.elec[k]) return; var e = D.elec[k].days[d]; if (e == null) e = costAvgOf(D, k); s += e || 0; }); return s; }
+  function measDay(D, d) { var s = carDay(D, d) || 0; ['pac', 'elec', 'sauna'].forEach(function (k) { if (!D.elec[k]) return; var e = D.elec[k].days[d]; if (e == null) e = costAvgOf(D, k); s += e || 0; }); return s; }
+  // recharges de la voiture repérées dans la courbe du Linky (null : jour pas encore connu)
+  function carDay(D, d) { var C = D.car; if (!C || !C.curveLast || d > C.curveLast || d < C.cfg.since) return null; return C.days[d] || 0; }
   function applElecDay(D, d) { var o = 0; APPL.forEach(function (it) { if (!it.gas) o += applDay(D, it, d); }); return o; }
   // rapport « reste de la maison mesuré par le Linky » / « estimation des appareils », sur les jours connus
   function elecCal(D) {
@@ -4648,6 +4652,7 @@
       }
       out.kwh = applElecDay(D, COST_CUR) * elecCal(D) * dayFrac(COST_CUR); out.eur = out.kwh * c.elecPrice; out.any = true; out.est = true; return out;
     }
+    if (k === 'car') { var ck = carDay(D, COST_CUR); if (ck != null) { out.kwh = ck; out.eur = ck * c.elecPrice; out.any = true; out.real = true; } return out; }
     if (k === 'water') {
       if (!D.water) return out;
       var lt = D.water.days[COST_CUR]; if (lt == null && COST_CUR === ymdK(new Date())) lt = 0; if (lt == null) { lt = costAvgOf(D, 'water'); est = true; }
@@ -4882,7 +4887,7 @@
     if (!D) { sheet.innerHTML = '<div class="sh-in">' + h + '<p class="muted">' + (COST.error ? 'La maison ne répond pas, réessaie dans un instant.' : 'Calcul en cours…') + '</p></div>'; return; }
     var P = costPeriod(null, null, COST.tab === 'year' && COST.off === 0), c = D.cfg;
     var tot = {}, total = 0, gasE = 0, elE = 0, gasK = 0, elK = 0, waE = 0, waL = 0;
-    var items = COST_ITEMS.filter(function (it) { return !it.water || D.water; });
+    var items = COST_ITEMS.filter(function (it) { return (!it.water || D.water) && (!it.car || (D.car && D.car.curveDays)); });
     var estE = 0;
     items.forEach(function (it) { var s = costSum(D, P.days, it.k); tot[it.k] = s; total += s.eur; estE += s.est; if (it.water) { waE += s.eur; waL += s.l; } else if (it.gas) { gasE += s.eur; gasK += s.kwh; } else { elE += s.eur; elK += s.kwh; } });
     var budget = c.budget * (COST.tab === 'day' ? 1 / 30 : COST.tab === 'week' ? 7 / 30 : COST.tab === 'month' ? 1 : 12);
@@ -4935,7 +4940,7 @@
     }
     // Graphique empilé gaz / électricité
     if (P.groups.length) {
-      var vals = P.groups.map(function (g) { var ga = costSum(D, g.days, 'gas').eur + costSum(D, g.days, 'gasx').eur + costSum(D, g.days, 'gasfix').eur, el = 0; ['pac', 'elec', 'sauna', 'other', 'elecfix'].forEach(function (k) { el += costSum(D, g.days, k).eur; }); return [ga, el, D.water ? costSum(D, g.days, 'water').eur : 0]; });
+      var vals = P.groups.map(function (g) { var ga = costSum(D, g.days, 'gas').eur + costSum(D, g.days, 'gasx').eur + costSum(D, g.days, 'gasfix').eur, el = 0; ['pac', 'elec', 'sauna', 'car', 'other', 'elecfix'].forEach(function (k) { el += costSum(D, g.days, k).eur; }); return [ga, el, D.water ? costSum(D, g.days, 'water').eur : 0]; });
       var W = 320, H = 140, base = 116, n = vals.length, gap = n > 20 ? 2 : 5, bw = (W - gap * (n - 1)) / n, max = Math.max.apply(null, vals.map(function (v) { return v[0] + v[1] + v[2]; }).concat([0.01]));
       var s = '<svg class="bars" viewBox="0 0 ' + W + ' ' + H + '"><line x1="0" x2="' + W + '" y1="' + base + '" y2="' + base + '" class="axis"/>';
       vals.forEach(function (v, i) {
@@ -4954,12 +4959,13 @@
       var s = tot[it.k], sub = it.k === 'gas' ? fmt(s.h, 0) + ' h de chauffe · ' + fmt(s.kwh, 0) + ' kWh' : (s.any ? kwh(s.kwh) + ' kWh' : 'pas encore de relevé');
       if (it.k === 'other') sub = kwh(s.kwh) + ' kWh · ' + (c.elecDays && Object.keys(c.elecDays).length ? 'compteur Linky moins les appareils mesurés' : 'réfrigérateurs, lumières, TV, linge…');
       if (it.k === 'gasx') sub = '≈ ' + kwh(s.kwh) + ' kWh de gaz · non vus par Netatmo';
+      if (it.k === 'car') { var nk = s.kwh * D.car.cfg.eff / D.car.cfg.kwh100 * 100; sub = kwh(s.kwh) + ' kWh · ≈ ' + fmt(nk, 0) + ' km électriques · Linky'; }
       if (it.k === 'water') sub = (s.any ? fmt(s.l, 0) + ' litres · ' + fmt(s.l / 1000, 2) + ' m³' : 'pas encore de relevé') + ' · compteur Quandify';
       if (it.k === 'gasfix') { sub = fmt(c.gasFixed, 2) + ' € par mois'; tag = 'div'; }
       if (it.k === 'elecfix') { sub = fmt(c.elecFixed || 0, 2) + ' € par mois' + (c.elecContract ? ' · ' + c.elecContract : ''); tag = 'div'; }
       if ((it.k === 'gasfix' || it.k === 'elecfix') && c.prev) sub += ' (avant le ' + c.prev.until.slice(6, 8) + '/' + c.prev.until.slice(4, 6) + ' : ' + fmt(it.k === 'gasfix' ? c.prev.gasFixed : c.prev.elecFixed, 2) + ' €)';
       var tag = it.k === 'gas' || it.k === 'gasfix' || it.k === 'elecfix' ? 'div' : 'button';
-      return '<' + tag + ' class="row"' + (tag === 'div' ? '' : it.k === 'water' ? ' data-water' : it.k === 'other' || it.k === 'gasx' ? ' data-costappl' : ' data-energy="' + it.k + '" data-ename="' + esc(it.name) + '"') + '><span class="ic" style="color:' + it.color + '">' + icon(it.icon) + '</span>' +
+      return '<' + tag + ' class="row"' + (tag === 'div' ? '' : it.k === 'water' ? ' data-water' : it.k === 'other' || it.k === 'gasx' ? ' data-costappl' : it.k === 'car' ? ' data-carcost' : ' data-energy="' + it.k + '" data-ename="' + esc(it.name) + '"') + '><span class="ic" style="color:' + it.color + '">' + icon(it.icon) + '</span>' +
         '<span><b>' + esc(it.name) + '</b><small>' + esc(sub) + '</small><span class="cbar"><i style="width:' + (s.eur / mx * 100).toFixed(0) + '%;background:' + it.color + '"></i></span></span>' +
         '<span class="val mono">' + eur(s.eur) + '</span></' + tag + '>';
     }).join('') + '<div class="row ctot"><span><b>Total ' + esc(COST.tab === 'day' ? 'du jour' : COST.tab === 'week' ? 'de la semaine' : COST.tab === 'month' ? 'du mois' : 'de l’année') + '</b><small>' + esc(P.title) + ' · gaz ' + eur(gasE, 0) + ' · électricité ' + eur(elE, 0) + (D.water ? ' · eau ' + eur(waE, 0) : '') + '</small></span><span class="val mono">' + eur(total, total < 10 ? 2 : 0) + '</span></div></div>';
@@ -5046,6 +5052,30 @@
       '<div class="en-card cost-hero"><span class="est">≈ estimation</span><div class="appl-tot"><b class="mono">' + eur((totE + totG) / 12, 0) + '</b><small>par mois en moyenne · ≈ ' + eur(totE + totG, 0) + '/an (électricité ' + eur(totE, 0) + ', gaz ' + eur(totG, 0) + ')</small></div></div>' +
       '<div class="lbl">Ajuste le nombre de chaque appareil</div><div class="card2 flat cost-list appl">' + rows + '</div>' +
       (D.cfg.elecDays && Object.keys(D.cfg.elecDays).length ? '<p class="note-q">Les jours connus du compteur Linky, l’électricité est exacte. Pour les autres jours, cette liste est multipliée par ' + fmt(elecCal(D), 2) + ' pour coller au Linky.</p>' : '') + '<p class="note-q">Consommations moyennes d’appareils récents pour un foyer de 3 personnes. Les sèche-serviettes ne comptent que les jours où le chauffage a tourné (Netatmo) ; l’éclairage compte plus en hiver. Pas de ballon électrique : l’eau chaude vient de la chaudière gaz, que Netatmo ne compte que pour le chauffage. La piscine et le sauna sont mesurés à part.</p>';
+    var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
+  }
+
+  // ---------- Écran Voiture : recharges repérées dans la courbe du Linky, coût, comparaison avec l'essence ----------
+  function renderCar() {
+    var D = COST && COST.data, C = D && D.car; if (!C) return;
+    var c = D.cfg, k = C.cfg, pr = c.elecPrice, now = new Date(), mk = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0');
+    var all = C.sessions.filter(function (x) { return !x.skip; }), mon = all.filter(function (x) { return x.d.slice(0, 6) === mk; });
+    var sum = function (L) { var t = 0; L.forEach(function (x) { t += x.kwh; }); return t; };
+    var mK = sum(mon), mKm = mK * k.eff / k.kwh100 * 100, mE = mK * pr, mFuel = mKm / 100 * k.l100 * k.fuel;
+    var h = '<div class="sh-hd"><button class="back" data-costback>' + icon('down') + ' Énergie / Eau</button><button class="close" data-close aria-label="Fermer">×</button></div>' +
+      '<h2 class="sh-t">Voiture</h2>';
+    h += '<div class="en-card cost-hero"><div class="appl-tot"><b class="mono">' + eur(mE, 2) + '</b><small>d’électricité ce mois-ci · ' + kwh(mK) + ' kWh · ' + mon.length + ' recharge' + (mon.length > 1 ? 's' : '') + '</small></div>' +
+      '<p class="car-cmp">≈ ' + fmt(mKm, 0) + ' km en électrique. En essence (' + fmt(k.l100, 1) + ' L/100 à ' + fmt(k.fuel, 2) + ' €), ces kilomètres auraient coûté <b>' + eur(mFuel, 2) + '</b> : ' + (mFuel >= mE ? 'économie de <b class="ok">' + eur(mFuel - mE, 2) + '</b>' : 'surcoût de ' + eur(mE - mFuel, 2)) + '.</p>' +
+      '<p class="muted car-k">Soit ' + eur(k.kwh100 / k.eff * pr, 2) + ' aux 100 km en électrique, contre ' + eur(k.l100 * k.fuel, 2) + ' en essence.</p></div>';
+    h += '<div class="lbl">Recharges repérées</div><div class="card2 flat cost-list">' + (C.sessions.length ? C.sessions.slice().reverse().map(function (x) {
+      var dt = new Date(+x.d.slice(0, 4), +x.d.slice(4, 6) - 1, +x.d.slice(6, 8)).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+      return '<div class="row' + (x.skip ? ' car-skip' : '') + '"><span class="ic">' + icon('car') + '</span><span><b>' + esc(dt) + ' · ' + x.from + ' → ' + x.to + '</b><small>' + (x.skip ? 'pas la voiture : non comptée' : kwh(x.kwh) + ' kWh · ' + eur(x.kwh * pr, 2) + ' · ' + fmt(x.h, 1) + ' h') + '</small></span>' +
+        '<button class="act" data-carskip="' + x.d + '|' + x.from + '">' + (x.skip ? 'Compter' : 'Pas la voiture') + '</button></div>';
+    }).join('') : '<p class="muted" style="padding:12px">Aucune recharge repérée pour l’instant.</p>') + '</div>';
+    h += '<div class="lbl">Réglages</div><div class="card2 flat cost-list appl">' + [['kwh100', 'Consommation électrique', ' kWh/100 km', 0.2, 1], ['l100', 'Consommation en mode essence', ' L/100 km', 0.1, 1], ['fuel', 'Prix de l’essence', ' €/L', 0.01, 2]].map(function (r) {
+      return '<div class="row"><span><b>' + r[1] + '</b><small>pour la comparaison</small></span><span class="cset"><b class="mono">' + fmt(k[r[0]], r[4]) + r[2] + '</b><span class="stp2"><button data-carcfg="' + r[0] + ':-' + r[3] + '" aria-label="Moins">−</button><button data-carcfg="' + r[0] + ':' + r[3] + '" aria-label="Plus">+</button></span></span></div>';
+    }).join('') + '</div>';
+    h += '<p class="note-q">Le compteur Linky envoie sa courbe le lendemain : une recharge apparaît donc le jour suivant. Une recharge = au moins 2 h de suite avec environ 1,6 kW de plus que le reste de la maison (chargeur BYD 8 A sur prise). Si une ligne n’est pas une recharge (four, machines…), touche « Pas la voiture ». Prix de l’électricité : ' + fmt(pr, 3) + ' €/kWh ; ' + Math.round((1 - k.eff) * 100) + ' % de pertes de charge comptées.</p>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
 
@@ -5928,6 +5958,14 @@
     if (e.target.closest('[data-water]') && sheet.dataset.view === 'cost') { var ct = COST && COST.tab, co = COST && COST.off; openWater(); if (WAT && ct) { WAT.tab = ct; WAT.off = co || 0; renderWater(); } return; }
     if ((b = e.target.closest('[data-energy]')) && sheet.dataset.view === 'cost') return openEnergy(b.dataset.energy, b.dataset.ename);
     if (e.target.closest('[data-costappl]')) { sheet.scrollTop = 0; return openSheet('costappl'); }
+    if (e.target.closest('[data-carcost]')) { sheet.scrollTop = 0; return openSheet('car'); }
+    if ((b = e.target.closest('[data-carskip]')) || (b = e.target.closest('[data-carcfg]'))) {
+      var cb = { action: 'car.cfg' };
+      if (b.dataset.carskip) cb.skip = b.dataset.carskip;
+      else { var cp = b.dataset.carcfg.split(':'), ck2 = COST.data.car.cfg; cb[cp[0]] = Math.round((ck2[cp[0]] + Number(cp[1])) * 100) / 100; ck2[cp[0]] = cb[cp[0]]; renderCar(); }
+      api(cb).then(function (j) { if (COST && COST.data) { COST.data.car = j.car; try { localStorage.setItem('maison-cost', JSON.stringify(COST.data)); } catch (x) {} } if (sheet.dataset.view === 'car') renderCar(); }).catch(function () { toast('La maison ne répond pas, réessaie', true); });
+      return;
+    }
     if (e.target.closest('[data-costback]')) { sheet.scrollTop = 0; return openSheet('cost'); }
     if ((b = e.target.closest('[data-applq]'))) {
       var aq = b.dataset.applq.split(':'), it2 = APPL.filter(function (x) { return x.id === aq[0]; })[0], cfa = COST.data.cfg;
