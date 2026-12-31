@@ -1,7 +1,16 @@
 {
-  "version": "2.151.1",
+  "version": "2.151.2",
   "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.151.2",
+      "date": "2026-12-31",
+      "time": "15:51",
+      "title": "Voiture : compteur kilométrique",
+      "changes": [
+        "L'écran Voiture affiche le compteur kilométrique de la voiture, et l'autonomie totale (électrique + essence) est nommée clairement."
+      ]
+    },
     {
       "version": "2.151.1",
       "date": "2026-12-31",
@@ -4450,5 +4459,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:50"
+  "time": "15:51"
 }

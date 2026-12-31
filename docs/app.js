@@ -5080,7 +5080,7 @@
         var fin = ch && ch.fullH != null && ch.fullH >= 0 ? String(ch.fullH).padStart(2, '0') + 'h' + String(ch.fullM || 0).padStart(2, '0') : null;
         // autonomie électrique : celle de BYD si elle est donnée, sinon batterie × autonomie pleine (80 km)
         var evKm = rt && rt.evKm != null && rt.evKm > 0 ? rt.evKm : soc != null ? soc / 100 * (C.cfg.fullKm || 80) : null;
-        h += '<div class="en-card car-live"><div class="car-soc"><b class="mono">' + (evKm != null ? (rt && rt.evKm ? '' : '≈ ') + fmt(evKm, 0) + ' km' : '—') + '</b><small>en électrique · batterie ' + (soc != null ? fmt(soc, 0) + ' %' : '—') + (rt && rt.fuel != null ? ' · essence ' + fmt(rt.fuel, 0) + ' %' : '') + (rt && rt.km != null ? ' · ' + fmt(rt.km, 0) + ' km au total' : '') + '</small></div>' +
+        h += '<div class="en-card car-live"><div class="car-soc"><b class="mono">' + (evKm != null ? (rt && rt.evKm ? '' : '≈ ') + fmt(evKm, 0) + ' km' : '—') + '</b><small>en électrique · batterie ' + (soc != null ? fmt(soc, 0) + ' %' : '—') + (rt && rt.fuel != null ? ' · essence ' + fmt(rt.fuel, 0) + ' %' : '') + (rt && rt.km != null ? ' · autonomie totale ' + fmt(rt.km, 0) + ' km' : '') + '</small>' + (rt && rt.odo != null ? '<small>Compteur : ' + fmt(rt.odo, 0) + ' km</small>' : '') + '</div>' +
           '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? '⚡ En charge' + (ch.kw ? ' · ' + fmt(ch.kw, 1) + ' kW' : '') + (fin ? ' · pleine vers ' + fin : '') : 'Pas en charge') + '</p>' +
           '<small class="muted">Relevé BYD ' + (ago == null ? '' : ago < 1 ? 'à l’instant' : 'il y a ' + ago + ' min') + (LV.err ? ' · ' + esc(LV.err) : '') + '</small> <button class="linkbtn" data-byd-edit>Compte BYD</button></div>';
       }
