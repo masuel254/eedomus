@@ -593,7 +593,7 @@ async function linkyCurve(force) {
 // (chargeur BYD 8 A sur prise : 1,6 à 1,8 kW). Le reste de la maison (fond) = 25 % des demi-heures les plus basses du jour.
 function carState() {
   if (SD.carCache && SD.carCache.at > Date.now() - 600000) return SD.carCache.v;
-  const L = SD.linky || {}, curve = L.curve || {}, CAR = SD.carCfg = Object.assign({ since: '20261220', cap: 1850, min: 1100, kwh100: 19.6, eff: 0.88, l100: 5.5, fuel: 1.75 }, SD.carCfg || {});
+  const L = SD.linky || {}, curve = L.curve || {}, CAR = SD.carCfg = Object.assign({ since: '20261231', cap: 1850, min: 1100, kwh100: 19.6, eff: 0.88, l100: 5.5, fuel: 1.75 }, SD.carCfg || {});
   const days = {}, sessions = [];
   const ks = Object.keys(curve).filter((d) => d >= CAR.since).sort();
   const flat = [];
@@ -3813,6 +3813,7 @@ try {
   if (body.action === 'car.cfg') {
     const CAR = SD.carCfg = SD.carCfg || {}, lim = { kwh100: [8, 40], eff: [0.6, 1], l100: [2, 15], fuel: [0.8, 3.5], min: [500, 3000], cap: [1000, 7500] };
     Object.keys(lim).forEach((k) => { const v = Number(body[k]); if (body[k] != null && isFinite(v) && v >= lim[k][0] && v <= lim[k][1]) CAR[k] = Math.round(v * 1000) / 1000; });
+    if (/^[0-9]{8}$/.test(String(body.since || ''))) CAR.since = String(body.since); // jour d'arrivée de la voiture
     // « pas la voiture » : la recharge repérée est écartée (ou de nouveau comptée)
     if (typeof body.skip === 'string' && /^[0-9]{8}[|][0-9]{2}h[0-9]{2}$/.test(body.skip)) { const L = CAR.skip = CAR.skip || []; const i = L.indexOf(body.skip); if (i >= 0) L.splice(i, 1); else L.push(body.skip); CAR.skip = L.slice(-100); }
     SD.carCache = null; return reply(200, { ok: true, car: carState() });
