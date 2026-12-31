@@ -5085,6 +5085,12 @@
           '<small class="muted">Relevé BYD ' + (ago == null ? '' : ago < 1 ? 'à l’instant' : 'il y a ' + ago + ' min') + (LV.err ? ' · ' + esc(LV.err) : '') + '</small> <button class="linkbtn" data-byd-edit>Compte BYD</button></div>';
       }
     }
+    // entretien : tous les ans ou 15 000 km
+    var SV = C.svc;
+    if (SV) {
+      var dd = SV.dueDate, dtx = dd.slice(6, 8) + '/' + dd.slice(4, 6) + '/' + dd.slice(0, 4), soon = SV.days <= 30 || (SV.km != null && SV.km <= 1000);
+      h += '<div class="en-card car-svc' + (soon ? ' warnc' : '') + '"><b>🔧 Prochain entretien</b><small>Avant le ' + dtx + ' (dans ' + Math.max(0, SV.days) + ' jours) ou à ' + fmt(SV.dueKm, 0) + ' km' + (SV.km != null ? ' (encore ' + fmt(Math.max(0, SV.km), 0) + ' km)' : '') + ' : le premier atteint. Tous les ans ou tous les 15 000 km.</small><button class="act" data-car-svc data-confirm><span>Entretien fait</span></button></div>';
+    }
     h += '<div class="en-card cost-hero"><div class="appl-tot"><b class="mono">' + eur(mE, 2) + '</b><small>d’électricité ce mois-ci · ' + kwh(mK) + ' kWh · ' + mon.length + ' recharge' + (mon.length > 1 ? 's' : '') + '</small></div>' +
       '<p class="car-cmp">≈ ' + fmt(mKm, 0) + ' km en électrique. En essence (' + fmt(k.l100, 1) + ' L/100 à ' + fmt(k.fuel, 2) + ' €), ces kilomètres auraient coûté <b>' + eur(mFuel, 2) + '</b> : ' + (mFuel >= mE ? 'économie de <b class="ok">' + eur(mFuel - mE, 2) + '</b>' : 'surcoût de ' + eur(mE - mFuel, 2)) + '.</p>' +
       '<p class="muted car-k">Soit ' + eur(k.kwh100 / k.eff * pr, 2) + ' aux 100 km en électrique, contre ' + eur(k.l100 * k.fuel, 2) + ' en essence.</p></div>';
@@ -5981,6 +5987,9 @@
     if ((b = e.target.closest('[data-energy]')) && sheet.dataset.view === 'cost') return openEnergy(b.dataset.energy, b.dataset.ename);
     if (e.target.closest('[data-costappl]')) { sheet.scrollTop = 0; return openSheet('costappl'); }
     if (e.target.closest('[data-carcost]')) { sheet.scrollTop = 0; return openSheet('car'); }
+    if (e.target.closest('[data-car-svc]')) {
+      return api({ action: 'car.cfg', svcDone: true }).then(function (j) { if (COST && COST.data) COST.data.car = j.car; toast('Entretien noté : prochain dans 1 an ou 15 000 km'); if (sheet.dataset.view === 'car') renderCar(); }).catch(function () { toast('La maison ne répond pas, réessaie', true); });
+    }
     if (e.target.closest('[data-byd-edit]')) { carEdit = true; return renderCar(); }
     if (e.target.closest('[data-byd-cancel]')) { carEdit = false; return renderCar(); }
     if (e.target.closest('[data-byd-save]')) {

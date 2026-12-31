@@ -555,6 +555,26 @@ async function linkySync(force) {
 // ---- Voiture BYD : données envoyées par le relais (service relais-byd, bibliothèque non officielle pyBYD) ----
 // Chaque envoi : état de recharge (batterie %, puissance) toutes les 5 à 15 min. Les kWh d'une recharge = puissance × temps
 // entre deux relevés (20 min au plus), vérifiés par la hausse de la batterie (18,3 kWh utiles sur le Seal U DM-i 80 km).
+// Entretien de la voiture : tous les ans ou tous les 15 000 km (le premier atteint). Départ : jour d'arrivée de la voiture
+// et compteur lu au premier relevé BYD ; « Entretien fait » (appli) repart de ce jour et de ce compteur.
+// Notification à 30 jours ou 1 000 km de l'échéance, puis à l'échéance.
+async function carService(odo) {
+  const CAR = SD.carCfg = SD.carCfg || {}; if (!isFinite(odo) || odo <= 0) return;
+  if (CAR.svcOdo == null) { CAR.svcOdo = odo; CAR.svcDate = CAR.svcDate || CAR.since || localNow().slice(0, 10).replace(/-/g, ''); }
+  const due = carDue(odo); if (!due) return;
+  const stage = due.km <= 0 || due.days <= 0 ? 2 : due.km <= 1000 || due.days <= 30 ? 1 : 0;
+  if (stage > (CAR.svcSent || 0)) {
+    CAR.svcSent = stage;
+    await pushNotify({ tag: 'car', title: stage === 2 ? '🔧 Entretien de la voiture à faire' : '🔧 Entretien de la voiture bientôt',
+      body: (stage === 2 ? 'Échéance atteinte' : 'Plus que ' + Math.max(0, due.days) + ' jours ou ' + Math.max(0, Math.round(due.km)) + ' km') + ' (tous les ans ou 15 000 km). Pense à prendre rendez-vous.' });
+  }
+}
+function carDue(odo) {
+  const CAR = SD.carCfg || {}; if (CAR.svcOdo == null || !CAR.svcDate) return null;
+  const d0 = CAR.svcDate, dueDate = (Number(d0.slice(0, 4)) + 1) + d0.slice(4), dueKm = CAR.svcOdo + 15000;
+  const days = Math.round((parisEpoch(dueDate.slice(0, 4) + '-' + dueDate.slice(4, 6) + '-' + dueDate.slice(6, 8) + ' 12:00:00') * 1000 - Date.now()) / 86400000);
+  return { dueDate, dueKm, days, km: isFinite(odo) ? dueKm - odo : null };
+}
 function relayByd(b) {
   const ts = Number(b.ts) || 0;
   if (Math.abs(Date.now() / 1000 - ts) > 300 || String(b.sig || '') !== hmac256hex(CFG.relay.secret, 'byd|' + ts)) return reply(401, { ok: false, error: 'unauthorized' });
@@ -564,7 +584,7 @@ function relayByd(b) {
   if (d.err) { B.err = String(d.err).slice(0, 200); B.errAt = now; return reply(200, { ok: true }); }
   B.err = d.errCh || d.errRt ? String(d.errCh || d.errRt).slice(0, 200) : null;
   if (d.model) B.model = String(d.model).slice(0, 40);
-  if (d.rt) { B.rt = d.rt; B.rtAt = now; }
+  if (d.rt) { B.rt = d.rt; B.rtAt = now; carService(Number(d.rt.odo)).catch(() => {}); }
   if (d.ch) {
     B.ch = d.ch; B.chAt = now;
     const kwRaw = Number(d.ch.kw), kw = isFinite(kwRaw) ? (/^w$/i.test(String(d.ch.unit || '')) ? kwRaw / 1000 : kwRaw) : 0;
@@ -655,7 +675,7 @@ function carState() {
       return { d: k, from: hmP(x.start), to: x.live ? 'en cours' : hmP(x.end), kwh: Math.round(x.kwh * 10) / 10, h: Math.round((x.end - x.start) / 360000) / 10, soc0: x.soc0, soc1: x.soc1, live: !!x.live }; });
     const L2 = SD.bydLive;
     v = { days: bd, sessions: ss.slice(-60), cfg: CAR, curveDays: Math.max(1, ks.length), curveLast: dayP(Date.now()), src: 'byd',
-      live: { at: L2.chAt, model: L2.model || null, ch: L2.ch || null, rt: L2.rt || null, rtAt: L2.rtAt || null, err: L2.err || null } };
+      live: { at: L2.chAt, model: L2.model || null, ch: L2.ch || null, rt: L2.rt || null, rtAt: L2.rtAt || null, err: L2.err || null }, svc: carDue(L2.rt ? Number(L2.rt.odo) : NaN) };
   }
   v.byd = { on: !!SD.byd, user: SD.byd ? SD.byd.user.replace(/^(.).*(@.*)$/, '$1…$2') : null, seen: (SD.bydLive && SD.bydLive.seen) || null, err: (SD.bydLive && SD.bydLive.err) || null };
   SD.carCache = { at: Date.now(), v };
@@ -3855,6 +3875,8 @@ try {
     const CAR = SD.carCfg = SD.carCfg || {}, lim = { kwh100: [8, 40], eff: [0.6, 1], l100: [2, 15], fuel: [0.8, 3.5], min: [500, 3000], cap: [1000, 7500] };
     Object.keys(lim).forEach((k) => { const v = Number(body[k]); if (body[k] != null && isFinite(v) && v >= lim[k][0] && v <= lim[k][1]) CAR[k] = Math.round(v * 1000) / 1000; });
     if (/^[0-9]{8}$/.test(String(body.since || ''))) CAR.since = String(body.since); // jour d'arrivée de la voiture
+    // « Entretien fait » : nouvelle échéance à partir d'aujourd'hui et du compteur actuel
+    if (body.svcDone) { const o = SD.bydLive && SD.bydLive.rt ? Number(SD.bydLive.rt.odo) : NaN; CAR.svcDate = localNow().slice(0, 10).replace(/-/g, ''); if (isFinite(o) && o > 0) CAR.svcOdo = o; CAR.svcSent = 0; }
     // « pas la voiture » : la recharge repérée est écartée (ou de nouveau comptée)
     if (typeof body.skip === 'string' && /^[0-9]{8}[|][0-9]{2}h[0-9]{2}$/.test(body.skip)) { const L = CAR.skip = CAR.skip || []; const i = L.indexOf(body.skip); if (i >= 0) L.splice(i, 1); else L.push(body.skip); CAR.skip = L.slice(-100); }
     SD.carCache = null; return reply(200, { ok: true, car: carState() });

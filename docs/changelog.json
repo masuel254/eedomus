@@ -1,7 +1,17 @@
 {
-  "version": "2.151.2",
+  "version": "2.152.0",
   "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.152.0",
+      "date": "2026-12-31",
+      "time": "15:52",
+      "title": "Voiture : rappel d'entretien",
+      "changes": [
+        "L'écran Voiture affiche le prochain entretien : tous les ans ou tous les 15 000 km, le premier atteint (à partir du 31/12/2026 et du compteur lu chez BYD).",
+        "Une notification prévient 30 jours ou 1 000 km avant, puis à l'échéance. Le bouton « Entretien fait » relance le compte."
+      ]
+    },
     {
       "version": "2.151.2",
       "date": "2026-12-31",
@@ -4459,5 +4469,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "15:51"
+  "time": "15:52"
 }
