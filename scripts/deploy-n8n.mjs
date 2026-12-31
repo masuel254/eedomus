@@ -169,7 +169,7 @@ const isCron = req.body === undefined && req.headers === undefined;
 // relay.hello : appel du relais caméras de la Freebox, authentifié par sa propre signature (voir relayHello)
 // OwnTracks (position envoyée par l'appli OwnTracks de chaque iPhone) : authentifié plus bas, par un mot de passe dérivé du jeton
 const isOT = !isCron && !!(body && body._type && req.headers);
-if (!isOT && !isCron && body.action !== 'push.pending' && body.action !== 'relay.hello' && body.action !== 'relay.events' && (!body.token || !CFG.tokens.includes(body.token))) return reply(401, { ok: false, error: 'unauthorized' });
+if (!isOT && !isCron && body.action !== 'push.pending' && body.action !== 'relay.hello' && body.action !== 'relay.events' && body.action !== 'relay.byd' && (!body.token || !CFG.tokens.includes(body.token))) return reply(401, { ok: false, error: 'unauthorized' });
 
 const auth = 'api_user=' + encodeURIComponent(CFG.user) + '&api_secret=' + encodeURIComponent(CFG.secret);
 async function eedomus(kind, query, attempt) {
@@ -552,6 +552,36 @@ async function linkySync(force) {
   const ks = Object.keys(L.days).sort(); L.last = ks.length ? ks[ks.length - 1].replace(/^(....)(..)(..)$/, '$3/$2/$1') : null; L.err = null;
   try { await linkyCurve(false); } catch (e) {}
 }
+// ---- Voiture BYD : données envoyées par le relais (service relais-byd, bibliothèque non officielle pyBYD) ----
+// Chaque envoi : état de recharge (batterie %, puissance) toutes les 5 à 15 min. Les kWh d'une recharge = puissance × temps
+// entre deux relevés (20 min au plus), vérifiés par la hausse de la batterie (18,3 kWh utiles sur le Seal U DM-i 80 km).
+function relayByd(b) {
+  const ts = Number(b.ts) || 0;
+  if (Math.abs(Date.now() / 1000 - ts) > 300 || String(b.sig || '') !== hmac256hex(CFG.relay.secret, 'byd|' + ts)) return reply(401, { ok: false, error: 'unauthorized' });
+  const d = (b.data && typeof b.data === 'object') ? b.data : {}, now = Date.now();
+  const B = SD.bydLive = SD.bydLive || {};
+  B.seen = now;
+  if (d.err) { B.err = String(d.err).slice(0, 200); B.errAt = now; return reply(200, { ok: true }); }
+  B.err = d.errCh || d.errRt ? String(d.errCh || d.errRt).slice(0, 200) : null;
+  if (d.model) B.model = String(d.model).slice(0, 40);
+  if (d.rt) { B.rt = d.rt; B.rtAt = now; }
+  if (d.ch) {
+    B.ch = d.ch; B.chAt = now;
+    const kwRaw = Number(d.ch.kw), kw = isFinite(kwRaw) ? (/^w$/i.test(String(d.ch.unit || '')) ? kwRaw / 1000 : kwRaw) : 0;
+    const soc = isFinite(Number(d.ch.soc)) ? Number(d.ch.soc) : null, on = Number(d.ch.state) === 1 && kw > 0.2;
+    const S = SD.bydSess = SD.bydSess || [], cur = SD.bydCur;
+    if (on) {
+      if (!cur) SD.bydCur = { start: now, last: now, kwh: 0, soc0: soc, soc1: soc, kw };
+      else { const dt = Math.min(now - cur.last, 20 * 60000) / 3600000; cur.kwh += ((cur.kw || kw) + kw) / 2 * dt; cur.last = now; cur.kw = kw; if (soc != null) cur.soc1 = soc; }
+    } else if (cur) {
+      if (soc != null) cur.soc1 = soc;
+      if (cur.last - cur.start >= 10 * 60000) S.push({ start: cur.start, end: cur.last, kwh: Math.round(cur.kwh * 100) / 100, soc0: cur.soc0, soc1: cur.soc1 });
+      SD.bydSess = S.slice(-300); SD.bydCur = null;
+    }
+    SD.carCache = null;
+  }
+  return reply(200, { ok: true });
+}
 // ---- Courbe de charge du Linky (puissance moyenne de chaque demi-heure) : sert à repérer les recharges de la voiture ----
 // Un appel au plus par jour (dans les 3 permis par Conso API), juste après la lecture quotidienne ; 7 jours au plus par appel.
 async function linkyCurve(force) {
@@ -592,7 +622,7 @@ async function linkyCurve(force) {
 // Recharges de la voiture repérées dans la courbe : au moins 2 h de suite avec ~1,6 kW de plus que le fond de la journée
 // (chargeur BYD 8 A sur prise : 1,6 à 1,8 kW). Le reste de la maison (fond) = 25 % des demi-heures les plus basses du jour.
 function carState() {
-  if (SD.carCache && SD.carCache.at > Date.now() - 600000) return SD.carCache.v;
+  if (SD.carCache && SD.carCache.at > Date.now() - 60000) return SD.carCache.v;
   const L = SD.linky || {}, curve = L.curve || {}, CAR = SD.carCfg = Object.assign({ since: '20261231', cap: 1850, min: 1100, kwh100: 19.6, eff: 0.88, l100: 5.5, fuel: 1.75 }, SD.carCfg || {});
   const days = {}, sessions = [];
   const ks = Object.keys(curve).filter((d) => d >= CAR.since).sort();
@@ -616,7 +646,18 @@ function carState() {
   flat.forEach((f) => { if (f.x != null && f.x >= CAR.min) run.push(f); else close(); });
   close();
   Object.keys(days).forEach((k) => { days[k] = Math.max(0, Math.round(days[k] * 100) / 100); });
-  const v = { days, sessions: sessions.slice(-60), cfg: CAR, curveDays: ks.length, curveLast: ks[ks.length - 1] || null, curveErr: L.curveErr || null };
+  let v = { days, sessions: sessions.slice(-60), cfg: CAR, curveDays: ks.length, curveLast: ks[ks.length - 1] || null, curveErr: L.curveErr || null, src: 'linky' };
+  const BS = (SD.bydSess || []).concat(SD.bydCur ? [Object.assign({ live: true, end: SD.bydCur.last }, SD.bydCur)] : []);
+  if (SD.byd && SD.bydLive && SD.bydLive.chAt) {
+    const bd = {}, hmP = (t) => { const p = new Date(t).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); return p.replace(':', 'h'); };
+    const dayP = (t) => new Date(t).toLocaleDateString('fr-CA', { timeZone: 'Europe/Paris' }).replace(/-/g, '');
+    const ss = BS.map((x) => { const k = dayP(x.start); bd[k] = Math.round(((bd[k] || 0) + x.kwh) * 100) / 100;
+      return { d: k, from: hmP(x.start), to: x.live ? 'en cours' : hmP(x.end), kwh: Math.round(x.kwh * 10) / 10, h: Math.round((x.end - x.start) / 360000) / 10, soc0: x.soc0, soc1: x.soc1, live: !!x.live }; });
+    const L2 = SD.bydLive;
+    v = { days: bd, sessions: ss.slice(-60), cfg: CAR, curveDays: Math.max(1, ks.length), curveLast: dayP(Date.now()), src: 'byd',
+      live: { at: L2.chAt, model: L2.model || null, ch: L2.ch || null, rt: L2.rt || null, rtAt: L2.rtAt || null, err: L2.err || null } };
+  }
+  v.byd = { on: !!SD.byd, user: SD.byd ? SD.byd.user.replace(/^(.).*(@.*)$/, '$1…$2') : null, seen: (SD.bydLive && SD.bydLive.seen) || null, err: (SD.bydLive && SD.bydLive.err) || null };
   SD.carCache = { at: Date.now(), v };
   return v;
 }
@@ -2521,7 +2562,7 @@ async function relayProbe() {
   } catch (e) { return false; }
 }
 // ---------------- Copie de sécurité des données (gardée sur la Freebox) ----------------
-const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'carCfg', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
+const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'carCfg', 'byd', 'bydSess', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
   'push', 'locHist', 'presence', 'intrLog', 'flowLog', 'camMute', 'garageCalib', 'garageDues', 'guest', 'poolSeason'];
 const BAK_SECRET = ['pass', 'password', 'tok', 'token', 'rt', 'idt', 'of', 'secret', 'user', 'email', 'refresh', 'access'];
 function bakClean(v, depth) {
@@ -2579,7 +2620,7 @@ async function relayHello(b) {
   const want = Object.keys(bs.sizes || {}).some((k) => BAK_KEYS.includes(k) && Number(bs.sizes[k]) > 200 && (mine[k] || 0) < Number(bs.sizes[k]) * 0.6) || (Number(b.status && b.status.water && b.status.water.days) || 0) > Object.keys((SD.water && SD.water.d) || {}).length;
   let backup = null;
   if (!R.bakAt || R.bakAt < Date.now() - 6 * 3600000 || restored) { backup = bakMake(); R.bakAt = Date.now(); }
-  return reply(200, { ok: true, url, backup, restored, cfg: { retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive, bakWant: want } });
+  return reply(200, { ok: true, url, backup, restored, cfg: { byd: SD.byd ? { user: SD.byd.user, pass: SD.byd.pass, country: 'FR' } : { user: '', pass: '' }, retention: CFG.relay.retention, presRetention: CFG.relay.presRetention, host: R.host || null, alt: R.alt || null, presLive, bakWant: want } });
 }
 
 // ---------------- Smart Life / Tuya ----------------
@@ -3818,6 +3859,19 @@ try {
     if (typeof body.skip === 'string' && /^[0-9]{8}[|][0-9]{2}h[0-9]{2}$/.test(body.skip)) { const L = CAR.skip = CAR.skip || []; const i = L.indexOf(body.skip); if (i >= 0) L.splice(i, 1); else L.push(body.skip); CAR.skip = L.slice(-100); }
     SD.carCache = null; return reply(200, { ok: true, car: carState() });
   }
+  // compte BYD (dédié, partagé depuis l'appli BYD) : saisi dans l'appli, gardé ici et envoyé au relais ; jamais renvoyé à l'appli
+  if (body.action === 'byd.set') {
+    const u = String(body.user || '').trim(), pw = String(body.pass || '');
+    if (!u && !pw) { SD.byd = null; SD.carCache = null; return reply(200, { ok: true, configured: false }); }
+    if (!/^[^ @]+@[^ @]+[.][^ @]+$/.test(u) && !/^[+0-9]{6,16}$/.test(u)) return reply(400, { ok: false, error: 'bad_user' });
+    if (!pw || pw.length > 21 || pw.indexOf('"') >= 0 || [...pw].some((ch) => ch.charCodeAt(0) < 32)) return reply(400, { ok: false, error: 'bad_pass' });
+    SD.byd = { user: u, pass: pw, at: Date.now() }; SD.bydLive = null; SD.carCache = null;
+    return reply(200, { ok: true, configured: true });
+  }
+  if (body.action === 'byd.state') {
+    const L2 = SD.bydLive || {};
+    return reply(200, { ok: true, configured: !!SD.byd, user: SD.byd ? SD.byd.user.replace(/^(.).*(@.*)$/, '$1…$2') : null, seen: L2.seen || null, err: L2.err || null, ch: L2.ch || null, rt: L2.rt || null, chAt: L2.chAt || null });
+  }
   if (body.action === 'car.curve') return reply(200, { ok: true, curve: (SD.linky && SD.linky.curve) || {} }); // courbe brute (graphique, contrôle)
   if (body.action === 'car.fetch') { if (SD.linky) SD.linky.curveDay = null; await linkyCurve(true); SD.carCache = null; return reply(200, { ok: true, car: carState(), calls: ((SD.linky || {}).calls || []).length }); }
   // ---- Coût de l'énergie ----
@@ -4196,6 +4250,7 @@ try {
   if (body.action === 'bak.info') return reply(200, { ok: true, sizes: bakSizes(), at: (SD.relay && SD.relay.bakAt) || null, relay: (SD.relay && SD.relay.status && SD.relay.status.bak) || null });
   if (body.action === 'relay.hello') return await relayHello(body);
   if (body.action === 'relay.events') return await relayEvents(body);
+  if (body.action === 'relay.byd') return relayByd(body);
   if (String(body.action || '').startsWith('relay.')) return reply(200, await relay(body));
   if (String(body.action || '').startsWith('im.')) return reply(200, await imou(body));
   if (String(body.action || '').startsWith('tu.')) return reply(200, await tuya(body));

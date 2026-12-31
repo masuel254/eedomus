@@ -55,6 +55,33 @@ if [ $CAM = 1 ]; then
   for u in $(systemctl list-units --plain --no-legend 'relais-cam@*' | awk '{print $1}'); do systemctl restart "$u"; done
   echo "Enregistrement mis à jour"
 fi
+# Voiture BYD (pyBYD, non officiel) : petit service qui lit la recharge et l'envoie au serveur. Installé en tâche de fond
+# la première fois (environnement Python à part, 1 à 3 min), puis relancé seulement si byd.py change.
+if curl -fsSL --max-time 30 "$SRC/byd.py" -o "$T/byd.py" && [ -s "$T/byd.py" ] && python3 -m py_compile "$T/byd.py" 2>/dev/null; then
+  BV=$OPT/byd-venv; BYD=0
+  cmp -s "$T/byd.py" $OPT/byd.py || { install -m 755 "$T/byd.py" $OPT/byd.py; BYD=1; }
+  if [ ! -x $BV/bin/python ] || ! $BV/bin/python -c 'import pybyd' 2>/dev/null; then
+    if ! systemctl is-active --quiet relais-byd-setup 2>/dev/null; then
+      systemd-run --quiet --collect --unit relais-byd-setup -p Nice=19 -p MemoryMax=500M -p RuntimeMaxSec=1800 /bin/bash -c "
+        python3 -m venv $BV 2>/dev/null || { DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv >/dev/null && python3 -m venv $BV; }
+        $BV/bin/pip install -q --upgrade pip >/dev/null 2>&1; $BV/bin/pip install -q 'pybyd==0.0.100' && systemctl restart relais-byd"
+    fi
+  fi
+  U=/etc/systemd/system/relais-byd.service
+  W="[Unit]
+Description=Relais : voiture BYD (recharge)
+After=network-online.target
+[Service]
+ExecStart=$BV/bin/python $OPT/byd.py
+Restart=always
+RestartSec=120
+MemoryMax=250M
+Nice=10
+[Install]
+WantedBy=multi-user.target"
+  if [ "$(cat $U 2>/dev/null)" != "$W" ]; then printf '%s\n' "$W" > $U; systemctl daemon-reload; systemctl enable relais-byd >/dev/null 2>&1; BYD=1; fi
+  [ $BYD = 1 ] && [ -x $BV/bin/python ] && systemctl restart relais-byd
+fi
 # SynchroPhotos (dépôt synchrophotos) : installé et mis à jour à part, en tâche de fond, sans jamais bloquer le relais
 if ! systemctl is-active --quiet synchrophotos-maj 2>/dev/null && curl -fsSL --max-time 30 https://raw.githubusercontent.com/masuel254/synchrophotos/main/installer.sh -o "$T/photos.sh" && [ -s "$T/photos.sh" ] && bash -n "$T/photos.sh"; then
   cmp -s "$T/photos.sh" /opt/synchrophotos-maj.sh || install -m 755 "$T/photos.sh" /opt/synchrophotos-maj.sh

@@ -23,7 +23,7 @@ function saveEnv(key, value) {
   let t = ''; try { t = fs.readFileSync(ENVF, 'utf8'); } catch (x) {}
   const line = key + '="' + String(value).replace(/"/g, '') + '"';
   const re = new RegExp('^' + key + '=.*$', 'm');
-  t = re.test(t) ? t.replace(re, line) : t + (t && !t.endsWith('\n') ? '\n' : '') + line + '\n';
+  t = re.test(t) ? t.replace(re, () => line) : t + (t && !t.endsWith('\n') ? '\n' : '') + line + '\n';
   fs.writeFileSync(ENVF, t, { mode: 0o600 });
 }
 let E = loadEnv();
@@ -544,6 +544,13 @@ async function hello(fresh) {
   [['RETENTION_DAYS', C.retention], ['PRESENCE_RETENTION_DAYS', C.presRetention]].forEach(([k, v]) => {
     if (Number(v) >= 7 && Number(v) <= 365 && String(E[k]) !== String(v)) { saveEnv(k, Number(v)); console.log(k + ' = ' + v); }
   });
+  // compte BYD de la voiture (saisi dans l'appli Maison) : pour le service relais-byd ; vide = connexion arrêtée
+  if (C.byd && typeof C.byd === 'object') {
+    [['BYD_USER', C.byd.user], ['BYD_PASS', C.byd.pass], ['BYD_COUNTRY', C.byd.country || 'FR']].forEach(([k, v]) => {
+      v = String(v || '').replace(/[\r\n]/g, ''); if (String(E[k] || '') !== v) { saveEnv(k, v); console.log(k + (k === 'BYD_PASS' ? ' (mot de passe) mis à jour' : ' = ' + (k === 'BYD_USER' ? v.replace(/^(.).*(@.*)$/, '$1…$2') : v))); }
+    });
+    E = loadEnv();
+  }
   // caméra Présence (Netatmo) : enregistrement continu de son flux en qualité moyenne, lu sur le réseau de la maison
   try { await presLive(C.presLive); } catch (e) { console.error('Présence en continu : ' + (e && e.message || e)); }
   // nouveau nom internet décidé côté serveur : certificat HTTPS (Caddy) et adresse annoncée

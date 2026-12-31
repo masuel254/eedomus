@@ -1914,3 +1914,9 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .car-cmp .ok { color: var(--ok, #4ADE80); }
 .car-k { margin: 6px 0 0; font-size: 12.5px; }
 .car-skip { opacity: .5; }
+.car-live { display: grid; gap: 6px; }
+.car-soc b { font-size: 34px; }
+.car-soc small { display: block; color: var(--mu); }
+.car-live p { margin: 0; font-weight: 600; }
+.car-live p.ok { color: #4ADE80; }
+.linkbtn { background: none; border: 0; color: #5BA8FF; font: inherit; font-size: 13px; padding: 0; cursor: pointer; }
