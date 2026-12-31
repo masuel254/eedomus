@@ -142,11 +142,20 @@
       return '<div class="row"><span class="ic">' + icon(x.siren ? 'shield' : 'walk') + '</span><span><b>' + esc(src) + '</b><small>' + esc(d) + (x.siren ? ' · la sirène a été déclenchée' : ' · pré-alerte, sans sirène') + '</small></span></div>';
     }).join(''));
   }
+  var CARH = null; try { CARH = JSON.parse(localStorage.getItem('maison-car') || 'null'); } catch (e) {}
+  // ligne Voiture de l'accueil : autonomie électrique, batterie, recharge en cours
+  function carQrow(qrow) {
+    var c = CARH; if (!c) return '';
+    var ch = c.ch, rt = c.rt || {}, soc = ch && ch.soc != null ? ch.soc : rt.soc, on = ch && Number(ch.state) === 1;
+    var st = (rt.evKm ? fmt(rt.evKm, 0) + ' km élec. · ' : '') + (soc != null ? fmt(soc, 0) + ' %' : '') + (on ? ' · ⚡ en charge' + (ch.fullH >= 0 ? ', encore ' + ch.fullH + 'h' + String(ch.fullM || 0).padStart(2, '0') : '') : '') + (rt.fuel != null ? ' · essence ' + fmt(rt.fuel, 0) + ' %' : '');
+    return qrow('car', on ? 'okc' : 'cool', 'Voiture', st, '<button class="qbtn" data-qcar>Voir</button>', ['car']);
+  }
   var refreshing = false, fails = 0;
   function refresh() {
     if (refreshing || !token) return; refreshing = true;
     api({ action: 'state' }).then(function (j) {
       if (j.names && JSON.stringify(j.names) !== JSON.stringify(NAMES)) { NAMES = j.names; try { localStorage.setItem('maison-names', JSON.stringify(NAMES)); } catch (e) {} }
+      if (j.car !== undefined) { CARH = j.car; try { localStorage.setItem('maison-car', JSON.stringify(CARH)); } catch (e) {} }
       if (j.grdfOk === false) grdfResend();
       if (j.agAt !== undefined) agGuard(j.agAt); // compte GRDF effacé côté serveur : l'iPhone le renvoie
       if (j.intr) intrMerge(j.intr);
@@ -1455,7 +1464,7 @@
       // même bouton partout : il dit ce qu'il va faire (Ouvrir / Fermer, Allumer / Éteindre, Activer / Désactiver)
       qrow('flame', son ? 'warm' : 'cool', 'Sauna', !sd ? '…' : son ? (sd.power > 50 ? 'Allumé · ' + watts(sd.power) : 'Allumé') : 'Éteint', qbtn(son ? 'sauna-off' : 'sauna-on', son ? 'Éteindre' : 'Allumer'), ['sauna-on']) +
       qrow('shield', armed ? 'okc' : 'cool', 'Alarme', armed ? 'Activée' : 'Désactivée', qbtn(armed ? 'alarm-off' : 'alarm-on', armed ? 'Désactiver' : 'Activer'), ['alarm-off']) +
-      agQrow() + '</div>';
+      agQrow() + carQrow(qrow) + '</div>';
     // Favoris
     var salon = findRoom('salon'), lit = salon ? salon.items.filter(function (it) { return it.type === 'light' && isOn(it); }).length : 0;
     var shut = [], allRooms = [];
@@ -5674,6 +5683,7 @@
       return goNotif(b.dataset.notif);
     }
     if (e.target.closest('[data-cost]')) return openCost();
+    if (e.target.closest('[data-qcar]')) { openCost(); openSheet('car'); return costLoad().then(function () { if (sheet.dataset.view === 'car') renderCar(); }).catch(function () {}); }
     if ((b = e.target.closest('[data-opencams]'))) { if (!sheet.hidden) closeSheet(); liveCam = b.dataset.opencams; liveHd = true; TAB = 'cams'; store.set('maison.tab', TAB); loadCams(false); loadImou(false); render();
       var cc = document.getElementById('cc-' + liveCam); if (cc) cc.scrollIntoView({ block: 'center' }); return; }
     // Accès rapide de l'accueil

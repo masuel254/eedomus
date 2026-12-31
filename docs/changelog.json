@@ -1,7 +1,16 @@
 {
-  "version": "2.152.2",
+  "version": "2.153.0",
   "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.153.0",
+      "date": "2026-12-31",
+      "time": "16:43",
+      "title": "Voiture sur l'accueil",
+      "changes": [
+        "Accueil › Accès rapide : une ligne Voiture avec l'autonomie électrique, la batterie, la recharge en cours (temps restant) et l'essence. « Voir » ouvre l'écran Voiture."
+      ]
+    },
     {
       "version": "2.152.2",
       "date": "2026-12-31",
@@ -4487,5 +4496,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:41"
+  "time": "16:43"
 }

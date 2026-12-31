@@ -4048,7 +4048,8 @@ try {
     }
     // mémorisé pour les journaux : ils ne relisent que les modules qui ont changé
     SD.lastChange = {}; Object.keys(states).forEach((k) => { SD.lastChange[String(k)] = states[k].changed; }); SD.lastChangeAt = Date.now();
-    return reply(200, { ok: true, states, intr: (SD.intrLog || []).slice(-10), names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip), grdfOk: !!(SD.grdf && SD.grdf.user), agAt: (SD.agenda && SD.agenda.setAt) || 0 });
+    const BL = SD.byd && SD.bydLive && SD.bydLive.chAt ? SD.bydLive : null;
+    return reply(200, { ok: true, states, car: BL ? { at: BL.chAt, ch: BL.ch || null, rt: BL.rt ? { soc: BL.rt.soc, evKm: BL.rt.evKm, fuel: BL.rt.fuel, km: BL.rt.km } : null } : null, intr: (SD.intrLog || []).slice(-10), names: CFG.names || {}, at: new Date().toISOString(), missing: Object.keys(SD.missingP).filter(skip), grdfOk: !!(SD.grdf && SD.grdf.user), agAt: (SD.agenda && SD.agenda.setAt) || 0 });
   }
 
   if (body.action === 'set') {
