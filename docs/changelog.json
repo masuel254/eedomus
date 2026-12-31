@@ -1,7 +1,16 @@
 {
-  "version": "2.152.1",
+  "version": "2.152.2",
   "date": "2026-12-31",
   "releases": [
+    {
+      "version": "2.152.2",
+      "date": "2026-12-31",
+      "time": "16:41",
+      "title": "Voiture : deux autonomies",
+      "changes": [
+        "Sous l'autonomie électrique donnée par BYD, l'écran Voiture affiche aussi l'autonomie calculée sur la base de 80 km pour une batterie pleine."
+      ]
+    },
     {
       "version": "2.152.1",
       "date": "2026-12-31",
@@ -4478,5 +4487,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "16:25"
+  "time": "16:41"
 }
