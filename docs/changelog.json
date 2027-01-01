@@ -1,7 +1,16 @@
 {
-  "version": "2.154.0",
+  "version": "2.154.1",
   "date": "2027-01-01",
   "releases": [
+    {
+      "version": "2.154.1",
+      "date": "2027-01-01",
+      "time": "13:49",
+      "title": "Réglages : couleur du quota Imou",
+      "changes": [
+        "Le pourcentage d'appels Imou passe en orange au-delà de 75 % prévus pour le mois."
+      ]
+    },
     {
       "version": "2.154.0",
       "date": "2027-01-01",
