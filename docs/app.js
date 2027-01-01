@@ -5065,7 +5065,7 @@
   }
 
   // ---------- Écran Voiture : recharges repérées dans la courbe du Linky, coût, comparaison avec l'essence ----------
-  var carEdit = false;
+  var carEdit = false, carPer = 'm', carDet = false;
   function renderCar() {
     var D = COST && COST.data, C = D && D.car; if (!C) return;
     var c = D.cfg, k = C.cfg, pr = c.elecPrice, now = new Date(), mk = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0');
@@ -5092,7 +5092,6 @@
         // autonomie électrique : celle de BYD si elle est donnée, sinon batterie × autonomie pleine (80 km)
         var evKm = rt && rt.evKm != null && rt.evKm > 0 ? rt.evKm : soc != null ? soc / 100 * (C.cfg.fullKm || 80) : null;
         h += '<div class="en-card car-live"><div class="car-soc"><b class="mono">' + (evKm != null ? (rt && rt.evKm ? '' : '≈ ') + fmt(evKm, 0) + ' km' : '—') + '</b><small>en électrique' + (rt && rt.evKm && soc != null ? ' selon BYD (hiver, chauffage, réserve) · ≈ ' + fmt(soc / 100 * (C.cfg.fullKm || 80), 0) + ' km sur la base de 80 km pleine' : '') + '</small><small>batterie ' + (soc != null ? fmt(soc, 0) + ' %' : '—') + (rt && rt.fuel != null ? ' · essence ' + fmt(rt.fuel, 0) + ' %' : '') + (rt && rt.km != null ? ' · autonomie totale ' + fmt(rt.km, 0) + ' km' : '') + '</small>' + (rt && rt.odo != null ? '<small>Compteur : ' + fmt(rt.odo, 0) + ' km</small>' : '') + '</div>' +
-          '<p class="' + (on ? 'ok' : 'muted') + '">' + (on ? '⚡ En charge' + (ch.kw ? ' · ' + fmt(ch.kw, 1) + ' kW' : '') + (fin ? ' · encore ' + fin : '') : 'Pas en charge') + '</p>' +
           '<small class="muted">Relevé BYD ' + (ago == null ? '' : ago < 1 ? 'à l’instant' : 'il y a ' + ago + ' min') + (LV.err ? ' · ' + esc(LV.err) : '') + '</small> <button class="linkbtn" data-byd-edit>Compte BYD</button></div>';
       }
     }
@@ -5102,14 +5101,53 @@
       var dd = SV.dueDate, dtx = dd.slice(6, 8) + '/' + dd.slice(4, 6) + '/' + dd.slice(0, 4), soon = SV.days <= 30 || (SV.km != null && SV.km <= 1000);
       h += '<div class="en-card car-svc' + (soon ? ' warnc' : '') + '"><b>🔧 Prochain entretien</b><small>Encore <b>' + (SV.km != null ? fmt(Math.max(0, SV.km), 0) + ' km' : '…') + '</b> ou jusqu’au <b>' + dtx + '</b> (' + Math.max(0, SV.days) + ' jours) : le premier atteint.</small><small>Entretien à ' + fmt(SV.dueKm, 0) + ' km au compteur ou le ' + dtx + ', puis tous les 15 000 km ou tous les ans.</small><button class="act" data-car-svc data-confirm><span>Entretien fait</span></button></div>';
     }
-    h += '<div class="en-card cost-hero"><div class="appl-tot"><b class="mono">' + eur(mE, 2) + '</b><small>d’électricité ce mois-ci · ' + kwh(mK) + ' kWh · ' + mon.length + ' recharge' + (mon.length > 1 ? 's' : '') + '</small></div>' +
-      '<p class="car-cmp">≈ ' + fmt(mKm, 0) + ' km en électrique. En essence (' + fmt(k.l100, 1) + ' L/100 à ' + fmt(k.fuel, 2) + ' €), ces kilomètres auraient coûté <b>' + eur(mFuel, 2) + '</b> : ' + (mFuel >= mE ? 'économie de <b class="ok">' + eur(mFuel - mE, 2) + '</b>' : 'surcoût de ' + eur(mE - mFuel, 2)) + '.</p>' +
-      '<p class="muted car-k">Soit ' + eur(k.kwh100 / k.eff * pr, 2) + ' aux 100 km en électrique, contre ' + eur(k.l100 * k.fuel, 2) + ' en essence.</p></div>';
-    h += '<div class="lbl">Recharges repérées</div><div class="card2 flat cost-list">' + (C.sessions.length ? C.sessions.slice().reverse().map(function (x) {
+    // État : recharge en cours (barre de batterie, puissance, heure de fin) ou « Pas en charge » avec la dernière recharge
+    var LV2 = C.live, ch2 = LV2 && LV2.ch, cur = all.filter(function (x) { return x.live; })[0], last = all.filter(function (x) { return !x.live; }).slice(-1)[0];
+    var on2 = ch2 && Number(ch2.state) === 1, soc2 = ch2 && ch2.soc != null ? ch2.soc : LV2 && LV2.rt && LV2.rt.soc;
+    var hm2 = function (t) { var q = new Date(t); return String(q.getHours()).padStart(2, '0') + 'h' + String(q.getMinutes()).padStart(2, '0'); };
+    if (LV2 && on2) {
+      var rem = ch2.fullH != null && ch2.fullH >= 0 ? ch2.fullH * 60 + (ch2.fullM || 0) : null;
+      h += '<div class="en-card car-on"><span class="car-pill">⚡ RECHARGE EN COURS</span><div class="car-on-t"><b class="mono">' + (soc2 != null ? fmt(soc2, 0) + ' %' : '—') + '</b><small>' + (ch2.kw ? fmt(ch2.kw, 1) + ' kW' : '') + (cur ? ' · depuis ' + cur.from : '') + '</small></div>' +
+        '<div class="car-bar"><i style="width:' + Math.max(2, Math.min(100, soc2 || 0)) + '%"></i></div>' +
+        '<small class="muted">' + (rem != null ? 'Pleine vers <b>' + hm2(LV2.at + rem * 60000) + '</b> (encore ' + Math.floor(rem / 60) + 'h' + String(rem % 60).padStart(2, '0') + ')' : 'En charge') + (cur ? ' · déjà ' + kwh(cur.kwh) + ' kWh · ' + eur(cur.kwh * pr, 2) : '') + '</small></div>';
+    } else if (LV2) {
+      h += '<div class="en-card car-idle"><span class="car-plug">🔌</span><span><b>Pas en charge</b><small class="muted">' + (soc2 != null ? 'Batterie ' + fmt(soc2, 0) + ' %' : '') + (last ? ' · dernière recharge finie le ' + esc(new Date(+last.d.slice(0, 4), +last.d.slice(4, 6) - 1, +last.d.slice(6, 8)).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })) + ' à ' + last.to + ' (' + kwh(last.kwh) + ' kWh · ' + eur(last.kwh * pr, 2) + ')' : '') + '</small></span></div>';
+    }
+    // période : 7 derniers jours, mois (le précédent tant que le mois en cours est vide), 12 derniers mois
+    var ymd = function (q) { return String(q.getFullYear()) + String(q.getMonth() + 1).padStart(2, '0') + String(q.getDate()).padStart(2, '0'); };
+    var per = carPer, L = [], bars = [], ttl = '', ax = [];
+    if (per === 'w') {
+      for (var di = 6; di >= 0; di--) { var q = new Date(now); q.setDate(q.getDate() - di); var dk = ymd(q); bars.push({ k: dk, v: sum(all.filter(function (x) { return x.d === dk; })) }); }
+      L = all.filter(function (x) { return x.d >= bars[0].k; }); ttl = '7 derniers jours'; ax = ['J-6', '', '', '', '', '', 'Auj.'];
+    } else if (per === 'y') {
+      for (var mi = 11; mi >= 0; mi--) { var q2 = new Date(now.getFullYear(), now.getMonth() - mi, 1), m2 = ymd(q2).slice(0, 6); bars.push({ k: m2, v: sum(all.filter(function (x) { return x.d.slice(0, 6) === m2; })) }); }
+      L = all.filter(function (x) { return x.d.slice(0, 6) >= bars[0].k; }); ttl = '12 derniers mois';
+      ax = bars.map(function (b, n) { return n % 3 === 0 || n === 11 ? new Date(+b.k.slice(0, 4), +b.k.slice(4, 6) - 1, 1).toLocaleDateString('fr-FR', { month: 'short' }) : ''; });
+    } else {
+      var mref = new Date(now.getFullYear(), now.getMonth(), 1), mk2 = mk;
+      if (!mon.length) { var pv = new Date(now.getFullYear(), now.getMonth() - 1, 1), pk = ymd(pv).slice(0, 6); if (all.some(function (x) { return x.d.slice(0, 6) === pk; })) { mref = pv; mk2 = pk; } }
+      var nd = new Date(mref.getFullYear(), mref.getMonth() + 1, 0).getDate();
+      for (var dd2 = 1; dd2 <= nd; dd2++) { var dk2 = mk2 + String(dd2).padStart(2, '0'); bars.push({ k: dk2, v: sum(all.filter(function (x) { return x.d === dk2; })) }); }
+      L = all.filter(function (x) { return x.d.slice(0, 6) === mk2; }); ttl = mref.toLocaleDateString('fr-FR', { month: 'long', year: mk2 === mk ? undefined : 'numeric' });
+      ax = bars.map(function (b, n) { return n === 0 || n === 14 || n === nd - 1 ? String(n + 1) : ''; });
+    }
+    var pK = sum(L), pKm = pK * k.eff / k.kwh100 * 100, pE = pK * pr, pF = pKm / 100 * k.l100 * k.fuel, mx = Math.max.apply(null, bars.map(function (b) { return b.v; }).concat([0.1]));
+    h += '<div class="seg3 car-seg">' + [['w', 'Semaine'], ['m', 'Mois'], ['y', 'Année']].map(function (p2) { return '<button class="' + (per === p2[0] ? 'on' : '') + '" data-carper="' + p2[0] + '">' + p2[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="car-tiles">' +
+      '<div class="en-card"><b class="mono">' + eur(pE, 2) + '</b><small>coût de l’électricité</small></div>' +
+      '<div class="en-card"><b class="mono ' + (pF >= pE ? 'ok' : '') + '">' + eur(Math.abs(pF - pE), 2) + '</b><small>' + (pF >= pE ? 'économisés' : 'de plus') + ' / essence</small></div>' +
+      '<div class="en-card"><b class="mono">' + kwh(pK) + ' kWh</b><small>' + L.length + ' recharge' + (L.length > 1 ? 's' : '') + '</small></div>' +
+      '<div class="en-card"><b class="mono">≈ ' + fmt(pKm, 0) + ' km</b><small>en électrique</small></div></div>' +
+      '<div class="en-card car-chart"><small class="muted">kWh rechargés par ' + (per === 'y' ? 'mois' : 'jour') + ' · ' + esc(ttl) + '</small><div class="car-bars">' +
+      bars.map(function (b) { return '<i class="' + (b.v ? '' : 'z') + '" style="height:' + (b.v ? Math.max(4, b.v / mx * 100) : 3) + (b.v ? '%' : 'px') + '" title="' + kwh(b.v) + ' kWh"></i>'; }).join('') + '</div>' +
+      '<div class="car-ax">' + ax.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('') + '</div>' +
+      '<small class="muted">Soit ' + eur(k.kwh100 / k.eff * pr, 2) + ' aux 100 km en électrique, contre ' + eur(k.l100 * k.fuel, 2) + ' en essence (' + fmt(k.l100, 1) + ' L/100 à ' + fmt(k.fuel, 2) + ' €).</small></div>';
+    // détail des recharges : replié
+    h += '<details class="acc2 car-det"' + (carDet ? ' open' : '') + ' data-cardet><summary><span>Détail des recharges</span><span class="cnt">' + C.sessions.length + '</span>' + icon('down') + '</summary><div class="cost-list">' + (C.sessions.length ? C.sessions.slice().reverse().map(function (x) {
       var dt = new Date(+x.d.slice(0, 4), +x.d.slice(4, 6) - 1, +x.d.slice(6, 8)).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
       return '<div class="row' + (x.skip ? ' car-skip' : '') + '"><span class="ic">' + icon('car') + '</span><span><b>' + esc(dt) + ' · ' + x.from + ' → ' + x.to + '</b><small>' + (x.skip ? 'pas la voiture : non comptée' : kwh(x.kwh) + ' kWh · ' + eur(x.kwh * pr, 2) + ' · ' + fmt(x.h, 1) + ' h' + (x.soc0 != null && x.soc1 != null ? ' · batterie ' + fmt(x.soc0, 0) + ' → ' + fmt(x.soc1, 0) + ' %' : '')) + '</small></span>' +
         (C.src === 'byd' ? '' : '<button class="act" data-carskip="' + x.d + '|' + x.from + '">' + (x.skip ? 'Compter' : 'Pas la voiture') + '</button>') + '</div>';
-    }).join('') : '<p class="muted" style="padding:12px">Aucune recharge repérée pour l’instant.</p>') + '</div>';
+    }).join('') : '<p class="muted" style="padding:12px">Aucune recharge repérée pour l’instant.</p>') + '</div></details>';
     h += '<div class="lbl">Réglages</div><div class="card2 flat cost-list appl">' + [['kwh100', 'Consommation électrique', ' kWh/100 km', 0.2, 1], ['l100', 'Consommation en mode essence', ' L/100 km', 0.1, 1], ['fuel', 'Prix de l’essence', ' €/L', 0.01, 2]].map(function (r) {
       return '<div class="row"><span><b>' + r[1] + '</b><small>pour la comparaison</small></span><span class="cset"><b class="mono">' + fmt(k[r[0]], r[4]) + r[2] + '</b><span class="stp2"><button data-carcfg="' + r[0] + ':-' + r[3] + '" aria-label="Moins">−</button><button data-carcfg="' + r[0] + ':' + r[3] + '" aria-label="Plus">+</button></span></span></div>';
     }).join('') + '</div>';
@@ -6012,6 +6050,8 @@
     if (e.target.closest('[data-car-svc]')) {
       return api({ action: 'car.cfg', svcDone: true }).then(function (j) { if (COST && COST.data) COST.data.car = j.car; toast('Entretien noté : prochain dans 1 an ou 15 000 km'); if (sheet.dataset.view === 'car') renderCar(); }).catch(function () { toast('La maison ne répond pas, réessaie', true); });
     }
+    var cpb = e.target.closest('[data-carper]'); if (cpb) { carPer = cpb.getAttribute('data-carper'); return renderCar(); }
+    if (e.target.closest('[data-cardet] summary')) { carDet = !carDet; }
     if (e.target.closest('[data-byd-edit]')) { carEdit = true; return renderCar(); }
     if (e.target.closest('[data-byd-cancel]')) { carEdit = false; return renderCar(); }
     if (e.target.closest('[data-byd-save]')) {
