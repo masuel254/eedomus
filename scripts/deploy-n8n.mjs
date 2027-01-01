@@ -2217,6 +2217,7 @@ function sensOwnWatch(by) {
 }
 async function alarmOwnOrigin(A) {
   const W = CFG.alarmW;
+  A.ev.forEach((e) => { if (e.src === 'Autre (appli, API)') e.src = 'Appli eedomus (ou autre outil), pas l’appli Maison'; });
   // intrusion ou sirène : quel détecteur ou quelle porte (une seule recherche par événement)
   for (const e of A.ev) {
     if (e.id !== String(W.status) || !/intrusion|sir/i.test(e.v) || e.oTry === 2) continue;
@@ -2264,7 +2265,9 @@ async function alarmOwnWatch(by) {
     const c2 = others.filter((y) => { const d = t - tLoc(y.l); return d >= 0 && d <= 3000 && /alarme|pr.sence/i.test(y.n) && !/d.sarm.e : arr.t/i.test(y.n); })
       .sort((a, b) => ((bad ? (/intrusion/i.test(b.n) ? 1 : 0) - (/intrusion/i.test(a.n) ? 1 : 0) : 0) || (tLoc(b.l) - tLoc(a.l))));
     const why = c2.length ? c2[0].n : '';
-    A.ev.push({ id, v: x.n, at: x.l, src: why ? 'Règle' : 'Autre (appli, API)', det: why });
+    // pas une règle : commande de l'appli Maison (on sait de quel téléphone), sinon l'appli eedomus ou un autre outil
+    const cm = why ? null : (SD.cmdLog || []).filter((q) => Math.abs(tLoc(q.at) - t) <= 20000).pop();
+    A.ev.push({ id, v: x.n, at: x.l, src: why ? 'Règle' : cm ? 'Appli Maison' + (cm.who ? ' · ' + cm.who : '') : 'Appli eedomus (ou autre outil), pas l’appli Maison', det: why });
   });
   A.ev.forEach((e) => { if (e.id !== String(W.status) && !e.det && e.at) { const t = tLoc(e.at), y = others.filter((q) => { const d = t - tLoc(q.l); return d >= 0 && d <= 3000 && /alarme|pr.sence/i.test(q.n); })[0]; if (y) { e.det = y.n; e.src = 'Règle'; } } });
   A.init = 1; A.v = 4;
@@ -4157,7 +4160,7 @@ try {
     const r = await eedomus('set', 'action=periph.value&periph_id=' + encodeURIComponent(id) + '&value=' + encodeURIComponent(value));
     if (r.success !== 1) return reply(502, { ok: false, error: 'eedomus', detail: r.body });
     // commandes de l'alarme envoyées par Maison : pour dire « depuis l'appli Maison » dans l'historique
-    if (CFG.alarmW && id === String(CFG.alarmW.status)) SD.cmdLog = (SD.cmdLog || []).concat([{ at: localNow().slice(0, 19).replace('T', ' '), v: value }]).slice(-20);
+    if (CFG.alarmW && id === String(CFG.alarmW.status)) SD.cmdLog = (SD.cmdLog || []).concat([{ at: localNow().slice(0, 19).replace('T', ' '), v: value, who: (CFG.names || {})['p' + CFG.tokens.indexOf(body.token)] || '' }]).slice(-50);
     // Porte de garage : on retient l'état d'après la commande envoyée depuis l'appli
     if (id === String(CFG.logs.garage) && (value === '1' || value === '2')) {
       garageSet('unknown', 'commande'); garageCheckSoon();
