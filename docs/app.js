@@ -5586,6 +5586,16 @@
     }
     return h + '</div>';
   }
+  // appels Imou du mois, en % du quota gratuit (30 000), avec la projection à la fin du mois
+  var IMU = null, imuAsk = 0; try { IMU = JSON.parse(localStorage.getItem('maison-imu') || 'null'); } catch (e) {}
+  function imUsageHTML() {
+    if (Date.now() - imuAsk > 60000) { imuAsk = Date.now(); api({ action: 'im.usage' }).then(function (j) { IMU = j.usage; try { localStorage.setItem('maison-imu', JSON.stringify(IMU)); } catch (e) {} if (sheet.dataset.view === 'settings' && !sheet.hidden) renderSettings(); }).catch(function () {}); }
+    if (!IMU) return '';
+    var Q = 30000, d = new Date(), pct = IMU.n / Q * 100, el = (d.getDate() - 1) + (d.getHours() + d.getMinutes() / 60) / 24, nd = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    var proj = el > 0.2 ? IMU.n / el * nd / Q * 100 : null, cls = (proj || pct) > 90 ? 'bad' : (proj || pct) > 75 ? 'warn' : 'ok';
+    return '<div class="kv"><span>Appels Imou (caméras) ce mois</span><b class="' + cls + '">' + fmt(pct, pct < 10 ? 1 : 0) + ' %</b></div>' +
+      '<div class="kv"><span class="mu">' + fmt(IMU.n, 0) + ' sur 30 000' + (proj != null ? ' · fin du mois : ≈ ' + fmt(proj, 0) + ' %' : '') + '</span></div>';
+  }
   function renderSettings() {
     var L = LOG || { version: '—', releases: [], works: [], todo: [] };
     var h = '<div class="sh-hd"><h2>Réglages</h2><button class="close" data-close aria-label="Fermer">×</button></div>' +
@@ -5593,7 +5603,7 @@
       '<button class="act" data-update>Vérifier</button></div>' +
       '<div class="card"><div class="kv"><span>Connecté en tant que</span><b>' + esc(userName || '—') + '</b></div>' +
       '<div class="kv"><span>Box eedomus</span><b class="' + (offline ? 'bad' : 'ok') + '">' + (offline ? 'Hors ligne' : lastOk ? 'Connectée' : '…') + '</b></div>' +
-      '<div class="kv"><span>Netatmo</span><b class="' + (NT ? 'ok' : ntErr ? 'bad' : '') + '">' + (NT ? 'Connecté' : ntErr ? 'Indisponible' : '…') + '</b></div></div>' +
+      '<div class="kv"><span>Netatmo</span><b class="' + (NT ? 'ok' : ntErr ? 'bad' : '') + '">' + (NT ? 'Connecté' : ntErr ? 'Indisponible' : '…') + '</b></div>' + imUsageHTML() + '</div>' +
       pushHTML() + relayHTML() + linkyHTML() +
       '<h3>Suivi du projet</h3>' +
       '<details class="acc2"><summary><span>Ce qui fonctionne</span><span class="cnt ok">' + L.works.length + '</span>' + icon('down') + '</summary>' +
