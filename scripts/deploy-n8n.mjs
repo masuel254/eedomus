@@ -1621,7 +1621,7 @@ async function meteoWatch() {
 // rappel toutes les 3 min tant que ça dure, puis message de fin d'alerte.
 // Sécurité (toutes les 30 s) : un seul appel à eedomus pour les détecteurs de fumée, l'alarme, ses sirènes et ses détecteurs
 async function secuWatch() {
-  const W = CFG.alarmW, ids = (CFG.smoke || []).map((x) => x.id).concat(W ? [W.status].concat(W.sirens, W.motion.map((x) => x.id)) : []);
+  const W = CFG.alarmW, ids = (CFG.smoke || []).map((x) => x.id).concat(W ? [W.status].concat(W.sirens, W.motion.map((x) => x.id), W.zones) : [], (CFG.logs.doors || []).map((x) => String(x.id))).filter((x, i, a) => a.indexOf(x) === i);
   if (!ids.length) return;
   const r = await eedomus('get', 'action=periph.caract&periph_id=' + ids.join(','));
   if (r.success !== 1) return;
@@ -2061,6 +2061,7 @@ async function intrusionOrigin(t) {
     const e = h.filter((x) => /intrusion|sir/i.test(x.v) && Math.abs(tLoc(x.at) - t0) <= 5000).sort((a, b) => (a.at < b.at ? -1 : 1))[0];
     if (e) how = { src: e.src, det: e.det };
   } catch (e) {}
+  if (!how) { const e2 = ((SD.alarmOwn && SD.alarmOwn.ev) || []).find((x) => x.id === String(W.status) && /intrusion|sir/i.test(x.v) && Math.abs(tLoc(x.at) - t0) <= 5000); if (e2) how = { src: e2.det ? 'Macro' : e2.src, det: e2.det }; }
   // déclenchée à la main (site web, appli, Google…) : c'est un test ou une commande, pas un détecteur
   if (how && how.src && !/r.gle|macro/i.test(how.src)) { out.how = how; return out; }
   // 2) la règle d'intrusion qui a tourné juste avant, avec l'appareil qui l'a déclenchée
@@ -2128,7 +2129,9 @@ async function intrusionWatch(sb) {
   const prev = I.chg; I.chg = chg;
   if (!prev) return; // premier passage : rien à comparer
   const h = await eedomus('get', 'action=periph.history&periph_id=' + W.status + '&start_date=' + encodeURIComponent(prev));
-  const ev = (((h && h.body && h.body.history) || [])).filter((x) => /intrusion|sirene|sir.ne/i.test(String(x[0])) && String(x[1]) > (I.last || '')).map((x) => ({ v: String(x[0]), at: String(x[1]) }));
+  let ev = (((h && h.body && h.body.history) || [])).filter((x) => /intrusion|sirene|sir.ne/i.test(String(x[0])) && String(x[1]) > (I.last || '')).map((x) => ({ v: String(x[0]), at: String(x[1]) }));
+  // eedomus n'enregistre plus ces changements : notre propre historique (alarmOwnWatch, juste avant)
+  if (!ev.length) ev = ((SD.alarmOwn && SD.alarmOwn.ev) || []).filter((x) => x.id === String(W.status) && /intrusion|sir/i.test(x.v) && x.at > (I.last || '') && x.at >= String(prev).slice(0, 19)).map((x) => ({ v: x.v, at: x.at }));
   if (!ev.length) return;
   ev.sort((a, b) => (a.at < b.at ? -1 : 1));
   I.last = ev[ev.length - 1].at;
@@ -2185,9 +2188,71 @@ async function armArrivalWatch(sb) {
   const names = who.map((w) => w.split(' ')[0]), nm = names.length > 1 ? names.slice(0, -1).join(', ') + ' et ' + names[names.length - 1] : names[0];
   await pushNotify({ tag: 'armarr', title: '🔔 Alarme activée alors que ' + nm + (names.length > 1 ? ' arrivent' : ' arrive'), body: txt + ' de la maison. L’alarme vient de s’activer toute seule car plus personne n’était à la maison. Pense à la couper (appli Maison, onglet Alarme) avant d’ouvrir la porte, sinon la sirène se déclenchera.', badge: 1 });
 }
+// Historique de l'alarme tenu par le serveur : depuis le 31/12/2026, eedomus n'enregistre plus les changements de l'alarme
+// et de ses zones faits par ses règles. Dès que l'alarme ou une zone change (vu toutes les 30 s), on relit la liste des règles :
+// chaque valeur (Activée, Tempo Intrusion Détectée, Sirene, Desactivée, OUI, NON…) y a sa date de dernier passage,
+// et la règle qui a tourné à la même seconde dit pourquoi (Coucher, Famille partie…). 30 jours gardés.
+// Historique des détecteurs de mouvement, portes, portail et garage tenu par le serveur (copie de secours de celui d'eedomus) :
+// chaque changement vu toutes les 30 s, avec son heure exacte. Format court [id, état, date] : environ 50 octets par
+// événement, quelques centaines par jour, 7 jours gardés (moins de 200 Ko).
+function sensOwnWatch(by) {
+  const W = CFG.alarmW, S = SD.sensOwn = SD.sensOwn || { chg: {}, ev: [] };
+  const mot = {}; W.motion.forEach((x) => { mot[x.id] = 1; });
+  const ids = W.motion.map((x) => x.id).concat((CFG.logs.doors || []).map((x) => String(x.id)));
+  ids.forEach((id) => {
+    const b = by[id]; if (!b) return; const c = String(b.last_value_change || '').slice(0, 19);
+    if (S.chg[id] === c) return;
+    const had = S.chg[id] !== undefined; S.chg[id] = c; if (!had || !c) return;
+    let t = String(b.last_value_text || b.last_value || '');
+    if (mot[id]) t = String(b.last_value) === '100' ? 'Mouvement' : 'Aucun mouvement';
+    S.ev.push([id, t.slice(0, 30), c]);
+  });
+  const lim = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+  if (S.ev.length && S.ev[0][2] < lim) S.ev = S.ev.filter((e) => e[2] >= lim);
+  if (S.ev.length > 8000) S.ev = S.ev.slice(-8000);
+}
+async function alarmOwnWatch(by) {
+  const W = CFG.alarmW, A = SD.alarmOwn = SD.alarmOwn || { chg: {}, seen: {}, ev: [] };
+  const ids = [W.status].concat(W.zones || []);
+  let moved = false;
+  const zn = { '1029080': 'Portes', '1029099': 'Détecteurs du bas', '1029098': 'Détecteurs de l’étage', '922325': 'Mode', '3532306': 'Invité' };
+  ids.forEach((id) => { const b = by[id]; if (!b) return; const c = String(b.last_value_change || ''); if (A.chg[id] !== c) {
+    if (A.chg[id] !== undefined) { moved = true;
+      // zones et réglages : leur nouvel état, à l'heure exacte du changement (lu toutes les 30 s)
+      if (id !== String(W.status)) { const v = String(b.last_value); A.ev.push({ id, v: (zn[id] || 'Zone') + ' : ' + (id === '922325' ? (v === '0' ? 'Automatique' : 'Manuel') : v === '1' ? 'OUI' : 'NON'), at: c.slice(0, 19), src: '', det: '' }); }
+    }
+    A.chg[id] = c; } });
+  const first = A.v !== 4; if (!moved && !first) return;
+  if (first) { A.seen = {}; A.ev = A.ev.filter((e) => e.id !== String(W.status)); }
+  const list = await ewList(true), names = await ewNames();
+  const norm = (g) => String(g || '').replace(/[ ]+/g, ' ').trim();
+  // groupe d'une règle de menu : « [nom de l'appareil pièce] »
+  const pre = ids.filter((id) => names[id]).map((id) => ['[' + norm(names[id]), id]).sort((a, b) => b[0].length - a[0].length);
+  const gid = (g) => { g = norm(g); const m = pre.find((q) => g.indexOf(q[0]) === 0 && (g.charAt(q[0].length) === ' ' || g.charAt(q[0].length) === ']')); return m ? m[1] : null; };
+  const others = list.filter((x) => x.l && norm(x.g).charAt(0) !== '[');
+  list.forEach((x) => {
+    const id = gid(x.g); if (!id || !x.l) return;
+    if (A.seen[x.id] === x.l) return;
+    const had = A.seen[x.id] !== undefined; A.seen[x.id] = x.l;
+    if (!had && first && tLoc(x.l) < Date.now() + 3600000 - 24 * 3600000) return; // premier passage : on reprend seulement les dernières 24 h
+    // la règle qui l'a fait : lancée juste avant ou à la même seconde ; une intrusion vient d'une règle « Intrusion » ;
+    // « Désarmée : arrêt des sirènes » est une suite du désarmement, pas sa cause
+    const t = tLoc(x.l), bad = /intrusion|sir/i.test(x.n);
+    const c2 = others.filter((y) => { const d = t - tLoc(y.l); return d >= 0 && d <= 3000 && /alarme|pr.sence/i.test(y.n) && !/d.sarm.e : arr.t/i.test(y.n); })
+      .sort((a, b) => ((bad ? (/intrusion/i.test(b.n) ? 1 : 0) - (/intrusion/i.test(a.n) ? 1 : 0) : 0) || (tLoc(b.l) - tLoc(a.l))));
+    const why = c2.length ? c2[0].n : '';
+    A.ev.push({ id, v: x.n, at: x.l, src: why ? 'Règle' : 'Autre (appli, API)', det: why });
+  });
+  A.ev.forEach((e) => { if (e.id !== String(W.status) && !e.det && e.at) { const t = tLoc(e.at), y = others.filter((q) => { const d = t - tLoc(q.l); return d >= 0 && d <= 3000 && /alarme|pr.sence/i.test(q.n); })[0]; if (y) { e.det = y.n; e.src = 'Règle'; } } });
+  A.init = 1; A.v = 4;
+  const lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  A.ev = A.ev.filter((e) => e.at >= lim).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-500);
+}
 async function alarmWatch(r) {
   const W = CFG.alarmW; if (!W) return;
   const by = {}; [].concat(r.body).forEach((b) => { by[String(b.periph_id)] = b; });
+  try { sensOwnWatch(by); } catch (e) {}
+  try { await alarmOwnWatch(by); SD.alarmOwnErr = null; } catch (e) { SD.alarmOwnErr = String(e && (e.stack || e.message) || e).slice(0, 300); }
   try { await intrusionWatch(by[W.status]); } catch (e) {}
   try { await armArrivalWatch(by[W.status]); } catch (e) {}
   const st = by[W.status] ? String(by[W.status].last_value) : null;
@@ -4081,6 +4146,8 @@ try {
   }
 
   // Journaux des 3 derniers jours : présence, alarme, portes (+ état de la porte de garage)
+  if (body.action === 'sens.own') { const S = SD.sensOwn || { ev: [] }; return reply(200, { ok: true, n: S.ev.length, size: JSON.stringify(S.ev).length, ev: S.ev.slice(-Math.min(500, Number(body.n) || 100)) }); }
+  if (body.action === 'alarm.own') return reply(200, { ok: true, ev: ((SD.alarmOwn && SD.alarmOwn.ev) || []).slice(-100), err: SD.alarmOwnErr || null, v: SD.alarmOwn ? SD.alarmOwn.v : null, n: SD.alarmOwn ? Object.keys(SD.alarmOwn.chg).length : null }); // historique de l'alarme tenu par le serveur
   if (body.action === 'logs') {
     const kind = String(body.kind || '');
     const list = CFG.logs[kind];
@@ -4116,6 +4183,17 @@ try {
       events.sort((x, y) => (x.date < y.date ? 1 : -1));
       SD.logs[kind] = { at: Date.now(), events };
       SD.logsFail = SD.logsFail || {}; SD.logsFail[kind] = failed;
+    }
+    if (kind === 'doors' && SD.sensOwn) {
+      const have = {}; events.forEach((e) => { have[e.id + '|' + e.date] = 1; });
+      const nm = {}; (CFG.logs.doors || []).forEach((x) => { nm[String(x.id)] = x.name; });
+      const lim7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      events = events.concat(SD.sensOwn.ev.filter((e) => nm[e[0]] && e[2] >= lim7 && !have[e[0] + '|' + e[2]]).map((e) => ({ id: Number(e[0]), name: nm[e[0]], text: e[1], date: e[2] }))).sort((x, y) => (x.date < y.date ? 1 : -1));
+    }
+    if (kind === 'alarm' && SD.alarmOwn) {
+      const have = {}; events.forEach((e) => { have[e.id + '|' + e.date] = 1; });
+      const lim3 = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+      events = events.concat(SD.alarmOwn.ev.filter((e) => e.id === String(CFG.alarmW.status) && e.at >= lim3 && !have[e.id + '|' + e.at]).map((e) => ({ id: Number(e.id), name: 'Alarme', text: e.v, date: e.at, src: e.det || e.src }))).sort((x, y) => (x.date < y.date ? 1 : -1));
     }
     const out = { ok: true, kind, events, partial: !!(SD.logsFail && SD.logsFail[kind]) };
     if (kind === 'doors') {

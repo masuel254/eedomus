@@ -1,7 +1,18 @@
 {
-  "version": "2.155.0",
+  "version": "2.156.0",
   "date": "2027-01-01",
   "releases": [
+    {
+      "version": "2.156.0",
+      "date": "2027-01-01",
+      "time": "23:49",
+      "title": "Alarme : historique tenu par la maison",
+      "changes": [
+        "eedomus n'enregistre plus l'historique de l'alarme depuis le 31/12 : le serveur le tient lui-même (armement, intrusion, sirène, désarmement, zones) et dit quelle règle l'a fait.",
+        "Onglet Alarme : nouvelle partie « Ce qui s'est passé » (2 derniers jours), et l'alerte d'intrusion repart même sans l'historique d'eedomus.",
+        "Copie de secours de l'historique des détecteurs, portes, portail et garage (7 jours, moins de 200 Ko)."
+      ]
+    },
     {
       "version": "2.155.0",
       "date": "2027-01-01",
@@ -4545,5 +4556,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "22:47"
+  "time": "23:49"
 }

@@ -2272,7 +2272,24 @@
         return '<div class="aa-r' + (r[0] ? ' done' : i === nx ? ' now' : '') + '"><span class="aa-t">' + esc(r[1]) + '</span><span><b>' + esc(r[2]) + (i === nx ? ' <em>Prochaine</em>' : '') + '</b><small>' + esc(r[3]) + '</small></span></div>';
       }).join('') + '</div>';
     }
-    return h + tl + (eve && !night ? '<div class="lbl">En journée</div><div class="card2 flat">' + leave + '</div>' : '');
+    return h + tl + alOwnHTML() + (eve && !night ? '<div class="lbl">En journée</div><div class="card2 flat">' + leave + '</div>' : '');
+  }
+  // historique de l'alarme tenu par le serveur (eedomus ne l'enregistre plus) : les 2 derniers jours, le plus récent en haut
+  var ALOWN = null, alownAsk = 0; try { ALOWN = JSON.parse(localStorage.getItem('maison-alown') || 'null'); } catch (e) {}
+  function alOwnHTML() {
+    if (Date.now() - alownAsk > 60000) { alownAsk = Date.now(); api({ action: 'alarm.own' }).then(function (j) { var ch = JSON.stringify(j.ev) !== JSON.stringify(ALOWN); ALOWN = j.ev; try { localStorage.setItem('maison-alown', JSON.stringify(ALOWN)); } catch (e) {} if (ch && TAB === 'alarm' && !busy()) render(); }).catch(function () {}); }
+    if (!ALOWN || !ALOWN.length) return '';
+    var lim = new Date(Date.now() - 48 * 3600000), lk = lim.getFullYear() + '-' + String(lim.getMonth() + 1).padStart(2, '0') + '-' + String(lim.getDate()).padStart(2, '0') + ' ' + String(lim.getHours()).padStart(2, '0') + ':' + String(lim.getMinutes()).padStart(2, '0');
+    var L = ALOWN.filter(function (e) { return e.at >= lk; }).slice().reverse(); if (!L.length) return '';
+    var lab = { 'Activée': ['🔒', 'Alarme activée'], 'Desactivée': ['🔓', 'Alarme désactivée'], 'Tempo Intrusion Détectée': ['⚠️', 'Intrusion détectée'], 'Sirene': ['🚨', 'Sirène'], 'Activation Temporisée': ['⏳', 'Activation temporisée'] };
+    var today = new Date(), dk = function (at) { var q = new Date(+at.slice(0, 4), +at.slice(5, 7) - 1, +at.slice(8, 10)); var y = new Date(today); y.setDate(y.getDate() - 1); return q.toDateString() === today.toDateString() ? 'Aujourd’hui' : q.toDateString() === y.toDateString() ? 'Hier' : q.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }); };
+    var h = '<div class="lbl">Ce qui s’est passé</div><div class="card2 flat aa-tl aa-own">', lastD = '';
+    L.forEach(function (e) {
+      var d = dk(e.at), m = lab[e.v] || ['•', e.v], bad = /intrusion|sir/i.test(e.v);
+      if (d !== lastD) { h += '<div class="aa-d">' + esc(d) + '</div>'; lastD = d; }
+      h += '<div class="aa-r' + (bad ? ' bad' : '') + '"><span class="aa-t">' + esc(e.at.slice(11, 16).replace(':', 'h')) + '</span><span><b>' + m[0] + ' ' + esc(m[1]) + '</b>' + (e.det ? '<small>' + esc(String(e.det).replace(/^Alarme - /, '').replace(/^Présence - /, '')) + '</small>' : e.src ? '<small>' + esc(e.src) + '</small>' : '') + '</span></div>';
+    });
+    return h + '</div>';
   }
   function alarmHTML() {
     var A = CFG.alarm || { items: [] }, v = num(A.status), st = ALARM_STATE[v] || [(STATES[A.status] || {}).text || '—', ''], armed = v != null && v !== 0;
