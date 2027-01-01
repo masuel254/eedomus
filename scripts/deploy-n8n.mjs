@@ -1592,19 +1592,26 @@ async function meteoWatch() {
   let stormNow = false;
   if (st && near(st)) {
     stormNow = true;
-    if (M.stormKey !== st.key) { M.stormKey = st.key; M.windKey = (((d.alerts || []).find((x) => x.type === 'wind')) || {}).key || M.windKey;
+    // même épisode si une alerte est partie il y a moins de 24 h (la prévision décale souvent l'heure de début) ;
+    // on ne renvoie que si les rafales prévues montent nettement (+15 km/h)
+    if (!M.stormAt && M.stormKey) { M.stormAt = Date.now(); M.stormGust = st.gust || 0; } // épisode en cours avant cette règle
+    const sameEp = M.stormAt && Date.now() - M.stormAt < 24 * 3600000 && !(st.gust >= (M.stormGust || 0) + 15);
+    if (M.stormKey !== st.key && sameEp) M.stormKey = st.key;
+    if (M.stormKey !== st.key) { M.stormKey = st.key; M.stormAt = Date.now(); M.stormGust = st.gust || 0; M.windKey = (((d.alerts || []).find((x) => x.type === 'wind')) || {}).key || M.windKey;
       await pushNotify({ tag: 'storm', title: '⚠️ ' + st.title, body: st.text }); }
   }
   // neige (une seule notification par épisode)
   const sn = (d.alerts || []).find((x) => x.type === 'snow');
+  if (sn && near(sn) && M.snowKey !== sn.key && M.snowAt && Date.now() - M.snowAt < 24 * 3600000) M.snowKey = sn.key; // même épisode
   if (sn && near(sn) && M.snowKey !== sn.key) {
-    M.snowKey = sn.key;
+    M.snowKey = sn.key; M.snowAt = Date.now();
     await pushNotify({ tag: 'snow', title: '❄️ ' + sn.title, body: sn.text });
   }
   const w = (d.alerts || []).find((x) => x.type === 'wind');
   const soon = near(w) && !stormNow;
+  if (w && soon && M.windKey !== w.key && M.windAt && Date.now() - M.windAt < 24 * 3600000) M.windKey = w.key; // même épisode
   if (w && soon && M.windKey !== w.key) {
-    M.windKey = w.key;
+    M.windKey = w.key; M.windAt = Date.now();
     const when = meteoWhen(w.first, d.hours.length ? d.hours[0].t.slice(0, 10) : w.key);
     await pushNotify({ tag: 'meteo', title: 'Rafales à ' + w.gust + ' km/h prévues', body: when.charAt(0).toUpperCase() + when.slice(1) + ' · replier la pergola et bien fermer le dôme de la piscine' });
   }

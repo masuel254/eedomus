@@ -1,7 +1,17 @@
 {
-  "version": "2.154.1",
+  "version": "2.154.2",
   "date": "2027-01-01",
   "releases": [
+    {
+      "version": "2.154.2",
+      "date": "2027-01-01",
+      "time": "18:47",
+      "title": "Alertes tempête : une par épisode",
+      "changes": [
+        "Une seule alerte par tempête, neige ou coup de vent : si la prévision décale l'heure de début, on ne renvoie plus de notification.",
+        "Nouvelle alerte seulement si les rafales prévues montent nettement (15 km/h de plus) ou pour un nouvel épisode plus de 24 h après."
+      ]
+    },
     {
       "version": "2.154.1",
       "date": "2027-01-01",
@@ -4524,5 +4534,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "13:49"
+  "time": "18:47"
 }
