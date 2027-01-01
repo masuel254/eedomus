@@ -2287,7 +2287,23 @@
     L.forEach(function (e) {
       var d = dk(e.at), m = lab[e.v] || ['•', e.v], bad = /intrusion|sir/i.test(e.v);
       if (d !== lastD) { h += '<div class="aa-d">' + esc(d) + '</div>'; lastD = d; }
-      h += '<div class="aa-r' + (bad ? ' bad' : '') + '"><span class="aa-t">' + esc(e.at.slice(11, 16).replace(':', 'h')) + '</span><span><b>' + m[0] + ' ' + esc(m[1]) + '</b>' + (e.det ? '<small>' + esc(String(e.det).replace(/^Alarme - /, '').replace(/^Présence - /, '')) + '</small>' : e.src ? '<small>' + esc(e.src) + '</small>' : '') + '</span></div>';
+      var sub = e.det ? String(e.det).replace(/^Alarme - /, '').replace(/^Présence - /, '') : e.src || '';
+      var lines = sub ? [sub] : [];
+      if (bad) {
+        // le plus précis possible : porte ou volumétrique (quelle zone), quel détecteur et à quelle seconde, ce qui a lancé l'alerte
+        var o = e.o || [], dr = o.filter(function (x) { return x.k === 'door'; }), mv = o.filter(function (x) { return x.k !== 'door'; }), rn = e.det || '';
+        var rn0 = rn.split('(')[0], zone = /en bas|rdc|rez/i.test(rn0) ? 'rez-de-chaussée' : /haut|[ée]tage/i.test(rn0) ? 'étage' : '';
+        var ty = dr.length && mv.length ? 'porte + volumétrique' : dr.length || /porte|ouverture/i.test(rn) ? 'porte' : mv.length || /volum|mouvement|mvt/i.test(rn) ? 'volumétrique' + (zone ? ' ' + zone : '') : '';
+        var sec = function (a, b) { if (!a || !b) return ''; var d = Math.round((new Date('2000-01-01T' + b) - new Date('2000-01-01T' + a)) / 1000); return d > 0 ? ' (' + (d >= 60 ? Math.floor(d / 60) + ' min ' + String(d % 60).padStart(2, '0') + ' s' : d + ' s') + ' avant l’alerte)' : d === 0 ? ' (à la même seconde)' : ''; };
+        var hs = function (t) { return t ? t.replace(':', 'h') : ''; };
+        lines = [];
+        if (e.trig) lines.push('Lancée par : ' + (e.trig.arm ? 'l’armement de l’alarme lui-même, pas un passage' : (e.trig.k === 'door' ? 'ouverture ' : 'détecteur ') + e.trig.n) + ' à ' + hs(e.trig.at));
+        o.forEach(function (x) { lines.push((x.k === 'door' ? 'Porte : ' + x.n + ' ouverte à ' : 'Détecteur : ' + x.n + ' · dernier mouvement à ') + hs(x.at) + sec(x.at, e.at.slice(11, 19)) + (x.arm ? ' · encore en mouvement à l’armement' : '')); });
+        if (!o.length) lines.push(e.oTry ? 'Aucun détecteur ni porte retrouvé dans les 2 min avant' : 'Recherche du détecteur…');
+        if (rn) lines.push('Règle : ' + rn.replace(/^Alarme - /, ''));
+        m = [m[0], m[1] + (ty ? ' (' + ty + ')' : '')];
+      }
+      h += '<div class="aa-r' + (bad ? ' bad' : '') + '"><span class="aa-t">' + esc(e.at.slice(11, 16).replace(':', 'h')) + '<em>' + esc(e.at.slice(17, 19)) + ' s</em></span><span><b>' + m[0] + ' ' + esc(m[1]) + '</b>' + lines.map(function (l) { return '<small>' + esc(l) + '</small>'; }).join('') + '</span></div>';
     });
     return h + '</div>';
   }

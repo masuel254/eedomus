@@ -1,7 +1,17 @@
 {
-  "version": "2.156.1",
+  "version": "2.157.0",
   "date": "2027-01-01",
   "releases": [
+    {
+      "version": "2.157.0",
+      "date": "2027-01-01",
+      "time": "23:58",
+      "title": "Intrusions détaillées",
+      "changes": [
+        "Chaque intrusion dit si c'est une porte ou le volumétrique (rez-de-chaussée ou étage), quel détecteur ou quelle porte, à la seconde près, et combien de temps avant l'alerte.",
+        "Elle dit aussi ce qui a lancé l'alerte : un vrai passage, ou l'armement de l'alarme lui-même. La notification précise porte ou volumétrique."
+      ]
+    },
     {
       "version": "2.156.1",
       "date": "2027-01-01",
@@ -4565,5 +4575,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:52"
+  "time": "23:58"
 }

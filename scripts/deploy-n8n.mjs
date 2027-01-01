@@ -2139,7 +2139,8 @@ async function intrusionWatch(sb) {
   const src = await intrusionOrigin(t), txt = intrText(src);
   const ringing = String(sb.last_value) === '14';
   const manual = intrHow(src.how), who = await whereText();
-  await pushNotify({ tag: 'alarm', title: (siren ? '🚨 Alarme : ' : '⚠️ Intrusion détectée : ') + (manual ? 'déclenchée à la main' : src.length ? src.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ') : 'origine inconnue'),
+  const kindTxt = src.some((x) => x.kind === 'door') ? (src.some((x) => x.kind === 'motion') ? ' (porte + volumétrique)' : ' (porte)') : src.length ? ' (volumétrique)' : '';
+  await pushNotify({ tag: 'alarm', title: (siren ? '🚨 Alarme' + kindTxt + ' : ' : '⚠️ Intrusion' + kindTxt + ' : ') + (manual ? 'déclenchée à la main' : src.length ? src.map((x) => x.name).filter((x, i, a) => a.indexOf(x) === i).join(', ') : 'origine inconnue'),
     body: txt.charAt(0).toUpperCase() + txt.slice(1) + (siren ? (ringing ? ' · la sirène sonne' : ' · sirène déclenchée') : ' · la sirène part si l’alarme n’est pas coupée') + ' · regarde les caméras' + (who ? ' · ' + who : ''), badge: 1 });
   if (ringing) SD.alarmRing = { on: true, at: t.slice(11, 16).replace(':', 'h'), remind: Date.now(), src: txt };
   SD.intrLog = (SD.intrLog || []).concat([{ at: t, siren, src, how: src.how || null }]).slice(-20);
@@ -2214,6 +2215,25 @@ function sensOwnWatch(by) {
     S.ev = m.concat(d).sort((a, b) => (a[2] < b[2] ? -1 : 1));
   }
 }
+async function alarmOwnOrigin(A) {
+  const W = CFG.alarmW;
+  // intrusion ou sirène : quel détecteur ou quelle porte (une seule recherche par événement)
+  for (const e of A.ev) {
+    if (e.id !== String(W.status) || !/intrusion|sir/i.test(e.v) || e.oTry === 2) continue;
+    e.oTry = 2;
+    try { e.o = (await intrusionOrigin(e.at)).map((x) => ({ k: x.kind, n: x.name, at: String(x.at || '').slice(11, 19), arm: !!x.arm })); } catch (er) {}
+    // ce qui a lancé la règle d'intrusion (historique de la règle) : un détecteur, une porte, ou l'armement lui-même
+    try {
+      const R = (await ewList(false)).find((x) => x.n === e.det);
+      if (R) {
+        const rh = await ewRuleHisto(R.id, 10), t0 = tLoc(e.at);
+        const y = rh.filter((q) => Math.abs(t0 - tLoc(q.at)) <= 5000).sort((a, b) => Math.abs(t0 - tLoc(a.at)) - Math.abs(t0 - tLoc(b.at)))[0];
+        if (y) { const arm = y.p === String(W.status) || (W.zones || []).includes(y.p), nm = arm ? null : intrName(y.p, y.pn);
+          e.trig = { arm, k: nm ? nm.kind : null, n: nm ? nm.name : (y.p === String(W.status) ? 'armement de l’alarme' : 'changement de zone'), at: y.at.slice(11, 19) }; }
+      }
+    } catch (er) {}
+  }
+}
 async function alarmOwnWatch(by) {
   const W = CFG.alarmW, A = SD.alarmOwn = SD.alarmOwn || { chg: {}, seen: {}, ev: [] };
   const ids = [W.status].concat(W.zones || []);
@@ -2225,7 +2245,7 @@ async function alarmOwnWatch(by) {
       if (id !== String(W.status)) { const v = String(b.last_value); A.ev.push({ id, v: (zn[id] || 'Zone') + ' : ' + (id === '922325' ? (v === '0' ? 'Automatique' : 'Manuel') : v === '1' ? 'OUI' : 'NON'), at: c.slice(0, 19), src: '', det: '' }); }
     }
     A.chg[id] = c; } });
-  const first = A.v !== 4; if (!moved && !first) return;
+  const first = A.v !== 4; if (!moved && !first) return alarmOwnOrigin(A);
   if (first) { A.seen = {}; A.ev = A.ev.filter((e) => e.id !== String(W.status)); }
   const list = await ewList(true), names = await ewNames();
   const norm = (g) => String(g || '').replace(/[ ]+/g, ' ').trim();
@@ -2248,6 +2268,7 @@ async function alarmOwnWatch(by) {
   });
   A.ev.forEach((e) => { if (e.id !== String(W.status) && !e.det && e.at) { const t = tLoc(e.at), y = others.filter((q) => { const d = t - tLoc(q.l); return d >= 0 && d <= 3000 && /alarme|pr.sence/i.test(q.n); })[0]; if (y) { e.det = y.n; e.src = 'Règle'; } } });
   A.init = 1; A.v = 4;
+  await alarmOwnOrigin(A);
   const lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
   A.ev = A.ev.filter((e) => e.at >= lim).sort((a, b) => (a.at < b.at ? -1 : 1)).slice(-500);
 }
