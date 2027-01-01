@@ -2194,7 +2194,7 @@ async function armArrivalWatch(sb) {
 // et la règle qui a tourné à la même seconde dit pourquoi (Coucher, Famille partie…). 30 jours gardés.
 // Historique des détecteurs de mouvement, portes, portail et garage tenu par le serveur (copie de secours de celui d'eedomus) :
 // chaque changement vu toutes les 30 s, avec son heure exacte. Format court [id, état, date] : environ 50 octets par
-// événement, quelques centaines par jour, 7 jours gardés (moins de 200 Ko).
+// événement, quelques centaines par jour : mouvements 7 jours, ouvertures 30 jours (moins de 300 Ko).
 function sensOwnWatch(by) {
   const W = CFG.alarmW, S = SD.sensOwn = SD.sensOwn || { chg: {}, ev: [] };
   const mot = {}; W.motion.forEach((x) => { mot[x.id] = 1; });
@@ -2207,9 +2207,12 @@ function sensOwnWatch(by) {
     if (mot[id]) t = String(b.last_value) === '100' ? 'Mouvement' : 'Aucun mouvement';
     S.ev.push([id, t.slice(0, 30), c]);
   });
-  const lim = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-  if (S.ev.length && S.ev[0][2] < lim) S.ev = S.ev.filter((e) => e[2] >= lim);
-  if (S.ev.length > 8000) S.ev = S.ev.slice(-8000);
+  // mouvements : 7 jours ; ouvertures (portes, portail, garage) : 30 jours
+  const l7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10), l30 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  if (S.ev.length && (S.ev[0][2] < l7 || S.ev.length > 9000)) {
+    const m = S.ev.filter((e) => mot[e[0]] && e[2] >= l7).slice(-6000), d = S.ev.filter((e) => !mot[e[0]] && e[2] >= l30).slice(-3000);
+    S.ev = m.concat(d).sort((a, b) => (a[2] < b[2] ? -1 : 1));
+  }
 }
 async function alarmOwnWatch(by) {
   const W = CFG.alarmW, A = SD.alarmOwn = SD.alarmOwn || { chg: {}, seen: {}, ev: [] };
@@ -4187,7 +4190,7 @@ try {
     if (kind === 'doors' && SD.sensOwn) {
       const have = {}; events.forEach((e) => { have[e.id + '|' + e.date] = 1; });
       const nm = {}; (CFG.logs.doors || []).forEach((x) => { nm[String(x.id)] = x.name; });
-      const lim7 = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+      const lim7 = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10); // ouvertures : 30 jours
       events = events.concat(SD.sensOwn.ev.filter((e) => nm[e[0]] && e[2] >= lim7 && !have[e[0] + '|' + e[2]]).map((e) => ({ id: Number(e[0]), name: nm[e[0]], text: e[1], date: e[2] }))).sort((x, y) => (x.date < y.date ? 1 : -1));
     }
     if (kind === 'alarm' && SD.alarmOwn) {

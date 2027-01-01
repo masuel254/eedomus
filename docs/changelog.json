@@ -1,7 +1,16 @@
 {
-  "version": "2.156.0",
+  "version": "2.156.1",
   "date": "2027-01-01",
   "releases": [
+    {
+      "version": "2.156.1",
+      "date": "2027-01-01",
+      "time": "23:52",
+      "title": "Ouvertures : 30 jours d'historique",
+      "changes": [
+        "L'historique des portes, du portail et du garage est gardé 30 jours par le serveur (mouvements : 7 jours)."
+      ]
+    },
     {
       "version": "2.156.0",
       "date": "2027-01-01",
@@ -4556,5 +4565,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "23:49"
+  "time": "23:52"
 }

@@ -2847,7 +2847,7 @@
     h += doorHistHTML(r);
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
   }
-  // Historique des ouvertures / fermetures des portes de la pièce (Cellier, Entrée, Garage) : journal « portes » du serveur, 7 jours
+  // Historique des ouvertures / fermetures des portes de la pièce (Cellier, Entrée, Garage) : journal « portes » du serveur, 30 jours
   function doorHistHTML(r) {
     var ids = r.items.filter(function (it) { return CFG.status.doors.indexOf(it.id) >= 0 || it.id === CFG.dock.garage; }).map(function (it) { return String(it.id); });
     if (!ids.length) return '';
@@ -2855,7 +2855,7 @@
     var L = LOGS.doors, d = L && L.data, h = '<div class="lbl" style="margin:14px 0 6px 4px">Historique · ouvertures et fermetures</div>';
     if (!d) return h + '<p class="muted">Lecture de l\'historique eedomus…</p>';
     var evs = d.events.filter(function (e) { return ids.indexOf(String(e.id)) >= 0 && !/en attente/i.test(e.text); });
-    if (!evs.length) return h + '<p class="muted">Aucune ouverture sur les 7 derniers jours.</p>';
+    if (!evs.length) return h + '<p class="muted">Aucune ouverture sur les 30 derniers jours.</p>';
     var cur = '', out = '';
     evs.slice(0, 60).forEach(function (e) {
       var dl = dayLabel(e.date), dt = new Date(e.date.replace(' ', 'T')), isGar = String(e.id) === String(CFG.dock.garage);
