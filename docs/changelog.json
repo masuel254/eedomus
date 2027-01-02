@@ -1,7 +1,17 @@
 {
-  "version": "2.158.3",
+  "version": "2.158.4",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.4",
+      "date": "2027-01-02",
+      "time": "11:09",
+      "title": "Capteur à changer : la carte s'enlève seule",
+      "changes": [
+        "À l'ouverture des notifications, l'appli revérifie les piles et les capteurs : si tout remarche, la carte « À traiter » disparaît toute seule.",
+        "Si le capteur répond mais ne voit plus la porte s'ouvrir, la carte dit « À vérifier » (aimant)."
+      ]
+    },
     {
       "version": "2.158.3",
       "date": "2027-01-02",
@@ -4642,5 +4652,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "10:43"
+  "time": "11:09"
 }

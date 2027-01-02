@@ -1314,7 +1314,7 @@
     caches.open('maison-notifs').then(function (c) { return c.match('./__notifs'); }).then(function (r) { return r ? r.json() : []; }).then(function (l) {
       var mine = nfClean(l || []), have = {}; mine.forEach(function (n) { have[n.at] = 1; });
       NOTIFS = mine.concat(NOTIFS.filter(function (n) { return !have[n.at]; })).sort(function (a, b) { return a.at - b.at; }).slice(-30);
-      if (!sheet.hidden && sheet.dataset.view === 'notifs') { store.set('maison.notifs.seen', Date.now()); renderNotifs(); }
+      if (!sheet.hidden && sheet.dataset.view === 'notifs') { store.set('maison.notifs.seen', Date.now()); renderNotifs(); battNotifs(); }
       else if (CFG && lastOk && !busy()) render();
     }).catch(function () {});
   }
@@ -1336,7 +1336,7 @@
   }
   // NF_PREV : date de la visite précédente de la cloche ; les alertes plus récentes sont mises en avant (« Nouveau »)
   var NF_PREV = 0;
-  function openNotifs() { nfSrvAt = 0; sheet.scrollTop = 0; NF_PREV = notifSeen(); store.set('maison.notifs.seen', Date.now()); openSheet('notifs'); loadNotifs(); if (CFG) render(); }
+  function openNotifs() { nfSrvAt = 0; sheet.scrollTop = 0; NF_PREV = notifSeen(); store.set('maison.notifs.seen', Date.now()); openSheet('notifs'); loadNotifs(); battNotifs(); if (CFG) render(); }
   function goNotif(tag) {
     closeSheet();
     if (tag === 'garage') return openLogs('doors');
@@ -1433,6 +1433,8 @@
       // électrolyseur : on sait s'il est revenu, et depuis quand il est coupé
       if (tg === 'poolexo' && IQ && IQ.exo) { if (IQ.exo.online) return; if (IQ.exo.since) since = IQ.exo.since; }
       if (tg === 'smoke' && !smokeOn().length) return;
+      // piles et capteurs : relevé du serveur plus récent que l'alerte ; s'il n'y a plus rien à changer, la carte s'en va toute seule
+      if (tg === 'batt' && BATT && BATT.at > last.at) { if (!BATT.low.length) return; last = battLive(last); }
       if (dis[tg] && dis[tg] >= last.at) return; // « C'est noté » : caché jusqu'à la prochaine alerte de ce type
       ep.forEach(function (n) { inPri[n.at] = 1; });
       pri.push({ tg: tg, n: last, since: since, cnt: ep.length, ats: ep.map(function (n) { return n.at; }) });
@@ -1443,7 +1445,7 @@
         var q = new Date(x.since), when = q.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' à ' + p2(q.getHours()) + 'h' + p2(q.getMinutes());
         h += '<div class="nf-pri"><div class="nf-pri-h"><b>' + esc(x.n.title) + '</b><span class="nf-badge">PRIORITAIRE</span></div>' +
           '<small>' + esc(x.n.body || '') + '</small>' +
-          '<div class="nf-live">' + (x.tg === 'batt' ? '● À changer' : '● Toujours en cours · depuis le ' + esc(when) + ' (' + offDur(x.since) + ')') + '</div>' +
+          '<div class="nf-live">' + (x.tg === 'batt' ? (/vérifier/i.test(x.n.title) ? '● À vérifier' : '● À changer') : '● Toujours en cours · depuis le ' + esc(when) + ' (' + offDur(x.since) + ')') + '</div>' +
           '<div class="nf-pri-b"><button class="act" data-notif="' + esc(x.tg) + '">Voir</button><button class="act" data-nfpridis="' + esc(x.tg) + '|' + x.n.at + '">C’est noté</button></div></div>';
       });
     }
@@ -5577,6 +5579,26 @@
   ];
   // piles faibles en ce moment (relevé du serveur), affichées dans le volet de l'alerte
   var BATT = null, battAsk = 0;
+  // relevé refait à l'ouverture des notifications, seulement si une alerte de pile y figure (au plus une fois par minute)
+  var battNfAt = 0;
+  function battNotifs() {
+    if (Date.now() - battNfAt < 60000 || !NOTIFS.some(function (n) { return n.tag === 'batt'; })) return;
+    battNfAt = Date.now();
+    api({ action: 'batt.state', force: true }).then(function (j) {
+      if (!j || !j.at || !j.low) return;
+      BATT = j; battAsk = Date.now();
+      if (!sheet.hidden && sheet.dataset.view === 'notifs') renderNotifs();
+    }).catch(function () {});
+  }
+  // texte de la carte « À traiter » d'après l'état actuel, et non celui du jour de l'alerte
+  function battLive(n) {
+    var sh = function (x) { return x.name.replace(/ [(].*$/, ''); }, cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+    return { at: n.at, tag: n.tag,
+      title: (BATT.low.every(function (x) { return x.alive; }) ? '🧲 À vérifier : ' : '🔋 À changer : ') + BATT.low.map(sh).join(', '),
+      body: BATT.low.map(function (x) {
+        return cap(x.name) + (x.mute && x.alive ? '. Aucune ouverture détectée depuis le ' + x.mute + ', alors qu’il répond (pile ' + x.batt + ' %) : vérifie la position de l’aimant.' : x.mute ? '. Plus de connexion depuis le ' + x.mute + '.' : ' : ' + x.batt + ' %.');
+      }).join(' ') };
+  }
   function battListHTML() {
     if (Date.now() - battAsk > 300000) { battAsk = Date.now(); api({ action: 'batt.state' }).then(function (j) { BATT = j; if (!sheet.hidden && sheet.dataset.view === 'settings') renderSettings(); }).catch(function () {}); }
     if (!BATT) return '<div class="alr-set"><span class="mu">Relevé des piles…</span></div>';
