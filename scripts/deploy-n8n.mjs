@@ -2246,7 +2246,9 @@ async function alarmOwnWatch(by) {
       if (id !== String(W.status)) { const v = String(b.last_value); A.ev.push({ id, v: (zn[id] || 'Zone') + ' : ' + (id === '922325' ? (v === '0' ? 'Automatique' : 'Manuel') : v === '1' ? 'OUI' : 'NON'), at: c.slice(0, 19), src: '', det: '' }); }
     }
     A.chg[id] = c; } });
-  const first = A.v !== 4; if (!moved && !first) return alarmOwnOrigin(A);
+  // eedomus met quelques secondes à noter la règle dans sa liste : on la relit pendant 5 min après chaque changement
+  if (moved || A.pend === undefined) A.pend = Date.now() + 300000;
+  const first = A.v !== 4; if (!moved && !first && !(A.pend > Date.now())) return alarmOwnOrigin(A);
   if (first) { A.seen = {}; A.ev = A.ev.filter((e) => e.id !== String(W.status)); }
   const list = await ewList(true), names = await ewNames();
   const norm = (g) => String(g || '').replace(/[ ]+/g, ' ').trim();
