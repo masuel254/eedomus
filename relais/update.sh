@@ -24,6 +24,12 @@ ExecStart=-/usr/bin/timeout 120 /usr/bin/node $OPT/relais.js hello
 ExecStart=-/usr/bin/timeout 900 $OPT/update.sh
 ExecStart=-/usr/bin/timeout 780 /usr/bin/node $OPT/relais.js gate"
 if [ "$(cat $F 2>/dev/null)" != "$W" ]; then mkdir -p $D; printf '%s\n' "$W" > $F; systemctl daemon-reload; fi
+# signal au serveur toutes les 5 min (état des caméras) : une caméra qui décroche se voit vite (alerte rapide pour le jardin)
+if [ ! -f /etc/systemd/system/relais-hello.timer ]; then
+  printf '%s\n' "[Unit]" "Description=Relais caméras : signal au serveur" "[Service]" "Type=oneshot" "Environment=TZ=Europe/Paris" "ExecStart=-/usr/bin/timeout 120 /usr/bin/node $OPT/relais.js hello" > /etc/systemd/system/relais-hello.service
+  printf '%s\n' "[Unit]" "Description=Relais caméras : signal toutes les 5 min" "[Timer]" "OnBootSec=3min" "OnUnitActiveSec=5min" "[Install]" "WantedBy=timers.target" > /etc/systemd/system/relais-hello.timer
+  systemctl daemon-reload; systemctl enable --now relais-hello.timer >/dev/null 2>&1
+fi
 # journal gardé après un redémarrage (pour comprendre un blocage)
 [ -d /var/log/journal ] || { mkdir -p /var/log/journal; systemd-tmpfiles --create --prefix /var/log/journal >/dev/null 2>&1; systemctl restart systemd-journald; }
 cmp -s "$T/transcribe.sh" $OPT/transcribe.sh || install -m 755 "$T/transcribe.sh" $OPT/transcribe.sh

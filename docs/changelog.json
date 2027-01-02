@@ -1,7 +1,17 @@
 {
-  "version": "2.159.0",
+  "version": "2.159.1",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.1",
+      "date": "2027-01-02",
+      "time": "17:07",
+      "title": "Caméra Jardin : alerte rapide",
+      "changes": [
+        "Si la caméra du jardin n'enregistre plus, une alerte part au bout de 5 minutes environ (au lieu de 6 heures), puis un message quand elle repart.",
+        "Le relais de la Freebox donne l'état des caméras toutes les 5 minutes."
+      ]
+    },
     {
       "version": "2.159.0",
       "date": "2027-01-02",
@@ -4689,5 +4699,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:25"
+  "time": "17:07"
 }

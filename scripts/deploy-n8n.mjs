@@ -2022,7 +2022,10 @@ async function healthWatch() {
       if ((SD.camMute || {})[c.id]) { delete H.open['cam:' + c.id]; return; } // alertes de cette caméra coupées (Réglages)
       if (c.ok) { delete H.camOff[c.id]; return; }
       H.camOff[c.id] = H.camOff[c.id] || now;
-      if (now - H.camOff[c.id] > 6 * HOUR) down['cam:' + c.id] = { name: camName(c.id) + ' (enregistrement arrêté)', since: H.camOff[c.id], once: true };
+      // caméra du jardin : alerte dès 5 min sans enregistrement (les autres : 6 h)
+      const fastCam = /jardin/i.test(names[c.id] || c.name || '');
+      if (fastCam && now - H.camOff[c.id] > 5 * 60000) down['cam:' + c.id] = { name: 'Caméra ' + (names[c.id] || c.name || 'Jardin') + ' hors ligne', since: H.camOff[c.id], once: true, fast: true };
+      else if (now - H.camOff[c.id] > 6 * HOUR) down['cam:' + c.id] = { name: camName(c.id) + ' (enregistrement arrêté)', since: H.camOff[c.id], once: true };
     });
   }
   const hm = (t) => { const d = new Date(t); return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
@@ -2040,6 +2043,7 @@ async function healthWatch() {
     const o = H.open[k], d = down[k];
     if (H.mute[k]) { if (!o) H.open[k] = { at: now, remind: now, name: d.name }; continue; } // mise en pause : plus d'alerte jusqu'au retour
     if (!o || (!d.once && now - o.remind > 6 * HOUR)) {
+      if (d.fast) { await pushNotify({ tag: 'health', title: '⚠️ ' + d.name, body: 'Elle n’enregistre plus depuis ' + hm(d.since) + ' (courant, Wi-Fi ou caméra débranchée ?)' }); H.open[k] = { at: o ? o.at : now, remind: now, name: d.name }; continue; }
       await pushNotify({ tag: 'health', title: '⚠️ ' + d.name + ' ne répond plus', body: (d.since ? 'Dernière réponse ' + hm(d.since) : 'Aucune réponse depuis plus d’une heure') + (o ? ' · toujours en panne' : '') });
       H.open[k] = { at: o ? o.at : now, remind: now, name: d.name };
     }
@@ -2050,7 +2054,7 @@ async function healthWatch() {
   for (const k of Object.keys(H.open)) if (!down[k] && (k.indexOf('cam:') !== 0 || (fresh && camOk[k.slice(4)] === true))) {
     delete H.mute[k];
     const nm = k.indexOf('cam:') === 0 ? camName(k.slice(4)) + ' : enregistrement' : H.open[k].name;
-    await pushNotify({ tag: 'health', title: '✅ ' + nm.replace(/ [(]enregistrement arrêté[)]$/, ' : enregistrement') + ' repart', body: 'Revenu ' + hm(now) });
+    await pushNotify({ tag: 'health', title: '✅ ' + nm.replace(/ [(]enregistrement arrêté[)]$/, ' : enregistrement').replace(/ hors ligne : enregistrement$/, ' : enregistrement') + ' repart', body: 'Revenu ' + hm(now) });
     delete H.open[k];
   }
 }
