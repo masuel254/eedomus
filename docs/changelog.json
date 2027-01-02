@@ -1,7 +1,18 @@
 {
-  "version": "2.157.3",
+  "version": "2.158.0",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.0",
+      "date": "2027-01-02",
+      "time": "09:48",
+      "title": "Notifications : À traiter et Infos",
+      "changes": [
+        "En haut des notifications, « À traiter » : les alertes importantes (électrolyseur, fuite, fumée, alarme, capteur à changer…) restent en grandes cartes rouges tant que le problème dure, avec depuis quand.",
+        "Elles disparaissent toutes seules quand c'est réglé, ou avec « C'est noté ».",
+        "En dessous, « Infos » : la météo et le reste, les alertes répétées du même jour regroupées (×4)."
+      ]
+    },
     {
       "version": "2.157.3",
       "date": "2027-01-02",
@@ -4603,5 +4614,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:40"
+  "time": "09:48"
 }

@@ -264,7 +264,7 @@
   }
   var SCH = { vsp: 'Filtration', swc: 'Électrolyse', aux: 'Auxiliaire' };
   // appareil de la piscine hors ligne : depuis combien de temps (« 2 j 4 h ») et date exacte de la déconnexion
-  function offDur(t) { var m = Math.max(0, Math.round((Date.now() - t) / 60000)), d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); return d ? d + ' j ' + hh + ' h' : hh ? hh + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
+  function offDur(t) { var m = Math.max(0, Math.round((Date.now() - t) / 60000)), d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); return d ? d + ' j ' + hh + ' h' : hh >= 3 || !(m % 60) ? hh + ' h' : hh ? hh + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
   function offLine(t) { if (!t) return ''; var q = new Date(t); return '<p class="pool-off">Déconnecté depuis le ' + esc(q.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + String(q.getHours()).padStart(2, '0') + 'h' + String(q.getMinutes()).padStart(2, '0') + ' (' + offDur(t) + ')</p>'; }
   function poolExoHTML(it) {
     if (!IQ) return '<div class="pool"><p class="muted">Lecture de l\'électrolyseur…</p></div>';
@@ -1359,10 +1359,11 @@
     var row = sheet.querySelector('.nf-sw.td[data-todo="' + x.replace(/["\\]/g, '\\$&') + '"]');
     if (row) { row.classList.add('gone'); setTimeout(renderSettings, 220); } else renderSettings();
   }
+  function nfPriDis() { try { return JSON.parse(store.get('maison.nf.pridis') || '{}'); } catch (e) { return {}; } }
   function notifDelete(at) {
-    var row = sheet.querySelector('.nf-sw[data-nfat="' + at + '"]');
-    var dl = nfDel(); dl.push(+at); store.set('maison.notifs.del', JSON.stringify(dl.slice(-100)));
-    var go = function () { notifsWrite(NOTIFS.filter(function (n) { return String(n.at) !== String(at); })); };
+    var row = sheet.querySelector('.nf-sw[data-nfat="' + at + '"]'), ats = String(at).split(',');
+    var dl = nfDel(); ats.forEach(function (x) { dl.push(+x); }); store.set('maison.notifs.del', JSON.stringify(dl.slice(-100)));
+    var go = function () { notifsWrite(NOTIFS.filter(function (n) { return ats.indexOf(String(n.at)) < 0; })); };
     if (row) { row.classList.add('gone'); setTimeout(go, 220); } else go();
   }
   // Glisser une notification vers la gauche : un peu = bouton « Supprimer », loin = supprimée
@@ -1407,17 +1408,48 @@
       (NOTIFS.length ? '<div class="nf-all"><button class="act" data-nfclear data-confirm><span>Tout effacer</span></button></div>' : '');
     if (!NOTIFS.length) h += '<p class="muted" style="margin:14px 4px">Aucune notification enregistrée pour l’instant. Les prochaines s’afficheront ici.</p>';
     var ICN = { garage: 'garage', water: 'drop', wateroff: 'drop', meteo: 'wind', smoke: 'flame', boiler: 'flame' }, cur = '';
-    var nNew = NOTIFS.filter(function (n) { return n.at > NF_PREV; }).length;
-    if (nNew && NOTIFS.length > nNew) h += '<p class="nf-cnt"><i></i>' + nNew + ' nouvelle' + (nNew > 1 ? 's' : '') + ' depuis ta dernière visite</p>';
-    NOTIFS.slice().reverse().forEach(function (n) {
-      var dt = new Date(n.at), p2 = function (x) { return (x < 10 ? '0' : '') + x; };
-      var ds = dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + ' ' + p2(dt.getHours()) + ':' + p2(dt.getMinutes());
+    var p2 = function (x) { return (x < 10 ? '0' : '') + x; }, dsOf = function (t) { var dt = new Date(t); return dt.getFullYear() + '-' + p2(dt.getMonth() + 1) + '-' + p2(dt.getDate()) + ' ' + p2(dt.getHours()) + ':' + p2(dt.getMinutes()); };
+    // « À traiter » : alertes prioritaires dont le problème dure encore (pas de message de retour à la normale depuis)
+    var PRI = { alarm: 2, smoke: 2, water: 2, wateroff: 2, poolexo: 2, pool: 2, poolchem: 2, poolfrost: 2, health: 2, ntrelay: 2, boiler: 2, batt: 30, car: 30, depart: 1 };
+    var okRe = /de nouveau|revenu|fin d|termin|ne sonne plus|rallum|✅|normale|toujours un invit/i, dis = nfPriDis(), pri = [], inPri = {};
+    Object.keys(PRI).forEach(function (tg) {
+      var L = NOTIFS.filter(function (n) { return n.tag === tg; }); if (!L.length) return;
+      var last = L[L.length - 1]; if (okRe.test(last.title) || Date.now() - last.at > PRI[tg] * 86400000) return;
+      var k = L.length - 1; while (k > 0 && !okRe.test(L[k - 1].title)) k--;
+      var ep = L.slice(k), since = ep[0].at;
+      // électrolyseur : on sait s'il est revenu, et depuis quand il est coupé
+      if (tg === 'poolexo' && IQ && IQ.exo) { if (IQ.exo.online) return; if (IQ.exo.since) since = IQ.exo.since; }
+      if (tg === 'smoke' && !smokeOn().length) return;
+      if (dis[tg] && dis[tg] >= last.at) return; // « C'est noté » : caché jusqu'à la prochaine alerte de ce type
+      ep.forEach(function (n) { inPri[n.at] = 1; });
+      pri.push({ tg: tg, n: last, since: since, cnt: ep.length, ats: ep.map(function (n) { return n.at; }) });
+    });
+    if (pri.length) {
+      h += '<div class="lbl nf-lbl">À traiter · ' + pri.length + '</div>';
+      pri.sort(function (a, b) { return b.n.at - a.n.at; }).forEach(function (x) {
+        var q = new Date(x.since), when = q.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' à ' + p2(q.getHours()) + 'h' + p2(q.getMinutes());
+        h += '<div class="nf-pri"><div class="nf-pri-h"><b>' + esc(x.n.title) + '</b><span class="nf-badge">PRIORITAIRE</span></div>' +
+          '<small>' + esc(x.n.body || '') + '</small>' +
+          '<div class="nf-live">● Toujours en cours · depuis le ' + esc(when) + ' (' + offDur(x.since) + ')' + (x.cnt > 1 ? ' · ' + x.cnt + ' alertes' : '') + '</div>' +
+          '<div class="nf-pri-b"><button class="act" data-notif="' + esc(x.tg) + '">Voir</button><button class="act" data-nfpridis="' + esc(x.tg) + '|' + x.n.at + '">C’est noté</button></div></div>';
+      });
+    }
+    // « Infos » : le reste, les alertes qui se répètent le même jour regroupées (×6)
+    var rest = NOTIFS.filter(function (n) { return !inPri[n.at]; }).slice().reverse(), grp = [], gk = {};
+    rest.forEach(function (n) {
+      var d = dsOf(n.at).slice(0, 10), key = n.tag + '|' + d + '|' + (okRe.test(n.title) ? 1 : 0);
+      if (n.tag && n.tag !== 'garage' && n.tag !== 'bell' && gk[key]) { gk[key].ats.push(n.at); return; }
+      grp.push(gk[key] = { tag: n.tag, d: d, n: n, ats: [n.at] });
+    });
+    if (grp.length && pri.length) h += '<div class="lbl nf-lbl">Infos</div>';
+    grp.forEach(function (g) {
+      var n = g.n, ds = dsOf(n.at);
       var dl = dayLabel(ds); if (dl !== cur) { if (cur) h += '</div>'; h += '<div class="lday">' + esc(dl) + '</div><div class="card2 flat logs">'; cur = dl; }
-      var bad = /ouverte|fuite|fumée|hors ligne|rafales|gel|pluie|pleut|chaudière/i.test(n.title) && !/fermée|terminée|fin d/i.test(n.title);
+      var bad = PRI[n.tag] && !okRe.test(n.title);
       var nw = n.at > NF_PREV;
-      h += '<div class="nf-sw" data-nfat="' + n.at + '"><button class="nf-del" data-nfdel="' + n.at + '">Supprimer</button>' +
+      h += '<div class="nf-sw" data-nfat="' + g.ats.join(',') + '"><button class="nf-del" data-nfdel="' + g.ats.join(',') + '">Supprimer</button>' +
         '<button class="lg nf' + (bad ? ' bad' : ' ok') + (nw ? ' new' : '') + '" data-notif="' + esc(n.tag || '') + '"><span class="lt">' + esc(ds.slice(11)) + '</span><span class="li">' + icon(ICN[n.tag] || 'bell') + '</span>' +
-        '<span><b>' + esc(n.title) + (nw ? ' <em class="nf-new">Nouveau</em>' : '') + '</b><small>' + esc(n.body || '') + '</small></span></button></div>';
+        '<span><b>' + esc(n.title) + (g.ats.length > 1 ? ' <em class="nf-x">×' + g.ats.length + '</em>' : '') + (nw ? ' <em class="nf-new">Nouveau</em>' : '') + '</b><small>' + esc(n.body || '') + '</small></span></button></div>';
     });
     if (cur) h += '</div>';
     var keep = sheet.scrollTop; sheet.innerHTML = '<div class="sh-in">' + h + '</div>'; sheet.scrollTop = keep;
@@ -5751,6 +5783,7 @@
     if ((b = e.target.closest('[data-settings]'))) return openSheet('settings');
     if (e.target.closest('[data-notifs]')) return openNotifs();
     if ((b = e.target.closest('[data-nfdel]'))) return notifDelete(b.dataset.nfdel);
+    if ((b = e.target.closest('[data-nfpridis]'))) { var pd = b.dataset.nfpridis.split('|'), dd = nfPriDis(); dd[pd[0]] = +pd[1]; store.set('maison.nf.pridis', JSON.stringify(dd)); return renderNotifs(); }
     if (e.target.closest('[data-otsetup]')) return otSetup();
     if ((b = e.target.closest('[data-copy]'))) { var cv = b.dataset.copy; return (navigator.clipboard ? navigator.clipboard.writeText(cv) : Promise.reject()).then(function () { toast('Copié'); }).catch(function () { toast('Copie impossible : recopie à la main', true); }); }
     if ((b = e.target.closest('[data-locday]'))) return openLocDay(b.dataset.locday, b.dataset.locname);
