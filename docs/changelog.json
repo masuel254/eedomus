@@ -1,7 +1,17 @@
 {
-  "version": "2.158.7",
+  "version": "2.159.0",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.0",
+      "date": "2027-01-02",
+      "time": "12:25",
+      "title": "Voiture : batterie et consommation réelle",
+      "changes": [
+        "La taille de la batterie (18,3 kWh) s'affiche, avec l'énergie qu'elle contient en ce moment.",
+        "Nouvelle case « kWh/100 km » : ta vraie consommation électrique, mesurée sur tes trajets 100 % électriques, avec un bouton pour l'utiliser dans les calculs."
+      ]
+    },
     {
       "version": "2.158.7",
       "date": "2027-01-02",
@@ -4679,5 +4689,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:21"
+  "time": "12:25"
 }

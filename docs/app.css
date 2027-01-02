@@ -1963,3 +1963,7 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .car-pct b { position: relative; font-size: 22px !important; color: #4ADE80; }
 .car-pct.mid { border-color: #FBBF24; } .car-pct.mid i { background: rgba(251, 191, 36, .28); } .car-pct.mid b { color: #FBBF24; }
 .car-pct.low { border-color: #F87171; } .car-pct.low i { background: rgba(248, 113, 113, .28); } .car-pct.low b { color: #F87171; }
+.car-kwh { display: flex; align-items: center; gap: 10px; margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid var(--line, #242a36); font-size: 14px; }
+.car-kbar { flex: 1; height: 10px; background: rgba(255,255,255,.08); border-radius: 6px; overflow: hidden; } .car-kbar i { display: block; height: 100%; background: #4ADE80; }
+.car-cons { grid-column: 1 / -1; }
+.car-cons small { display: block; margin-top: 4px; }

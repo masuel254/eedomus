@@ -5149,6 +5149,13 @@
 
   // ---------- Écran Voiture : recharges repérées dans la courbe du Linky, coût, comparaison avec l'essence ----------
   var carEdit = false, carPer = 'm', carDet = false;
+  // consommation électrique réelle, mesurée par le serveur sur les trajets 100 % électriques
+  function carConsHTML(C, k) {
+    var c = C.cons, ok = c && c.km >= 20, v = ok ? c.kwh / c.km * 100 : null;
+    return '<div class="en-card car-cons"><b class="mono">' + (ok ? fmt(v, 1) + ' kWh/100 km' : '— kWh/100 km') + '</b>' +
+      '<small>' + (ok ? 'Consommation électrique réelle, mesurée sur ' + fmt(c.km, 0) + ' km de trajets 100 % électriques.' : 'Consommation électrique réelle : elle se mesure sur tes trajets 100 % électriques (batterie qui baisse, compteur qui monte, essence qui ne bouge pas)' + (c && c.km ? ' · ' + fmt(c.km, 0) + ' km mesurés, il en faut 20.' : '.')) + '</small>' +
+      '<small>Réglage utilisé pour les calculs : ' + fmt(k.kwh100, 1) + ' kWh/100 km' + (ok && Math.abs(v - k.kwh100) >= 0.2 && v >= 8 && v <= 40 ? ' · <button class="linkbtn" data-carcons="' + (Math.round(v * 10) / 10) + '">utiliser la valeur mesurée</button>' : '') + '</small></div>';
+  }
   function renderCar() {
     var D = COST && COST.data, C = D && D.car; if (!C) return;
     var c = D.cfg, k = C.cfg, pr = c.elecPrice, now = new Date(), mk = String(now.getFullYear()) + String(now.getMonth() + 1).padStart(2, '0');
@@ -5176,6 +5183,7 @@
         var evKm = rt && rt.evKm != null && rt.evKm > 0 ? rt.evKm : soc != null ? soc / 100 * (C.cfg.fullKm || 80) : null;
         h += '<div class="en-card car-live"><div class="car-soc"><div class="car-big"><b class="mono">' + (evKm != null ? (rt && rt.evKm ? '' : '≈ ') + fmt(evKm, 0) + ' km' : '—') + '</b>' +
           (soc != null ? '<span class="car-pct' + (soc <= 20 ? ' low' : soc <= 40 ? ' mid' : '') + '"><i style="width:' + Math.max(4, Math.min(100, soc)) + '%"></i><b class="mono">' + fmt(soc, 0) + ' %</b></span>' : '') + '</div><small>en électrique' + (rt && rt.evKm && soc != null ? ' selon BYD (hiver, chauffage, réserve) · ≈ ' + fmt(soc / 100 * (C.cfg.fullKm || 80), 0) + ' km sur la base de 80 km pleine' : '') + '</small><small>' + (rt && rt.fuel != null ? 'essence ' + fmt(rt.fuel, 0) + ' %' : '') + (rt && rt.km != null ? ' · autonomie totale ' + fmt(rt.km, 0) + ' km' : '') + '</small>' + (rt && rt.odo != null ? '<small>Compteur : ' + fmt(rt.odo, 0) + ' km</small>' : '') + '</div>' +
+          (soc != null ? '<div class="car-kwh"><span class="car-kbar"><i style="width:' + Math.max(2, Math.min(100, soc)) + '%"></i></span><span class="mono"><b>' + fmt(soc / 100 * (C.batt || 18.3), 1) + '</b> / ' + fmt(C.batt || 18.3, 1) + ' kWh</span></div><small>Batterie électrique : <b>' + fmt(C.batt || 18.3, 1) + ' kWh</b> (Seal U DM-i, 80 km en électrique)</small>' : '') +
           '<small class="muted">Relevé BYD ' + (ago == null ? '' : ago < 1 ? 'à l’instant' : 'il y a ' + ago + ' min') + (LV.err ? ' · ' + esc(LV.err) : '') + '</small> <button class="linkbtn" data-byd-edit>Compte BYD</button></div>';
       }
     }
@@ -5221,7 +5229,7 @@
       '<div class="en-card"><b class="mono">' + eur(pE, 2) + '</b><small>coût de l’électricité</small></div>' +
       '<div class="en-card"><b class="mono ' + (pF >= pE ? 'ok' : '') + '">' + eur(Math.abs(pF - pE), 2) + '</b><small>' + (pF >= pE ? 'économisés' : 'de plus') + ' / essence</small></div>' +
       '<div class="en-card"><b class="mono">' + kwh(pK) + ' kWh</b><small>' + L.length + ' recharge' + (L.length > 1 ? 's' : '') + '</small></div>' +
-      '<div class="en-card"><b class="mono">≈ ' + fmt(pKm, 0) + ' km</b><small>en électrique</small></div></div>' +
+      '<div class="en-card"><b class="mono">≈ ' + fmt(pKm, 0) + ' km</b><small>en électrique</small></div>' + carConsHTML(C, k) + '</div>' +
       '<div class="en-card car-chart"><small class="muted">kWh rechargés par ' + (per === 'y' ? 'mois' : 'jour') + ' · ' + esc(ttl) + '</small><div class="car-bars">' +
       bars.map(function (b) { return '<i class="' + (b.v ? '' : 'z') + '" style="height:' + (b.v ? Math.max(4, b.v / mx * 100) : 3) + (b.v ? '%' : 'px') + '" title="' + kwh(b.v) + ' kWh"></i>'; }).join('') + '</div>' +
       '<div class="car-ax">' + ax.map(function (a) { return '<span>' + esc(a) + '</span>'; }).join('') + '</div>' +
@@ -6168,6 +6176,10 @@
         carEdit = false; toast('Compte BYD enregistré : le relais s’y connecte dans les 15 à 30 min');
         return costLoad();
       }).then(function () { if (sheet.dataset.view === 'car') renderCar(); }).catch(function (er) { toast('Refusé : ' + ((er && er.message) === 'bad_pass' ? 'mot de passe trop long ou avec des guillemets' : 'vérifie l’adresse et le mot de passe'), true); });
+    }
+    if ((b = e.target.closest('[data-carcons]'))) {
+      var cv = Number(b.dataset.carcons);
+      return api({ action: 'car.cfg', kwh100: cv }).then(function (j) { if (COST && COST.data) { COST.data.car = j.car; try { localStorage.setItem('maison-cost', JSON.stringify(COST.data)); } catch (x) {} } toast('Réglage mis à ' + fmt(cv, 1) + ' kWh/100 km'); if (sheet.dataset.view === 'car') renderCar(); }).catch(function () { toast('La maison ne répond pas, réessaie', true); });
     }
     if ((b = e.target.closest('[data-carskip]')) || (b = e.target.closest('[data-carcfg]'))) {
       var cb = { action: 'car.cfg' };

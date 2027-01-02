@@ -577,6 +577,18 @@ function carDue(odo) {
   const days = Math.round((parisEpoch(dueDate.slice(0, 4) + '-' + dueDate.slice(4, 6) + '-' + dueDate.slice(6, 8) + ' 12:00:00') * 1000 - Date.now()) / 86400000);
   return { dueDate, dueKm, days, km: isFinite(odo) ? dueKm - odo : null };
 }
+// consommation électrique réelle : entre deux relevés, compteur qui monte, batterie qui baisse, essence qui ne bouge pas, pas de recharge entre-temps
+// → énergie sortie de la batterie (baisse du % × capacité) / km parcourus. Cumulée dans SD.bydCons.
+const CAR_BATT = 18.3;
+function carCons(P, pAt, N, now) {
+  if (!P || !pAt) return;
+  const dKm = Number(N.odo) - Number(P.odo), dSoc = Number(P.soc) - Number(N.soc);
+  if (!(dKm > 0 && dKm <= 300 && dSoc > 0 && dSoc <= 100)) return;
+  if (Number(N.fuel) !== Number(P.fuel)) return; // le moteur essence a tourné
+  if (SD.bydCur || (SD.bydSess || []).some((x) => x.end > pAt)) return; // recharge entre les deux relevés
+  const C = SD.bydCons = SD.bydCons || { km: 0, kwh: 0, n: 0, since: now };
+  C.km += dKm; C.kwh += dSoc / 100 * CAR_BATT; C.n++; C.at = now;
+}
 function relayByd(b) {
   const ts = Number(b.ts) || 0;
   if (Math.abs(Date.now() / 1000 - ts) > 300 || String(b.sig || '') !== hmac256hex(CFG.relay.secret, 'byd|' + ts)) return reply(401, { ok: false, error: 'unauthorized' });
@@ -586,7 +598,7 @@ function relayByd(b) {
   if (d.err) { B.err = String(d.err).slice(0, 200); B.errAt = now; return reply(200, { ok: true }); }
   B.err = d.errCh || d.errRt ? String(d.errCh || d.errRt).slice(0, 200) : null;
   if (d.model) B.model = String(d.model).slice(0, 40);
-  if (d.rt) { B.rt = d.rt; B.rtAt = now; carService(Number(d.rt.odo)).catch(() => {}); }
+  if (d.rt) { carCons(B.rt, B.rtAt, d.rt, now); B.rt = d.rt; B.rtAt = now; carService(Number(d.rt.odo)).catch(() => {}); }
   if (d.ch) {
     B.ch = d.ch; B.chAt = now;
     const kwRaw = Number(d.ch.kw), kw = isFinite(kwRaw) ? (/^w$/i.test(String(d.ch.unit || '')) ? kwRaw / 1000 : kwRaw) : 0;
@@ -677,7 +689,7 @@ function carState() {
       return { d: k, from: hmP(x.start), to: x.live ? 'en cours' : hmP(x.end), kwh: Math.round(x.kwh * 10) / 10, h: Math.round((x.end - x.start) / 360000) / 10, soc0: x.soc0, soc1: x.soc1, live: !!x.live }; });
     const L2 = SD.bydLive;
     v = { days: bd, sessions: ss.slice(-60), cfg: CAR, curveDays: Math.max(1, ks.length), curveLast: dayP(Date.now()), src: 'byd',
-      live: { at: L2.chAt, model: L2.model || null, ch: L2.ch || null, rt: L2.rt || null, rtAt: L2.rtAt || null, err: L2.err || null }, svc: carDue(L2.rt ? Number(L2.rt.odo) : NaN) };
+      live: { at: L2.chAt, model: L2.model || null, ch: L2.ch || null, rt: L2.rt || null, rtAt: L2.rtAt || null, err: L2.err || null }, batt: CAR_BATT, cons: SD.bydCons ? { km: Math.round(SD.bydCons.km), kwh: Math.round(SD.bydCons.kwh * 10) / 10, n: SD.bydCons.n, since: SD.bydCons.since } : null, svc: carDue(L2.rt ? Number(L2.rt.odo) : NaN) };
   }
   v.byd = { on: !!SD.byd, user: SD.byd ? SD.byd.user.replace(/^(.).*(@.*)$/, '$1…$2') : null, seen: (SD.bydLive && SD.bydLive.seen) || null, err: (SD.bydLive && SD.bydLive.err) || null };
   SD.carCache = { at: Date.now(), v };
@@ -2700,7 +2712,7 @@ async function relayProbe() {
   } catch (e) { return false; }
 }
 // ---------------- Copie de sécurité des données (gardée sur la Freebox) ----------------
-const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'carCfg', 'byd', 'bydSess', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
+const BAK_KEYS = ['water', 'whp', 'gas', 'gasReal', 'gasMonths', 'gasPer', 'grdf', 'linky', 'carCfg', 'byd', 'bydSess', 'bydCons', 'cost', 'en', 'outh', 'agenda', 'delPlans', 'todoDone', 'zoneCol', 'ptNames',
   'push', 'locHist', 'presence', 'intrLog', 'flowLog', 'camMute', 'garageCalib', 'garageDues', 'guest', 'poolSeason'];
 const BAK_SECRET = ['pass', 'password', 'tok', 'token', 'rt', 'idt', 'of', 'secret', 'user', 'email', 'refresh', 'access'];
 function bakClean(v, depth) {
