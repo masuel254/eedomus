@@ -1,7 +1,16 @@
 {
-  "version": "2.159.3",
+  "version": "2.159.4",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.4",
+      "date": "2027-01-02",
+      "time": "20:07",
+      "title": "Électrolyseur : lecture des données brutes",
+      "changes": [
+        "Outil de diagnostic (lecture seule) pour l'électrolyseur, côté serveur."
+      ]
+    },
     {
       "version": "2.159.3",
       "date": "2027-01-02",
@@ -4717,5 +4726,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:26"
+  "time": "20:07"
 }

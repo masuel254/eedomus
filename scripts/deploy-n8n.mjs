@@ -3224,6 +3224,7 @@ async function iaqua(b) {
   if (!CFG.iq) throw fail(503, 'iaqua_not_configured');
   if (b.action === 'iq.state') return iqState(!!b.fresh && !(SD.iqState && SD.iqState.at > Date.now() - 5000));
   // Programmes (timers) de l'eXO : filtration 1-4 (sch5-8, avec vitesse), électrolyseur 1-2 (sch1-2), aux 1-2 (sch9-10)
+  if (b.action === 'iq.raw' && CFG.iq.exo) { const r = await iqShadow(CFG.iq.exo); const rep = (r.state && r.state.reported) || {}; const eq = rep.equipment && rep.equipment.swc_0 ? rep.equipment.swc_0 : {}; const pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => typeof v !== 'object' && !/sn|serial|mac|ip|ssid|key|token|id$/i.test(k))); return reply(200, { ok: true, hmi: JSON.stringify(rep.hmi || {}).replace(/[0-9A-F]{12,}/g, '').slice(0, 1500), main: JSON.stringify(rep.main || {}).slice(0, 1500), debug: pick(rep.debug), aws: pick(rep.aws), dm: pick(rep.debug_main), top: Object.keys(rep), keys: Object.keys(eq), clock: { top: Object.fromEntries(Object.entries(rep).filter(([k]) => /time|clock|date|hour|rtc/i.test(k))), swc: Object.fromEntries(Object.entries(eq).filter(([k]) => /time|clock|date|hour|rtc/i.test(k))) } }); } // lecture seule : heure de l'appareil
   if (b.action === 'iq.sched') {
     const allowed = ['sch1', 'sch2', 'sch5', 'sch6', 'sch7', 'sch8', 'sch9', 'sch10'];
     const hm = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
