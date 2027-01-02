@@ -1680,6 +1680,14 @@ async function battScan() {
     const last = {}; if (c.success === 1) [].concat(c.body).forEach((b) => { last[String(b.periph_id)] = String(b.last_value_change || ''); });
     const lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     out.forEach((x) => { const d = x.ids.map((i) => last[i]).filter((v) => v)[0]; if (d && d.slice(0, 10) < lim) x.mute = d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + (d.length >= 16 ? ' à ' + d.slice(11, 13) + 'h' + d.slice(14, 16) : ''); });
+    // capteur qui répond encore (niveau de pile envoyé récemment) mais ne signale plus d'ouverture : aimant mal placé, pas une pile vide
+    for (const x of out.filter((y) => y.mute)) {
+      try {
+        const raw = ewDec(await ewGet('config_select.php?controller_module_id=' + x.ids[0]));
+        const m = raw.match(/battery_last_report"[^0-9]*([0-9]{4}-[0-9]{2}-[0-9]{2})/);
+        if (m && m[1] >= lim) x.alive = m[1];
+      } catch (e) {}
+    }
   }
   // Netatmo : thermostat et têtes thermostatiques (niveau donné en mots, converti en pourcentage)
   try {
@@ -1692,7 +1700,7 @@ async function battScan() {
       });
     }
   } catch (e) {}
-  return out.map((x) => ({ k: x.k, name: battWhat(x), kind: x.kind, batt: x.batt, mute: x.mute || null }));
+  return out.map((x) => ({ k: x.k, name: battWhat(x), kind: x.kind, batt: x.batt, mute: x.mute || null, alive: x.alive || null }));
 }
 // ce qu'il faut changer, en clair : « pile du détecteur de mouvement Jardin », « capteur de la porte cellier »…
 function battWhat(x) {
@@ -1727,8 +1735,8 @@ async function battWatch() {
   const fresh = due.filter((x) => !B.sent[x.k]);
   due.forEach((x) => { B.sent[x.k] = Date.now(); });
   const nx = (B.next || []).slice(0, 3).map((x) => x.name.replace(/ [(].*$/, '') + ' (' + x.batt + ' %)');
-  await pushNotify({ tag: 'batt', title: '🔋 À changer : ' + B.low.map((x) => x.name.replace(/ [(].*$/, '')).join(', '),
-    body: B.low.slice(0, 6).map((x) => (x.mute ? x.name.charAt(0).toUpperCase() + x.name.slice(1) + '. Plus de connexion depuis le ' + x.mute + '.' : 'Pile faible : ' + x.name + ' (' + x.batt + ' %).')).join(' ') +
+  await pushNotify({ tag: 'batt', title: (B.low.every((x) => x.alive) ? '🧲 À vérifier : ' : '🔋 À changer : ') + B.low.map((x) => x.name.replace(/ [(].*$/, '')).join(', '),
+    body: B.low.slice(0, 6).map((x) => (x.mute && x.alive ? x.name.charAt(0).toUpperCase() + x.name.slice(1) + '. Aucune ouverture détectée depuis le ' + x.mute + ', alors qu’il répond (pile ' + x.batt + ' %) : vérifie la position de l’aimant.' : x.mute ? x.name.charAt(0).toUpperCase() + x.name.slice(1) + '. Plus de connexion depuis le ' + x.mute + '.' : 'Pile faible : ' + x.name + ' (' + x.batt + ' %).')).join(' ') +
       (fresh.length ? '' : ' (rappel)') + (nx.length ? ' Bientôt à changer : ' + nx.join(', ') + '.' : '') });
 }
 // Chambre d'amis : le bouton « Invité à la maison » (volumétrique coupé le soir) est sur Oui

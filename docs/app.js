@@ -5581,7 +5581,7 @@
     if (Date.now() - battAsk > 300000) { battAsk = Date.now(); api({ action: 'batt.state' }).then(function (j) { BATT = j; if (!sheet.hidden && sheet.dataset.view === 'settings') renderSettings(); }).catch(function () {}); }
     if (!BATT) return '<div class="alr-set"><span class="mu">Relevé des piles…</span></div>';
     if (!BATT.low.length && !(BATT.next || []).length) return '<div class="alr-set"><span>Aucune pile faible en ce moment 👍</span></div>';
-    var li = function (x) { return '<li>' + esc(x.name.charAt(0).toUpperCase() + x.name.slice(1)) + (x.mute ? ' · plus de signal depuis le ' + esc(x.mute) : ' : <b>' + x.batt + ' %</b>') + '</li>'; };
+    var li = function (x) { return '<li>' + esc(x.name.charAt(0).toUpperCase() + x.name.slice(1)) + (x.mute && x.alive ? ' · répond (pile ' + x.batt + ' %) mais aucune ouverture détectée depuis le ' + esc(x.mute) + ' : aimant mal placé ?' : x.mute ? ' · plus de connexion depuis le ' + esc(x.mute) : ' : <b>' + x.batt + ' %</b>') + '</li>'; };
     return '<div class="alr-set"><span>À changer :</span></div><ul class="rt-items">' + BATT.low.map(li).join('') + '</ul>' +
       (BATT.next && BATT.next.length ? '<div class="alr-set"><span>Prochain changement :</span></div><ul class="rt-items">' + BATT.next.map(li).join('') + '</ul>' : '');
   }
