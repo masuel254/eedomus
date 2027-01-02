@@ -1,7 +1,16 @@
 {
-  "version": "2.159.4",
+  "version": "2.159.5",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.5",
+      "date": "2027-01-02",
+      "time": "20:10",
+      "title": "Électrolyseur : rappel de l'heure",
+      "changes": [
+        "Quand l'électrolyseur revient après une longue coupure, le message rappelle de remettre son heure (elle repart de 00:00 et décale la filtration)."
+      ]
+    },
     {
       "version": "2.159.4",
       "date": "2027-01-02",
@@ -4726,5 +4735,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:07"
+  "time": "20:10"
 }

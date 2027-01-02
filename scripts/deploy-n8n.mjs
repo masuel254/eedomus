@@ -1957,11 +1957,14 @@ async function exoLinkWatch() {
     await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur toujours hors ligne', body: 'Depuis ' + (dd ? dd + ' j ' : '') + hh + ' h (le ' + q.slice(8, 10) + '/' + q.slice(5, 7) + ' à ' + q.slice(11, 13) + 'h' + q.slice(14, 16) + '). Vérifie son disjoncteur et son Wi-Fi.' });
   }
   if (off >= lim && !E.alerted) {
-    E.alerted = true; E.remind = today;
+    E.alerted = true; E.remind = today; E.offAt = x.offSince;
     await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis plus de 2 heures (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
   } else if (x.raw === true && E.alerted) {
     E.alerted = false;
-    await pushNotify({ tag: 'poolexo', title: 'Électrolyseur de nouveau en ligne', body: 'Il répond de nouveau (' + hm() + ').' });
+    // après une longue coupure (courant coupé), son horloge repart de 00:00 : ses programmes de filtration sont décalés
+    const long = E.offAt && Date.now() - E.offAt > 2 * 3600000;
+    await pushNotify({ tag: 'poolexo', title: 'Électrolyseur de nouveau en ligne', body: 'Il répond de nouveau (' + hm() + ').' + (long ? ' S’il a manqué de courant, son heure est repartie de 00:00 : remets-la sur son écran, sinon la filtration tourne aux mauvaises heures.' : '') });
+    E.offAt = null;
   }
 }
 async function poolChemWatch() {
