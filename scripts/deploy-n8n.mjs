@@ -221,7 +221,8 @@ function garageState(events) {
   const cam = G.garageCam || {}, refs = G.garageRefs || [];
   return Object.assign({}, g, { log: G.garageLog || [],
     cam: { at: cam.at || null, state: cam.state || null, margin: cam.margin ?? null, today: (G.garageCamCount && G.garageCamCount.n) || 0, err: G.garageCamErr ? G.garageCamErr.code + ' ' + G.garageCamErr.msg : null,
-      refs: { open: refs.filter((r) => r.state === 'open').length, closed: refs.filter((r) => r.state === 'closed').length } } });
+      refs: { open: refs.filter((r) => r.state === 'open').length, closed: refs.filter((r) => r.state === 'closed').length },
+      list: refs.map((r) => ({ state: r.state, at: r.at || null, bright: r.bright ?? null })) } });
 }
 // Demander des photos de contrôle du garage juste après une commande (puis on insiste tant que l'état n'est pas sûr)
 function garageCheckSoon() {
