@@ -1939,6 +1939,27 @@ async function poolRedoxWatch() {
 // depuis 20 min (eau qui circule) ; il faut 2 relevés de suite hors limites. Notifications seulement entre 9h et 21h,
 // rappel une fois par jour tant que ça dure, message quand ça revient dans la normale (avec une marge pour éviter les allers-retours).
 // Électrolyseur déconnecté (Wi-Fi) depuis plus d'1 h : une alerte, puis un message quand il revient. Relevé toutes les 10 min.
+// Horloge de l'électrolyseur (non transmise par Fluidra) : chaque programme dit s'il est « en cours » selon l'heure de l'appareil.
+// On compare avec l'heure réelle, seulement à plus de 20 min d'un début ou d'une fin (marge pour une horloge un peu en avance) ;
+// deux relevés en désaccord de suite → alerte (une fois par jour au plus).
+async function exoClockCheck(x, E) {
+  if (!x.online || !Array.isArray(x.schedules)) return;
+  const t = localNow(), nowM = Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16));
+  const mins = (h) => { const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(h || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const dist = (a, b) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
+  let bad = null;
+  x.schedules.filter((sc) => sc.enabled && sc.start !== sc.end).forEach((sc) => {
+    const a = mins(sc.start), b = mins(sc.end); if (a == null || b == null) return;
+    if (dist(nowM, a) < 20 || dist(nowM, b) < 20) return; // trop près d'un bord : on ne conclut rien
+    const want = a < b ? nowM >= a && nowM < b : nowM >= a || nowM < b;
+    if (want !== !!sc.active) bad = sc;
+  });
+  if (!bad) { E.clkBad = 0; return; }
+  E.clkBad = (E.clkBad || 0) + 1;
+  if (E.clkBad < 2 || E.clkSent === t.slice(0, 10)) return;
+  E.clkSent = t.slice(0, 10);
+  await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur : son heure semble fausse', body: 'Il est ' + t.slice(11, 13) + 'h' + t.slice(14, 16) + ' et il voit le programme ' + bad.start + '–' + bad.end + (bad.active ? ' en cours' : ' arrêté') + ' : la filtration ne tourne pas aux bonnes heures. Remets son heure sur son écran.' });
+}
 async function exoLinkWatch() {
   const E = SD.exoLink = SD.exoLink || {};
   if (E.at && E.at > Date.now() - 10 * 60000) return;
@@ -1949,6 +1970,7 @@ async function exoLinkWatch() {
   const hm = (t) => { const q = localNow(); return q.slice(11, 13) + 'h' + q.slice(14, 16); };
   // l'électrolyseur est alimenté à part (pas par la pompe) : hors ligne = vrai problème (Wi-Fi, disjoncteur, panne), toute l'année.
   // Son Wi-Fi décroche souvent 20 à 70 min : on prévient après 2 h sans réponse, puis on rappelle une fois par jour (à 9h).
+  await exoClockCheck(x, E);
   const lim = 2 * 3600000, off = x.raw === false && x.offSince ? Date.now() - x.offSince : 0;
   const hr = Number(localNow().slice(11, 13)), today = localNow().slice(0, 10);
   if (off >= lim && E.alerted && off >= 20 * 3600000 && hr >= 9 && hr < 21 && E.remind !== today) {

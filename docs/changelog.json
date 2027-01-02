@@ -1,7 +1,17 @@
 {
-  "version": "2.159.5",
+  "version": "2.159.6",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.6",
+      "date": "2027-01-02",
+      "time": "20:16",
+      "title": "Électrolyseur : alerte heure fausse",
+      "changes": [
+        "Le serveur compare les programmes de l'électrolyseur avec l'heure réelle : si son horloge est fausse (remise à 00:00 après une coupure), une alerte te demande de la remettre.",
+        "Une petite avance (quelques minutes) ne déclenche rien : l'alerte part au-delà de 20 minutes d'écart."
+      ]
+    },
     {
       "version": "2.159.5",
       "date": "2027-01-02",
@@ -4735,5 +4745,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:10"
+  "time": "20:16"
 }
