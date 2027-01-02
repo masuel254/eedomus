@@ -1967,3 +1967,4 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .car-kbar { flex: 1; height: 10px; background: rgba(255,255,255,.08); border-radius: 6px; overflow: hidden; } .car-kbar i { display: block; height: 100%; background: #4ADE80; }
 .car-cons { grid-column: 1 / -1; }
 .car-cons small { display: block; margin-top: 4px; }
+.pool-clk { margin: 6px 0 2px; font-size: 13px; color: var(--mu); } .pool-clk.bad { color: #F87171; }

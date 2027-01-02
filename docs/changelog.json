@@ -1,7 +1,17 @@
 {
-  "version": "2.159.6",
+  "version": "2.159.7",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.7",
+      "date": "2027-01-02",
+      "time": "20:21",
+      "title": "Électrolyseur : heure estimée",
+      "changes": [
+        "Sous l'électrolyseur, son heure estimée : mesurée quand un de ses programmes démarre ou s'arrête, à 1 ou 2 minutes près (par exemple « ≈ 20h21, 2 min d'avance »).",
+        "Correction : le sel s'affichait « 5195 g/L » au lieu de 5,2 g/L dans le résumé de la piscine."
+      ]
+    },
     {
       "version": "2.159.6",
       "date": "2027-01-02",
@@ -4745,5 +4755,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "20:16"
+  "time": "20:21"
 }

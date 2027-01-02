@@ -266,6 +266,15 @@
   // appareil de la piscine hors ligne : depuis combien de temps (« 2 j 4 h ») et date exacte de la déconnexion
   function offDur(t) { var m = Math.max(0, Math.round((Date.now() - t) / 60000)), d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); return d ? d + ' j ' + hh + ' h' : hh >= 3 || !(m % 60) ? hh + ' h' : hh ? hh + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
   function offLine(t) { if (!t) return ''; var q = new Date(t); return '<p class="pool-off">Déconnecté depuis le ' + esc(q.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + String(q.getHours()).padStart(2, '0') + 'h' + String(q.getMinutes()).padStart(2, '0') + ' (' + offDur(t) + ')</p>'; }
+  // heure estimée de l'électrolyseur (Fluidra ne la donne pas) : écart mesuré quand un programme démarre ou s'arrête
+  function exoClockHTML(x) {
+    var c = x.clock, p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    var nxt = (x.schedules || []).filter(function (s) { return s.enabled && s.start !== s.end; }).map(function (s) { return s.start; }).sort()[0];
+    if (!c) return '<p class="pool-clk">🕐 Heure de l’électrolyseur : pas encore mesurée' + (nxt ? ' (au prochain début ou fin de programme, par exemple ' + esc(nxt) + ')' : '') + '</p>';
+    var d = new Date(Date.now() + c.off * 60000), gap = Math.abs(c.off), m = new Date(c.at);
+    var how = gap <= c.err ? 'à l’heure' : gap >= 60 ? (c.off > 0 ? 'en avance' : 'en retard') + ' de ' + Math.floor(gap / 60) + ' h ' + p2(gap % 60) : gap + ' min ' + (c.off > 0 ? 'd’avance' : 'de retard');
+    return '<p class="pool-clk' + (gap >= 20 ? ' bad' : '') + '">🕐 Heure de l’électrolyseur : ≈ <b>' + p2(d.getHours()) + 'h' + p2(d.getMinutes()) + '</b> (' + how + ', à ' + c.err + ' min près) · mesurée au ' + esc(c.prog) + ' le ' + p2(m.getDate()) + '/' + p2(m.getMonth() + 1) + '</p>';
+  }
   function poolExoHTML(it) {
     if (!IQ) return '<div class="pool"><p class="muted">Lecture de l\'électrolyseur…</p></div>';
     var x = IQ.exo; if (!x) return '<div class="pool"><p class="muted">Électrolyseur indisponible pour le moment.</p></div>';
@@ -278,7 +287,7 @@
     var byKind = {}; progs.forEach(function (p) { (byKind[p.kind] = byKind[p.kind] || []).push(p.txt); });
     return '<div class="pool' + (off ? ' off' : '') + '">' +
       '<div class="pool-hd"><span class="ic">' + icon('drop') + '</span><span><b>' + esc(it.name) + '</b><small>' + esc(sub || '—') + '</small></span>' +
-      '<span class="pill2 ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Hors ligne' + (x.since ? ' · ' + offDur(x.since) : '') : 'Connecté') + '</span></div>' + (off ? offLine(x.since) : '') +
+      '<span class="pill2 ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Hors ligne' + (x.since ? ' · ' + offDur(x.since) : '') : 'Connecté') + '</span></div>' + (off ? offLine(x.since) : '') + (off ? '' : exoClockHTML(x)) +
       '<div class="pool-grid">' +
       '<div class="ctl"><small>Chloration</small><div class="stp"><button data-iq-step="exo:swc:-10"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-swc"' + (iqStage['exo:swc'] != null ? ' class="chg"' : '') + '>' + (swc == null ? '—' : swc + ' %') + '</b><button data-iq-step="exo:swc:10"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
       '<div class="ctl"><small>Consigne pH</small><div class="stp"><button data-iq-step="exo:ph_sp:-0.1"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-ph_sp"' + (iqStage['exo:ph_sp'] != null ? ' class="chg"' : '') + '>' + (ph == null ? '—' : fmt(ph, 1)) + '</b><button data-iq-step="exo:ph_sp:0.1"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
@@ -2766,7 +2775,7 @@
         (pill ? '<span class="pill2 ' + pill[0] + '">' + esc(pill[1]) + '</span>' : '') + icon('down') + '</summary><div class="pacc-b">' + body + '</div></details>';
     };
     if (exo) h += acc('exo', 'drop', 'Électrolyseur et qualité de l’eau',
-      [X && X.ph != null ? 'pH ' + fmt(X.ph, 1) : null, 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
+      [X && X.ph != null ? 'pH ' + fmt(X.ph, 1) : null, 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566) > 100 ? num(3557566) / 1000 : num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
       X ? (X.online ? ['ok', X.pump ? 'Filtration' : 'Connecté'] : ['bad', 'Hors ligne' + (X.since ? ' · ' + offDur(X.since) : '')]) : null,
       rowHTML(exo) + iqLogHTML(X) + '<div class="acc2b">' + [3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
     if (hp) h += acc('hp', 'flame', 'Pompe à chaleur',

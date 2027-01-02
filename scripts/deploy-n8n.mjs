@@ -1947,6 +1947,15 @@ async function exoClockCheck(x, E) {
   const t = localNow(), nowM = Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16));
   const mins = (h) => { const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(h || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const dist = (a, b) => { const d = Math.abs(a - b) % 1440; return Math.min(d, 1440 - d); };
+  // écart d'horloge : un programme qui passe « en cours » (ou « arrêté ») = l'appareil croit être à son heure de début (ou de fin)
+  const nowT = Date.now(), prev = E.clkPrev || {}, t0 = E.clkSeen || 0;
+  x.schedules.filter((sc) => sc.enabled && sc.start !== sc.end).forEach((sc) => {
+    const was = prev[sc.key]; if (was == null || was === !!sc.active || !t0 || nowT - t0 > 15 * 60000) return;
+    const edge = mins(sc.active ? sc.start : sc.end); if (edge == null) return;
+    const gap = (nowT - t0) / 60000; let off = nowM - gap / 2 - edge; off = ((off % 1440) + 1440 + 720) % 1440 - 720;
+    E.clk = { off: Math.round(off), err: Math.max(1, Math.round(gap / 2)), at: nowT, prog: (sc.active ? 'début ' + sc.start : 'fin ' + sc.end) };
+  });
+  E.clkPrev = Object.fromEntries(x.schedules.map((sc) => [sc.key, !!sc.active])); E.clkSeen = nowT;
   let bad = null;
   x.schedules.filter((sc) => sc.enabled && sc.start !== sc.end).forEach((sc) => {
     const a = mins(sc.start), b = mins(sc.end); if (a == null || b == null) return;
@@ -1962,7 +1971,11 @@ async function exoClockCheck(x, E) {
 }
 async function exoLinkWatch() {
   const E = SD.exoLink = SD.exoLink || {};
-  if (E.at && E.at > Date.now() - 10 * 60000) return;
+  // toutes les 2 min autour des débuts et fins de programme (mesure de l'heure de l'appareil), sinon toutes les 10 min
+  const lt = localNow(), lm = Number(lt.slice(11, 13)) * 60 + Number(lt.slice(14, 16));
+  const near = ((SD.iqState && SD.iqState.data && SD.iqState.data.exo && SD.iqState.data.exo.schedules) || []).filter((sc) => sc.enabled && sc.start !== sc.end).some((sc) => [sc.start, sc.end].some((h) => {
+    const m = /^([0-9]{1,2}):([0-9]{2})$/.exec(String(h || '')); if (!m) return false; const d = Math.abs(lm - (Number(m[1]) * 60 + Number(m[2]))) % 1440; return Math.min(d, 1440 - d) <= 25; }));
+  if (E.at && E.at > Date.now() - (near ? 2 : 10) * 60000) return;
   E.at = Date.now();
   if (!CFG.iq || !CFG.iq.exo) return;
   const d = await iqState(false), x = d && d.exo;
@@ -3240,7 +3253,7 @@ function iqLink(x) {
 async function iqState(fresh) {
   if (!fresh && SD.iqState && SD.iqState.at > Date.now() - 20000) return SD.iqState.data;
   const data = { ok: true, at: new Date().toISOString() };
-  if (CFG.iq.exo) { const r = await iqShadow(CFG.iq.exo); data.exo = iqExo((r.state && r.state.reported) || {}); iqLink(data.exo); }
+  if (CFG.iq.exo) { const r = await iqShadow(CFG.iq.exo); data.exo = iqExo((r.state && r.state.reported) || {}); iqLink(data.exo); data.exo.clock = (SD.exoLink && SD.exoLink.clk) || null; }
   if (CFG.iq.hpm) { try { const r = await iqShadow(CFG.iq.hpm); data.hp = iqHp((r.state && r.state.reported) || {}); } catch (e) { data.hp = null; } }
   SD.iqState = { at: Date.now(), data };
   return data;
