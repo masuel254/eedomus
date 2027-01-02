@@ -1994,7 +1994,7 @@ async function healthWatch() {
   const R = SD.relay || {};
   if (R.url && R.seen && now - R.seen > 20 * 60000) await relayProbe();
   if (R.url && R.seen && now - R.seen > HOUR) down.relay = { name: 'Relais caméras (Freebox)', since: R.seen };
-  const names = {}; try { (await imDevices()).forEach((d) => { names[d.id] = d.name; }); } catch (e) {}
+  const names = H.camNames = H.camNames || {}; try { (await imDevices()).forEach((d) => { if (d.name) names[d.id] = d.name; }); } catch (e) {} // noms gardés : Imou peut ne pas répondre
   const camName = (id) => 'Caméra ' + (id === 'presence-live' ? 'Présence (enregistrement continu)' : names[id] || String(id).slice(0, 6));
   if (R.seen && now - R.seen < 30 * 60000 && R.status && R.status.cams) {
     H.camOff = H.camOff || {};
@@ -2006,6 +2006,7 @@ async function healthWatch() {
     });
   }
   const hm = (t) => { const d = new Date(t); return d.toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', hour: '2-digit', minute: '2-digit' }); };
+  Object.keys(H.open).forEach((k) => { if (down[k] && H.open[k].name !== down[k].name) H.open[k].name = down[k].name; }); // nom réel si l'alerte n'avait que le code
   // première fois : les pannes déjà connues (caméra débranchée…) sont notées sans alerte
   if (!H.init) {
     H.init = now;

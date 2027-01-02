@@ -1,7 +1,16 @@
 {
-  "version": "2.158.0",
+  "version": "2.158.1",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.1",
+      "date": "2027-01-02",
+      "time": "09:52",
+      "title": "Caméras : vrai nom dans les alertes",
+      "changes": [
+        "L'alerte « caméra ne répond plus » donne toujours le nom de la caméra (Jardin, Piscine…), même quand Imou ne répond pas sur le moment."
+      ]
+    },
     {
       "version": "2.158.0",
       "date": "2027-01-02",
@@ -4614,5 +4623,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:48"
+  "time": "09:52"
 }
