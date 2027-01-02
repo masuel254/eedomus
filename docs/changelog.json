@@ -1,7 +1,17 @@
 {
-  "version": "2.157.2",
+  "version": "2.157.3",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.157.3",
+      "date": "2027-01-02",
+      "time": "09:40",
+      "title": "Électrolyseur : alerte après 2 h",
+      "changes": [
+        "L'alerte « Électrolyseur hors ligne » part après 2 h sans réponse, toute l'année (il est alimenté à part, il ne s'arrête pas avec la pompe).",
+        "Tant qu'il reste hors ligne, un rappel part chaque jour à 9h avec la durée et l'heure de la coupure."
+      ]
+    },
     {
       "version": "2.157.2",
       "date": "2027-01-02",
@@ -4593,5 +4603,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:38"
+  "time": "09:40"
 }

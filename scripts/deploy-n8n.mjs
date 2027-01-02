@@ -1926,12 +1926,18 @@ async function exoLinkWatch() {
   const d = await iqState(false), x = d && d.exo;
   if (!x) return;
   const hm = (t) => { const q = localNow(); return q.slice(11, 13) + 'h' + q.slice(14, 16); };
-  // hivernage (octobre à avril) : la pompe, qui alimente l'électrolyseur, s'arrête par moments → il passe « hors ligne »
-  // à chaque arrêt sans que ce soit un problème. On ne prévient alors qu'au-delà de 26 h sans réponse (au lieu d'1 h).
-  const lim = (await poolOffSeason()) ? 26 * 3600000 : 3600000;
-  if (x.raw === false && x.offSince && Date.now() - x.offSince >= lim && !E.alerted) {
-    E.alerted = true;
-    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis ' + (lim > 3600000 ? 'plus d’une journée' : 'plus d’une heure') + ' (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
+  // l'électrolyseur est alimenté à part (pas par la pompe) : hors ligne = vrai problème (Wi-Fi, disjoncteur, panne), toute l'année.
+  // Son Wi-Fi décroche souvent 20 à 70 min : on prévient après 2 h sans réponse, puis on rappelle une fois par jour (à 9h).
+  const lim = 2 * 3600000, off = x.raw === false && x.offSince ? Date.now() - x.offSince : 0;
+  const hr = Number(localNow().slice(11, 13)), today = localNow().slice(0, 10);
+  if (off >= lim && E.alerted && off >= 20 * 3600000 && hr >= 9 && hr < 21 && E.remind !== today) {
+    E.remind = today;
+    const q = new Date(x.offSince).toLocaleString('sv-SE', { timeZone: 'Europe/Paris' }), dd = Math.floor(off / 86400000), hh = Math.floor(off % 86400000 / 3600000);
+    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur toujours hors ligne', body: 'Depuis ' + (dd ? dd + ' j ' : '') + hh + ' h (le ' + q.slice(8, 10) + '/' + q.slice(5, 7) + ' à ' + q.slice(11, 13) + 'h' + q.slice(14, 16) + '). Vérifie son disjoncteur et son Wi-Fi.' });
+  }
+  if (off >= lim && !E.alerted) {
+    E.alerted = true; E.remind = today;
+    await pushNotify({ tag: 'poolexo', title: '⚠️ Électrolyseur hors ligne', body: 'Il ne répond plus depuis plus de 2 heures (Wi-Fi coupé ou appareil éteint) : la piscine n’est peut-être plus traitée. Vérifie son alimentation et le Wi-Fi.' });
   } else if (x.raw === true && E.alerted) {
     E.alerted = false;
     await pushNotify({ tag: 'poolexo', title: 'Électrolyseur de nouveau en ligne', body: 'Il répond de nouveau (' + hm() + ').' });
@@ -4065,6 +4071,7 @@ try {
     // Diagnostic (avec jeton) : état de chaque inscription, sans adresse ni clé
     if (body.action === 'push.diag') {
       if (!body.token || !CFG.tokens.includes(body.token)) return reply(401, { ok: false, error: 'unauthorized' });
+      if (body.tag) { const out = []; Object.keys(SD.push.subs).forEach((x) => { (SD.push.subs[x].hist || []).filter((h) => h.tag === body.tag).forEach((h) => out.push({ who: SD.push.subs[x].name, at: h.at, title: h.title })); }); return reply(200, { ok: true, sent: out, exoLink: SD.exoLink || null }); } // lecture : notifications d'un type
       return reply(200, { ok: true, subs: Object.keys(SD.push.subs).map((x) => { const v = SD.push.subs[x]; return { host: String(v.endpoint || '').split('/')[2], name: v.name, at: v.at, keys: !!v.keys, app: !!v.app, lastOk: v.lastOk || null, lastErr: v.lastErr || null, q: (v.q || []).length, seen: v.seen || null, hist: (v.hist || []).length, last: (v.hist || []).slice(body.all ? -30 : -6).map((h) => (body.all ? localNow.call(null) && parisParts(new Date(h.at)).day + '/' + parisParts(new Date(h.at)).month + ' ' + parisParts(new Date(h.at)).hour + 'h' + parisParts(new Date(h.at)).minute + ' [' + h.tag + '] ' + h.title + ' | ' + h.body : new Date(h.at).toISOString().slice(11, 16) + ' ' + h.title)), off: v.off || {}, fmt: SD.push.fmt || null }; }) });
     }
     if (body.action === 'push.pending') {

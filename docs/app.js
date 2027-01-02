@@ -5505,8 +5505,8 @@
       'Netatmo ne joint plus le relais du chauffage depuis au moins 1 h (Wi-Fi coupé ou relais débranché).',
       'Le thermostat continue de chauffer, mais l’appli ne voit plus les températures.',
       'Une deuxième alerte prévient quand le relais répond de nouveau.'] },
-    { k: 'poolexo', ic: 'drop', t: 'Électrolyseur hors ligne', w: 'Toujours', s: 'Sans réponse depuis 1 h', c: [
-      'L’électrolyseur de la piscine ne répond plus depuis plus d’une heure (Wi-Fi coupé ou appareil éteint).',
+    { k: 'poolexo', ic: 'drop', t: 'Électrolyseur hors ligne', w: 'Toujours', s: 'Sans réponse depuis 2 h, puis rappel chaque jour', c: [
+      'L’électrolyseur de la piscine ne répond plus depuis plus de 2 heures (Wi-Fi coupé ou appareil éteint). Tant qu’il reste hors ligne, un rappel part chaque jour à 9h.',
       'Les petites coupures de Wi-Fi de moins d’une heure ne déclenchent rien : elles sont notées dans Piscine › Historique de connexion.',
       'Une deuxième alerte prévient quand il répond de nouveau.'] },
     { k: 'wind', ic: 'wind', t: 'Coup de vent', w: 'Toujours', s: 'Rafales de plus de 70 km/h', c: [
