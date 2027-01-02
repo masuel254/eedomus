@@ -263,6 +263,9 @@
     }).catch(function (e) { delete iqPend[dev + ':' + key]; iqNote[dev] = { ok: false, at: Date.now(), txt: '⚠️ Pas enregistré : ' + (e.status === 403 ? 'réglage non autorisé.' : 'iAquaLink ne répond pas, réessaie.') }; render(); toast('Pas enregistré', true); return false; });
   }
   var SCH = { vsp: 'Filtration', swc: 'Électrolyse', aux: 'Auxiliaire' };
+  // appareil de la piscine hors ligne : depuis combien de temps (« 2 j 4 h ») et date exacte de la déconnexion
+  function offDur(t) { var m = Math.max(0, Math.round((Date.now() - t) / 60000)), d = Math.floor(m / 1440), hh = Math.floor(m % 1440 / 60); return d ? d + ' j ' + hh + ' h' : hh ? hh + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
+  function offLine(t) { if (!t) return ''; var q = new Date(t); return '<p class="pool-off">Déconnecté depuis le ' + esc(q.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })) + ' à ' + String(q.getHours()).padStart(2, '0') + 'h' + String(q.getMinutes()).padStart(2, '0') + ' (' + offDur(t) + ')</p>'; }
   function poolExoHTML(it) {
     if (!IQ) return '<div class="pool"><p class="muted">Lecture de l\'électrolyseur…</p></div>';
     var x = IQ.exo; if (!x) return '<div class="pool"><p class="muted">Électrolyseur indisponible pour le moment.</p></div>';
@@ -275,7 +278,7 @@
     var byKind = {}; progs.forEach(function (p) { (byKind[p.kind] = byKind[p.kind] || []).push(p.txt); });
     return '<div class="pool' + (off ? ' off' : '') + '">' +
       '<div class="pool-hd"><span class="ic">' + icon('drop') + '</span><span><b>' + esc(it.name) + '</b><small>' + esc(sub || '—') + '</small></span>' +
-      '<span class="pill2 ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Hors ligne' : 'Connecté') + '</span></div>' +
+      '<span class="pill2 ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Hors ligne' + (x.since ? ' · ' + offDur(x.since) : '') : 'Connecté') + '</span></div>' + (off ? offLine(x.since) : '') +
       '<div class="pool-grid">' +
       '<div class="ctl"><small>Chloration</small><div class="stp"><button data-iq-step="exo:swc:-10"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-swc"' + (iqStage['exo:swc'] != null ? ' class="chg"' : '') + '>' + (swc == null ? '—' : swc + ' %') + '</b><button data-iq-step="exo:swc:10"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
       '<div class="ctl"><small>Consigne pH</small><div class="stp"><button data-iq-step="exo:ph_sp:-0.1"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-exo-ph_sp"' + (iqStage['exo:ph_sp'] != null ? ' class="chg"' : '') + '>' + (ph == null ? '—' : fmt(ph, 1)) + '</b><button data-iq-step="exo:ph_sp:0.1"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
@@ -291,11 +294,11 @@
     if (!IQ) return '';
     var x = IQ.hp; if (!x) return '<div class="pool"><p class="muted">Pompe à chaleur indisponible pour le moment.</p></div>';
     var on = iqVal('hp', 'on', x.on ? 1 : 0), tsp = iqVal('hp', 'tsp', x.setpoint), off = !x.online;
-    var pill = off ? 'Hors ligne' + (x.since ? ' depuis le ' + new Date(x.since).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '') : on ? (x.heating ? 'Chauffe' : 'En marche') : 'Arrêtée';
+    var pill = off ? 'Hors ligne' + (x.since ? ' · ' + offDur(x.since) : '') : on ? (x.heating ? 'Chauffe' : 'En marche') : 'Arrêtée';
     var sub = [x.water != null ? 'Eau ' + fmt(x.water, 1) + '°' : null, x.air != null ? 'Air ' + fmt(x.air, 1) + '°' : null].filter(Boolean).join(' · ') + (off ? ' (dernières valeurs)' : '');
     return '<div class="pool' + (off ? ' off' : '') + '">' +
       '<div class="pool-hd"><span class="ic">' + icon('flame') + '</span><span><b>' + esc(it.name) + '</b><small>' + esc(sub || '—') + '</small></span>' +
-      '<span class="pill2 ' + (off ? 'bad' : on ? 'heat' : '') + '">' + esc(pill) + '</span></div>' +
+      '<span class="pill2 ' + (off ? 'bad' : on ? 'heat' : '') + '">' + esc(pill) + '</span></div>' + (off ? offLine(x.since) : '') +
       '<div class="pool-grid">' +
       '<div class="ctl"><small>Consigne eau</small><div class="stp"><button data-iq-step="hp:tsp:-0.5"' + (off ? ' disabled' : '') + ' aria-label="Moins">−</button><b id="iq-hp-tsp"' + (iqStage['hp:tsp'] != null ? ' class="chg"' : '') + '>' + (tsp == null ? '—' : fmt(tsp, 1) + '°') + '</b><button data-iq-step="hp:tsp:0.5"' + (off ? ' disabled' : '') + ' aria-label="Plus">+</button></div></div>' +
       '<button class="ctl tog' + (on ? ' is-on heat' : '') + '" data-iq-tog="hp:on"' + (off ? ' disabled' : '') + '><small data-label>' + (off ? 'Dernier état : ' + (on ? 'marche' : 'arrêt') : on ? 'En marche' : 'Arrêtée') + '</small><span class="sw"></span></button>' +
@@ -2717,11 +2720,11 @@
     };
     if (exo) h += acc('exo', 'drop', 'Électrolyseur et qualité de l’eau',
       [X && X.ph != null ? 'pH ' + fmt(X.ph, 1) : null, 'Redox ' + fmt(num(3557563), 0) + ' mV', 'Sel ' + fmt(num(3557566), 1) + ' g/L', X && X.swc != null ? 'Chlore ' + X.swc + ' %' : null].filter(Boolean).join(' · '),
-      X ? (X.online ? ['ok', X.pump ? 'Filtration' : 'Connecté'] : ['bad', 'Hors ligne']) : null,
+      X ? (X.online ? ['ok', X.pump ? 'Filtration' : 'Connecté'] : ['bad', 'Hors ligne' + (X.since ? ' · ' + offDur(X.since) : '')]) : null,
       rowHTML(exo) + iqLogHTML(X) + '<div class="acc2b">' + [3557563, 3557566].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');
     if (hp) h += acc('hp', 'flame', 'Pompe à chaleur',
       [Hp && Hp.setpoint != null ? 'Consigne ' + fmt(Hp.setpoint, 1) + '°' : null, Hp && Hp.water != null ? 'Eau ' + fmt(Hp.water, 1) + '°' : null].filter(Boolean).join(' · ') || '—',
-      Hp ? (!Hp.online ? ['bad', 'Hors ligne'] : Hp.on ? ['heat', Hp.heating ? 'Chauffe' : 'En marche'] : ['', 'Arrêtée']) : null,
+      Hp ? (!Hp.online ? ['bad', 'Hors ligne' + (Hp.since ? ' · ' + offDur(Hp.since) : '')] : Hp.on ? ['heat', Hp.heating ? 'Chauffe' : 'En marche'] : ['', 'Arrêtée']) : null,
       rowHTML(hp));
     h += acc('temp', 'thermo', 'Températures', 'Eau ' + fmt(num(3557562), 1) + '° · Dôme ' + fmt(num(2999498), 1) + '°', null,
       '<div class="card2 flat">' + [3557562, 2999498].map(byId).reduce(function (a, b) { return a.concat(b); }, []).map(rowHTML).join('') + '</div>');

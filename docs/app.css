@@ -1948,3 +1948,4 @@ select.ed-in { padding-right: 26px; background-image: linear-gradient(45deg, tra
 .aa-own .aa-r.bad b { color: #F87171; }
 .aa-own .aa-t em { display: block; font-style: normal; font-size: 11px; color: var(--mu); }
 .aa-own .aa-r small { display: block; }
+.pool-off { margin: 6px 0 2px; font-size: 13px; color: #F87171; }
