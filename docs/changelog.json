@@ -1,14 +1,24 @@
 {
-  "version": "2.158.4",
+  "version": "2.158.5",
   "date": "2027-01-02",
   "releases": [
     {
-      "version": "2.158.4",
+      "version": "2.158.5",
       "date": "2027-01-02",
       "time": "12:03",
       "title": "Voiture : batterie bien visible",
       "changes": [
         "Le pourcentage de batterie s'affiche en grand à côté des kilomètres, dans une jauge verte (orange sous 40 %, rouge sous 20 %)."
+      ]
+    },
+    {
+      "version": "2.158.4",
+      "date": "2027-01-02",
+      "time": "11:09",
+      "title": "Capteur à changer : la carte s'enlève seule",
+      "changes": [
+        "À l'ouverture des notifications, l'appli revérifie les piles et les capteurs : si tout remarche, la carte « À traiter » disparaît toute seule.",
+        "Si le capteur répond mais ne voit plus la porte s'ouvrir, la carte dit « À vérifier » (aimant)."
       ]
     },
     {
