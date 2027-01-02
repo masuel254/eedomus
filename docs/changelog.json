@@ -1,7 +1,16 @@
 {
-  "version": "2.159.1",
+  "version": "2.159.2",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.159.2",
+      "date": "2027-01-02",
+      "time": "17:09",
+      "title": "Caméras : retrouvées après une coupure",
+      "changes": [
+        "Correction du relais : une caméra qui change d'adresse sur le Wi-Fi (après une coupure de courant) est de nouveau retrouvée toute seule, et l'enregistrement repart."
+      ]
+    },
     {
       "version": "2.159.1",
       "date": "2027-01-02",
@@ -4699,5 +4708,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "17:07"
+  "time": "17:09"
 }

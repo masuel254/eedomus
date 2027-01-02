@@ -31,8 +31,9 @@ if [ -z "$CODEC" ] && [ "$FAILS" -ge 2 ] && [ "${URL#rtsp}" != "$URL" ] && [ $((
   # muette plusieurs fois : adresse changée ? on cherche une caméra qui accepte ce même code
   USED=$(awk -F'|' -v d="$DIR" '{ id=$1; gsub(/[^A-Za-z0-9_-]/, "_", id); if (id != d) print $3 }' "$CONF" | sed -E 's#^rtsp://[^@]*@([^:/]+).*#\1#')
   IP=$(echo "$URL" | sed -E 's#^rtsp://[^@]*@([^:/]+).*#\1#')
-  NET=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | cut -d. -f1-3)
-  CANDS=$(for i in $(seq 2 253); do ( timeout 2 bash -c "exec 3<>/dev/tcp/$NET.$i/554" 2>/dev/null && echo "$NET.$i" ) & done; wait)
+  # SUB (et pas NET) : NET contient les options RTSP de ffprobe/ffmpeg, l'écraser empêchait de retrouver la caméra
+  SUB=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | cut -d. -f1-3)
+  CANDS=$(for i in $(seq 2 253); do ( timeout 2 bash -c "exec 3<>/dev/tcp/$SUB.$i/554" 2>/dev/null && echo "$SUB.$i" ) & done; wait)
   for C in $CANDS; do
     [ "$C" = "$IP" ] && continue
     echo "$USED" | grep -qx "$C" && continue
