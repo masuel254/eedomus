@@ -83,7 +83,8 @@ async def run(E):
                 post(E, out)
             except Exception as e:  # noqa: BLE001
                 print('Envoi au serveur impossible : ' + str(e), flush=True)
-            await asyncio.sleep(300 if charging else 900)
+            # toutes les 5 min, en charge ou non : un branchement se voit vite dans l'appli
+            await asyncio.sleep(300)
 
 
 def main():

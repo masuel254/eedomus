@@ -1,7 +1,16 @@
 {
-  "version": "2.158.5",
+  "version": "2.158.6",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.6",
+      "date": "2027-01-02",
+      "time": "12:19",
+      "title": "Voiture : recharge vue plus vite",
+      "changes": [
+        "La voiture est lue toutes les 5 minutes, même hors recharge : quand tu la branches, « En charge » s'affiche en 5 minutes au plus (au lieu de 15)."
+      ]
+    },
     {
       "version": "2.158.5",
       "date": "2027-01-02",
@@ -4661,5 +4670,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:03"
+  "time": "12:19"
 }
