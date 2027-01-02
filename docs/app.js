@@ -5209,7 +5209,7 @@
       ax = bars.map(function (b, n) { return n % 3 === 0 || n === 11 ? new Date(+b.k.slice(0, 4), +b.k.slice(4, 6) - 1, 1).toLocaleDateString('fr-FR', { month: 'short' }) : ''; });
     } else {
       var mref = new Date(now.getFullYear(), now.getMonth(), 1), mk2 = mk;
-      if (!mon.length) { var pv = new Date(now.getFullYear(), now.getMonth() - 1, 1), pk = ymd(pv).slice(0, 6); if (all.some(function (x) { return x.d.slice(0, 6) === pk; })) { mref = pv; mk2 = pk; } }
+      if (sum(mon) < 0.5) { var pv = new Date(now.getFullYear(), now.getMonth() - 1, 1), pk = ymd(pv).slice(0, 6); if (all.some(function (x) { return x.d.slice(0, 6) === pk; })) { mref = pv; mk2 = pk; } }
       var nd = new Date(mref.getFullYear(), mref.getMonth() + 1, 0).getDate();
       for (var dd2 = 1; dd2 <= nd; dd2++) { var dk2 = mk2 + String(dd2).padStart(2, '0'); bars.push({ k: dk2, v: sum(all.filter(function (x) { return x.d === dk2; })) }); }
       L = all.filter(function (x) { return x.d.slice(0, 6) === mk2; }); ttl = mref.toLocaleDateString('fr-FR', { month: 'long', year: mk2 === mk ? undefined : 'numeric' });

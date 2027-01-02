@@ -1,7 +1,16 @@
 {
-  "version": "2.158.6",
+  "version": "2.158.7",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.7",
+      "date": "2027-01-02",
+      "time": "12:21",
+      "title": "Voiture : mois précédent en début de mois",
+      "changes": [
+        "Tant que le mois en cours a moins de 0,5 kWh de recharge, l'onglet Mois affiche encore le mois précédent, au lieu de cases à zéro."
+      ]
+    },
     {
       "version": "2.158.6",
       "date": "2027-01-02",
@@ -4670,5 +4679,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "12:19"
+  "time": "12:21"
 }
