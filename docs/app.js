@@ -1343,7 +1343,20 @@
     if (tag === 'smoke' || tag === 'alarm') { TAB = 'alarm'; app.scrollTop = 0; return render(); }
     if (tag === 'meteo') { TAB = 'more'; render(); openMeteo(); return loadMeteo(true); }
     if (/^water/.test(tag)) { TAB = 'more'; loadWater(true); app.scrollTop = 0; return render(); }
-    TAB = 'home'; render();
+    var go = function (t, id, fn) { TAB = t; store.set('maison.tab', TAB); if (fn) fn(); render(); app.scrollTop = 0; if (id) [150, 700].forEach(function (ms) { setTimeout(function () { var el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start' }); }, ms); }); };
+    // piscine : onglet Plus, volet de la piscine déplié
+    if (/^pool/.test(tag)) return go('more', 'm-piscine', function () { if (tag === 'poolexo' || tag === 'pool' || tag === 'poolchem') PACC.exo = true; });
+    // piles et appareils qui ne répondent plus : liste détaillée dans Réglages, Alertes
+    if (tag === 'batt' || tag === 'health') {
+      ALR_OPEN['g-secu'] = true; ALR_OPEN[tag] = true; openSheet('settings');
+      return setTimeout(function () { var el = sheet.querySelector('[data-alr="' + tag + '"]'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 120);
+    }
+    if (tag === 'storm' || tag === 'snow' || tag === 'morning' || tag === 'wind') { TAB = 'more'; render(); openMeteo(); return loadMeteo(true); }
+    if (tag === 'car') { openCost(); openSheet('car'); return costLoad().then(function () { if (sheet.dataset.view === 'car') renderCar(); }).catch(function () {}); }
+    if (tag === 'depart' || tag === 'bell') return openLogs('doors');
+    if (tag === 'armarr' || tag === 'guest') return go('alarm');
+    if (/^heat|^ntrelay|^boiler/.test(tag)) return go('climate');
+    go('home');
   }
   // Suppression d'une notification (ou de toutes) : on réécrit la liste gardée sur l'iPhone
   function notifsWrite(list) {
@@ -1430,7 +1443,7 @@
         var q = new Date(x.since), when = q.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) + ' à ' + p2(q.getHours()) + 'h' + p2(q.getMinutes());
         h += '<div class="nf-pri"><div class="nf-pri-h"><b>' + esc(x.n.title) + '</b><span class="nf-badge">PRIORITAIRE</span></div>' +
           '<small>' + esc(x.n.body || '') + '</small>' +
-          '<div class="nf-live">● Toujours en cours · depuis le ' + esc(when) + ' (' + offDur(x.since) + ')' + (x.cnt > 1 ? ' · ' + x.cnt + ' alertes' : '') + '</div>' +
+          '<div class="nf-live">' + (x.tg === 'batt' ? '● À changer' : '● Toujours en cours · depuis le ' + esc(when) + ' (' + offDur(x.since) + ')') + '</div>' +
           '<div class="nf-pri-b"><button class="act" data-notif="' + esc(x.tg) + '">Voir</button><button class="act" data-nfpridis="' + esc(x.tg) + '|' + x.n.at + '">C’est noté</button></div></div>';
       });
     }

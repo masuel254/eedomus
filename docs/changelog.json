@@ -1,7 +1,17 @@
 {
-  "version": "2.158.1",
+  "version": "2.158.2",
   "date": "2027-01-02",
   "releases": [
+    {
+      "version": "2.158.2",
+      "date": "2027-01-02",
+      "time": "09:56",
+      "title": "Notifications : « Voir » mène au bon endroit",
+      "changes": [
+        "« Voir » ouvre la bonne page : la piscine (électrolyseur déplié), la liste des piles dans Réglages, la météo, la voiture, le chauffage ou l'alarme.",
+        "Capteur à changer : texte plus clair, « Plus de connexion depuis le 01/12/2026 à 14h32 »."
+      ]
+    },
     {
       "version": "2.158.1",
       "date": "2027-01-02",
@@ -4623,5 +4633,5 @@
     "Révoquer à la fin : mot de passe EDF",
     "Sonde « Jardin » (eedomus 2999507) muette depuis le 27/10 : vérifier la pile ou la remplacer (l’appli utilise la sonde de la pergola pour l’extérieur)"
   ],
-  "time": "09:52"
+  "time": "09:56"
 }

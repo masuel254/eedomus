@@ -1679,7 +1679,7 @@ async function battScan() {
     const c = await eedomus('get', 'action=periph.caract&periph_id=' + SIL.join(','));
     const last = {}; if (c.success === 1) [].concat(c.body).forEach((b) => { last[String(b.periph_id)] = String(b.last_value_change || ''); });
     const lim = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-    out.forEach((x) => { const d = x.ids.map((i) => last[i]).filter((v) => v)[0]; if (d && d.slice(0, 10) < lim) x.mute = d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4); });
+    out.forEach((x) => { const d = x.ids.map((i) => last[i]).filter((v) => v)[0]; if (d && d.slice(0, 10) < lim) x.mute = d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) + (d.length >= 16 ? ' à ' + d.slice(11, 13) + 'h' + d.slice(14, 16) : ''); });
   }
   // Netatmo : thermostat et têtes thermostatiques (niveau donné en mots, converti en pourcentage)
   try {
@@ -1728,8 +1728,8 @@ async function battWatch() {
   due.forEach((x) => { B.sent[x.k] = Date.now(); });
   const nx = (B.next || []).slice(0, 3).map((x) => x.name.replace(/ [(].*$/, '') + ' (' + x.batt + ' %)');
   await pushNotify({ tag: 'batt', title: '🔋 À changer : ' + B.low.map((x) => x.name.replace(/ [(].*$/, '')).join(', '),
-    body: B.low.slice(0, 6).map((x) => 'Changer ' + (x.kind === 'door' ? 'le ' : 'la ') + x.name + (x.mute ? ' (plus de signal depuis le ' + x.mute + ')' : ' (' + x.batt + ' %)')).join(' · ') +
-      (fresh.length ? '' : ' (rappel)') + (nx.length ? ' · Prochain changement : ' + nx.join(', ') : '') });
+    body: B.low.slice(0, 6).map((x) => (x.mute ? x.name.charAt(0).toUpperCase() + x.name.slice(1) + '. Plus de connexion depuis le ' + x.mute + '.' : 'Pile faible : ' + x.name + ' (' + x.batt + ' %).')).join(' ') +
+      (fresh.length ? '' : ' (rappel)') + (nx.length ? ' Bientôt à changer : ' + nx.join(', ') + '.' : '') });
 }
 // Chambre d'amis : le bouton « Invité à la maison » (volumétrique coupé le soir) est sur Oui
 // depuis plus de 2 jours : on demande si c'est toujours le cas (entre 10h et 21h), rappel une fois par jour.
